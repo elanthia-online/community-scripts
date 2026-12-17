@@ -1,0 +1,52 @@
+#auto_follow.lic
+=begin
+
+Script: 			auto_follow
+Author:				Alastir
+Contributor: 		WilliamW1979 (WilliamW1979@netscape.net)
+Date: 				7-27-22
+Version: 			1.0
+
+Requirements:		lnet2.lic
+Description:		This will use ;lnet2 to locate a person and then automatically go to the persons room number and join them.
+Commands: 			;auto_follow [person]
+
+=end
+
+class FOLLOW
+
+	def runme
+		unless Script.current.vars[1] then respond; respond; respond "You need someone to follow!"; respond; respond; exit; end
+		while true
+			unless checkpcs(Script.current.vars[1])
+				go_to(Script.current.vars[1])
+				result = dothistimeout "join #{Script.current.vars[1]}", 5, /What were you referring to?|You join/
+				if result =~ /What were you referring to?/
+					if Room.current.id == 29881
+						sleep 60
+					end
+				elsif result =~ /You join/
+					pause 0.5
+				end
+			else
+				sleep 5
+			end
+		end
+	end
+
+	def go_to(person)
+		data = LNet.get_data(person, 'room')
+		if data
+			room = data.to_s
+			start_script 'go2', [room.to_s]
+			wait_while{running?("go2")}
+			return person
+		end
+		respond "could not locate #{Script.current.vars[1]}"
+		return nil
+	end
+end
+
+silence_me
+follow = FOLLOW.new
+follow.runme

@@ -1,0 +1,13 @@
+=begin
+	# version: 1
+	# tags: flaming aura, 1706
+	# keeps 1706 up
+	# Author: Machtig
+=end
+
+loop{
+wait_until{ !Spell[1706].active }
+waitrt?
+fput "rub my blue clasp"
+sleep 10
+}

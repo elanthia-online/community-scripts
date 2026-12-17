@@ -1,0 +1,6 @@
+respond "        Deeds: #{Experience.deeds}"
+respond "    Field Exp: #{Experience.fxp_current}/#{Experience.fxp_max}"
+
+if Experience.deaths_sting != "None"
+  respond "Death's Sting: #{Experience.deaths_sting}"
+end

@@ -1,0 +1,33 @@
+=begin
+    author: anonymoose420
+=end
+
+Script.pause "bigshot" if Script.running? "bigshot"
+
+fput "cock" if waitcastrt?
+waitrt?
+
+if checkleft =~ /crossbow/ and GameObj.targets.length() <= 1
+    fput "kneel"
+end
+
+while checkstance != "offensive"
+    fput "stance offensive"
+end
+
+    if variable[1] and GameObj.npcs["##{variable[1]}".to_i]
+        fput "fire #{variable[1]}" 
+    elsif GameObj.targets[0]
+        fput "fire ##{GameObj.targets[0].id}"
+    end
+
+while checkstance != "defensive"
+    result = fput "stance defensive"
+    break if result =~ /You are unable to change your stance/
+end
+
+while not standing?
+    fput "stand"
+end
+
+Script.unpause "bigshot" if Script.running? "bigshot"

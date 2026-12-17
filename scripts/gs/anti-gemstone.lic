@@ -1,0 +1,29 @@
+=begin
+	# version: 1.1.1
+	# tags: gemstone,shitposting
+	# special thanks to Peam, the dumbass who got this started
+	# Gemstone!
+	# Usage:
+	# ;anti-gemstone <number of attempts to spam your target>
+	# Author: Peggyanne
+=end
+
+def create_list
+	#result = matchtimeout 3, /^\[LNet]-GSIV:(.*)\: \"(Gemmmmmmstonnnnnnnnnnnnne!|geeeemmmmmmsssstttttttoooooooooooonnnnnnnnnnnnnnnnnnnneeeeeeeeeeeeeeeeeee)"/
+	#if result.to_s =~ /^\[LNet]-GSIV:(.*)\: \"(Gemmmmmmstonnnnnnnnnnnnne!|geeeemmmmmmsssstttttttoooooooooooonnnnnnnnnnnnnnnnnnnneeeeeeeeeeeeeeeeeee)"/
+	result = matchtimeout 4, /^\[LNet]-GSIV:(.*)\: \"(.*)(G|g)(.*)(E|e)(.*)(M|m)(.*)(S|s)(.*)(T|t)(.*)(O|o)(.*)(N|n)(.*)(E|e)(.*)"/
+	if result.to_s =~ /^\[LNet]-GSIV:(.*)\: \"(.*)(G|g)(.*)(E|e)(.*)(M|m)(.*)(S|s)(.*)(T|t)(.*)(O|o)(.*)(N|n)(.*)(E|e)(.*)"/
+		@dumbasslist.push ($1)
+		create_list
+	end
+end
+if variable[1].nil?
+	respond " **** Please enter an amount of spam attempts: ;anti-gemstone <number of attempts> **** "
+end
+@dumbasslist = Array.new
+LNet.send_message(attr = { 'type' => 'channel', 'channel' => "LNet" }, "She had an uncut diamond on her")
+create_list
+pause 1
+@dumbasslist.each do |n|
+	variable[1].to_i.times {LNet.send_message(attr = { 'type' => 'private', 'to' => n }, "She had an uncut diamond on her");pause 1.5}
+end

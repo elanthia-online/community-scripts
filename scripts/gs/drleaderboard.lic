@@ -1,0 +1,34 @@
+=begin
+
+        Reads and prints out a sorted version of the DR endless leaderboard
+
+		author: someone
+		game: Gemstone
+		tags: dr, duskruin, leaderboard, epeen, endless
+		version: 1.1
+
+		updates:
+			handles vacant board spots and stuff
+
+=end
+
+if Room.current.id != 23766
+	echo "Not in the correct room looks like. Or someone broke the mapdb again."
+	exit
+end
+profs = ["warrior", "rogue", "cleric", "sorcerer", "wizard", "ranger", "bard", "savant", "paladin", "monk", "empath"]
+results = Array.new
+profs.each { |prof|
+        profcheck = dothistimeout "look #{prof} leaderboard", 2, /^Looking at the #{prof} leaderboard, you see (.*) currently holds the top position at round [0-9,]+|^Looking at the [a-z]+ leaderboard, you notice no one currently holds a position on it/
+	if profcheck =~ /no one currently/
+		results.push({"prof" => prof, "leader" => "vacant", "round" => 0})
+	elsif profcheck =~ /^Looking at the #{prof} leaderboard, you see (.*) currently holds the top position at round ([0-9,]+)/
+	        results.push({"prof" => prof, "leader" => $1, "round" => $2.delete(",").to_i })
+	else
+		results.push({"prof" => prof, "leader" => "ERROR", "round" => 0})
+	end
+}
+results.sort! { |x, y| y["round"] <=> x["round"] }
+results.each { |res|
+	_respond "Round: #{res["round"].to_s.ljust(5)}  Prof: #{res["prof"].rjust(8)}  #{res["leader"]}"
+}

@@ -1,0 +1,14 @@
+=begin
+
+	A script to ";kill" Appraise and Multi.
+
+	 author: Deatrys
+	   game: Gemstone
+	   tags: bigshot
+	version: 1.0
+
+=end
+
+
+kill_scripts "appraise", "multi"
+

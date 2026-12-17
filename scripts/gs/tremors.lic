@@ -1,0 +1,39 @@
+#ruby
+=begin
+	Evokes Tremors (909) for charges when it falls 
+
+	See also my scripts ;stomp ;celerity ;fastkill and ;902
+
+	author: Kaldonis
+	name: tremors
+	tags: wizard, 909, tremors
+	version: 1.4
+
+	1.1: Updated for CHANNEL instead of EVOKE
+	1.2: Updated for armor hindrance
+	1.3: Updated for outdoor rooms
+	1.4: Updated for outdoor rooms with dirt, soil
+        
+	You might do, e.g., 
+	  ;alias add sfastkill=;eq Script.run('stomp');Script.run('fastkill');
+	While running ;tremors and ;celerity (and ;902) in the background
+
+=end
+
+
+silence_me
+loop {
+	pause_script("bigshot") if running?("bigshot")
+		spellresult = "dummy"
+		while spellresult !~ /Faint ripples/
+			wait_until {Spell[909].affordable?}
+			waitcastrt? 
+			waitrt?
+			spellresult = dothis "incant 909",/Faint ripples in the (ground|floor|dirt|soil) form beneath you for a moment|Spell Hindrance|wait/
+			sleep 2
+		end
+	unpause_script("bigshot") if running?("bigshot")
+	waitfor "Faint ripples in the floor beneath you become apparent before quickly dissipating"
+	sleep 1
+	wait_until {!running?("fastkill")}
+}

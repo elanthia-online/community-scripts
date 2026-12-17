@@ -1,0 +1,83 @@
+=begin
+
+Every 6 seconds, checks on your patients with IMPRINT CHECK
+and heals them if possible.
+
+USAGE:   ;imprintcheck [scars] [-s]
+
+;imprintcheck             - performs IMPRINT CHECK and healing once
+;imprintcheck scars       - heal scars too
+;imprintcheck -s          - silent mode
+
+v0.0.2 beta
+by Daedeus
+
+You close your eyes and reach out with your mind, searching for your spiritual presence throughout the land...
+Through your spiritual connection you sense Heimdo...    
+He has a medium neck injury, a minor right leg injury, a minor left leg injury, a medium chest injury, a minor abdomen injury, and a minor back injury.  
+The imprint will hold through 1139 more transfers and last about 3 more minutes.
+=end
+
+scars = script.vars.include? "scars"
+silent = script.vars.include? "-s"
+
+connections = Hash.new
+watch_imprint = Proc.new { |server_string|
+    if server_string =~ /Through your spiritual connection you sense (\w+)\.\.\./
+        connections[$1] = server_string
+    elsif server_string =~ /You close your eyes and reach out with your mind/
+        nil unless !silent
+    else
+        server_string
+    end
+    server_string
+}
+
+DownstreamHook.add('watch_imprint', watch_imprint)
+
+before_dying {
+    DownstreamHook.remove('watch_imprint')
+}
+
+while true
+    connections.clear()
+    silence_me unless !silent
+    fput "imprint check"
+    silence_me unless !silent
+    sleep 0.3
+    
+    bodyparts = []
+    connections.each { |target,s|
+        count = 0
+        types = ["injury"]
+        types.push["scars"] if scars    
+
+        #echo "Scan: #{s}"
+        types.each { |injury| 
+            ["severe","medium","minor"].each { |severity|
+                s.scan(/#{severity} (?:<d cmd="(?:[\w\s]+)">)?(\w+(?: \w+)?)(?:<\/d>)? #{injury}/) { |m| 
+                    part = $1
+                    count += 1
+                    part = "nerves" if part =~ /nervous system/
+                    echo "We found a #{severity} injury: #{part}"
+                    bodyparts.push(part)  
+                }
+            }
+
+            echo "We found #{count} #{injury} on #{target}." if count > 0
+        }
+
+        bodyparts.each { |bp| 
+            if checkstamina < 20
+                echo "You need at least 20 stamina to safely transfer a wound."
+                break
+            end
+    
+            fput "transfer #{target} #{bp}"
+            sleep 0.5
+        }    
+    }
+
+        
+    sleep 6
+end

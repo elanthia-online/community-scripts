@@ -1,0 +1,1443 @@
+=begin
+This script is a modified version of #Ruseoffools ;energywings v1.5.4 script.
+
+*Please run ;Compass_and_wings setup first.
+
+This script automates Wing Pin combat abilities based on room context,
+NPC status, cooldown availability, target count, enemy spell prep
+detection, and optional Leybound Compass abilities. It is designed for
+sustained combat situations such as claims or the Dueling Sands while
+minimizing redundant commands and respecting ability cooldowns.
+
+The script runs continuously and evaluates combat conditions
+approximately twice per second. It also listens for enemy spell prep
+messaging in real time and reacts with a wing pin defensive ability.
+
+*Leybound Compass integration:
+
+Optional automatic use of Tier 2 (Temporal Alignment).
+- Tier 2 taps the compass before offensive Wing Pin abilities.
+Optional automatic use of Tier 3 (Hastened Movements).
+- Tier 3 can automatically activate during combat when available.
+- Tier 3 includes a configurable minimum hostile target count.
+Detects the Compass cooldown message:
+[This ability is on cooldown.]
+
+Compass identifying text is configurable to support altered compasses.
+
+  Usage:
+    ;Compass_and_Wings
+    ;Compass_and_Wings setup
+
+  Features:
+  - Only activates while inside your own Lich claim or the Dueling Sands.
+  - Automatically detects which wings to use based on the worn wing pin:
+      * dark wing-shaped pin  => dark mode
+      * pale wing-shaped pin  => light mode
+  - Automatically switches mode if you change pins while running.
+  - Reacts to enemy spell preparation messaging (KSwole-style):
+      * Dark:  pull my wing pin  (Crawling Shadow)
+      * Light: pull my wing pin  (Prismatic Aegis)
+
+  Dark wings mode combat abilities:
+    - Shadow Mantle: defensive tap ability when not on cooldown.
+    - Shadow Barb: single target when prone or stunned.
+    - Barbed Sweep: multiple targets (3+) when prone or stunned.
+    - Rain of Thorns: AOE when 6+ targets are present.
+    - Carrion Guard: defensive AOE when bleeding and 6+ targets are present.
+
+  Light wings mode combat abilities:
+    - Luminous Flight: defensive tap ability when not on cooldown.
+    - Radiant Pulse: single target when prone or stunned.
+    - Blast of Brilliance: multiple targets (3+) when prone or stunned.
+    - Blinding Reprisal: AOE when 6+ targets are present.
+    - Wings of Warding: defensive AOE when bleeding and 6+ targets are present.
+
+
+  Mystic Tattoo integration:
+  - Configure the exact RUB command in setup (blank disables tattoo use).
+  - Compass T3 takes priority; tattoo T5 fills a later combat window.
+  - Neither activation is sent while the other ability is active.
+  - Mystic Surge is never sent while Mystic Resonance is active.
+  - Reads live Effects::Buffs, including effects activated outside this script.
+  - Local guards cover effect-update delays. Unknown responses reserve the
+    active window and delay retries for three minutes, without claiming success.
+
+  Battle Standard integration:
+  - Quiet startup ANALYZE identifies standards, tier, charges and readiness.
+  - Supports all permitted altered standard nouns; ambiguous items disable use.
+  - Hallowed Reprisal and Ardent Plea have independent setup toggles.
+  - Reprisal uses 60/45/30/15 minute cooldowns at tiers 2/3/4/5+.
+  - Plea uses a 30 minute cooldown at tier 4, or 15 minutes at tier 5+.
+  - Plea waits for a confirmed compass/tattoo haste buff by default.
+  - Rally and Final Stand remain manual; passive abilities need no commands.
+
+  Changelog:
+    2.2.0 (2026-10-09)
+      - Added quiet startup tier/readiness detection and Battle Standard combat abilities.
+    2.1.0 (2026-10-06)
+      - Added configurable Mystic Tattoo T5 automation and mutual exclusion.
+      - Added Mystic Resonance protection and live buff checks after roundtime.
+      - Corrected Compass T3's three-minute cooldown and success confirmation.
+    2.0.2 (2026-09-03)
+      - Removed configurable Leybound Compass naming.
+      - Compass detection now looks for an inventory item containing the noun
+        "compass", so normal alterations continue to work.
+    2.0.1 (2026-08-29)
+      - Fixed false/nil-safe message and object matching to prevent NoMethodError
+        from calling =~ on false when Lich/game state returns a false value.
+      - Hardened Compass command result handling and existing EnergyWings NPC,
+        room, pin, command, inventory, and reaction matching.
+    2.0.0 (2026-08-29)
+      - Leybound Compass integration added without replacing existing EnergyWings settings.
+      - Existing per-ability precasts, target thresholds, pause-script settings,
+        prep reactions, defensive abilities, Mount Trample behavior, and all
+        prior EnergyWings configuration keys are preserved.
+  
+  Author: Khaell, Ruseoffools, Codex
+  Tags: combat, automation, wing pin, lich, cooldowns, aoe, claim, dueling sands, energywings, leybound compass, mystic tatoo, battle standard
+  Version: 2.2.0
+=end
+
+# UTF-8 safe. Uses only ASCII characters in strings and comments.
+
+require 'thread'
+
+module EnergyWings
+module_function
+
+VERSION = '1.6.11'
+ABILITY_MAX_ATTEMPTS = 2
+MOUNT_TRAMPLE_TRIGGER_WINDOW_SECONDS = 8
+DEFAULT_SCRIPTS_TO_PAUSE = %w[bigshot hunt3].freeze unless defined?(DEFAULT_SCRIPTS_TO_PAUSE)
+DEFAULT_PRECAST_FOR_ABILITY = {
+  'Shadow Barb' => 'incant 118',
+  'Barbed Sweep' => 'incant 110',
+  'Rain of Thorns' => "invoke 1714 tat\ncast",
+  'Carrion Guard' => '',
+  'Shadow Mantle' => '',
+  'Crawling Shadow' => '',
+  'Luminous Flight' => '',
+  'Radiant Pulse' => '',
+  'Blast of Brilliance' => '',
+  'Blinding Reprisal' => '',
+  'Wings of Warding' => '',
+  'Prismatic Aegis' => ''
+}.freeze unless defined?(DEFAULT_PRECAST_FOR_ABILITY)
+DEFAULT_SETTINGS = {
+  use_prep_reaction: true,
+  use_defensive_tap: true,
+  use_single_target: true,
+  use_multi_target: true,
+  use_aoe: true,
+  use_aoe_after_mount_trample: false,
+  use_guard_aoe: true,
+  multi_target_threshold: 3,
+  aoe_target_threshold: 4,
+  guard_target_threshold: 4,
+  pause_bigshot: DEFAULT_SCRIPTS_TO_PAUSE.include?('bigshot'),
+  additional_pause_scripts: 'hunt3',
+  use_leybound_compass: true,
+  use_compass_t2: true,
+  use_compass_t3: true,
+  compass_t3_min_targets: 1,
+  use_mystic_tattoo: true,
+  mystic_tattoo_command: '',
+  mystic_tattoo_min_targets: 1,
+  use_battle_standard: true,
+  use_hallowed_reprisal: true,
+  use_ardent_plea: true,
+  ardent_plea_with_haste: true,
+  battle_standard_min_targets: 1
+}.freeze unless defined?(DEFAULT_SETTINGS)
+PAUSE_OWNER_KEY = 'energywings'
+
+# ----------------------------
+# Helpers
+# ----------------------------
+
+def setup_mode?
+  Script.current.vars[1].to_s =~ /\Asetup\z/i
+end
+
+
+def scripts_to_pause
+  scripts = []
+  scripts << 'bigshot' if @settings[:pause_bigshot]
+  scripts.concat(parse_script_list_setting(@settings[:additional_pause_scripts]))
+  scripts.map(&:strip).reject(&:empty?).uniq
+end
+
+def in_allowed_room?
+  Lich::Claim.mine? || Room.current.location.to_s =~ /Dueling Sands/
+end
+
+def living_npc
+  GameObj.targets.find { |n| n && n.status.to_s !~ /dead|gone/ }
+end
+
+def find_wing_pin
+  # Your inventory showed: "dark wing-shaped pin" (no "a/an")
+  GameObj.inv.find { |i| i && i.name.to_s =~ /\A(?:dark|pale)\s+wing-shaped\s+pin\z/i }
+end
+
+def wing_pin_mode(pin)
+  return nil unless pin
+  return "dark"  if pin.name.to_s =~ /\Adark\s+wing-shaped\s+pin\z/i
+  return "light" if pin.name.to_s =~ /\Apale\s+wing-shaped\s+pin\z/i
+  nil
+end
+
+def ability_ready?(name)
+  !Effects::Cooldowns.active?(name)
+end
+
+def cooldown_active_name?(name)
+  return true if Effects::Cooldowns.active?(name)
+
+  needle = name.to_s.downcase
+  (Effects::Cooldowns.to_h || {}).keys.any? { |key| key.to_s.downcase.include?(needle) }
+rescue StandardError
+  false
+end
+
+def update_mount_trample_trigger_state
+  active_now = cooldown_active_name?('Mount Trample')
+  @mount_trample_cooldown_active = false if @mount_trample_cooldown_active.nil?
+
+  if active_now && !@mount_trample_cooldown_active
+    @pending_mount_trample_aoe_until = Time.now + MOUNT_TRAMPLE_TRIGGER_WINDOW_SECONDS
+  end
+
+  @mount_trample_cooldown_active = active_now
+
+  if @pending_mount_trample_aoe_until && Time.now > @pending_mount_trample_aoe_until
+    @pending_mount_trample_aoe_until = nil
+  end
+rescue StandardError
+  nil
+end
+
+def mount_trample_aoe_triggered?
+  update_mount_trample_trigger_state
+  @pending_mount_trample_aoe_until && Time.now <= @pending_mount_trample_aoe_until
+end
+
+def consume_mount_trample_aoe_trigger
+  @pending_mount_trample_aoe_until = nil
+end
+
+
+# ----------------------------
+# Leybound Compass integration
+# ----------------------------
+
+def find_leybound_compass
+  # Leybound Compasses always retain the noun "compass".
+  # Alterations may change the adjective, but not the noun.
+  GameObj.inv.find do |obj|
+    obj && obj.name.to_s =~ /\bcompass\b/i
+  end
+end
+
+# The compass can be altered, so match only the invariant GSIV messaging.
+def compass_t2_success_message?(message)
+  text = message.to_s
+  text =~ /needle begins to spin through a blur of possible moments/i ||
+    text =~ /future converges upon a single point/i
+end
+
+def compass_ability_on_cooldown?(message)
+  message.to_s =~ /\[This ability is on cooldown\.\]/i
+end
+
+def activate_compass_t2_command
+  compass = find_leybound_compass
+  return :missing unless compass
+
+  result = nil
+  with_paused_scripts do
+    waitrt?
+    waitcastrt?
+    # Wait specifically for either the Temporal Alignment success text or the
+    # shared Leybound Compass cooldown message.  This avoids depending on the
+    # altered material/name of the compass.
+    result = dothistimeout("tap ##{compass.id}", 4, /needle begins to spin through a blur of possible moments|future converges upon a single point|\[This ability is on cooldown\.\]/i)
+  end
+
+  text = result.to_s
+  return :success if compass_t2_success_message?(text)
+  return :cooldown if compass_ability_on_cooldown?(text)
+  :failed
+rescue StandardError
+  :failed
+end
+
+def compass_t2_ready?
+  return false unless @settings[:use_leybound_compass] && @settings[:use_compass_t2]
+  return false unless find_leybound_compass
+  return false if @compass_t2_cooldown_until && Time.now < @compass_t2_cooldown_until
+  return false if @compass_t2_attempted_at && (Time.now - @compass_t2_attempted_at) < 2
+
+  # Use Lich cooldown data when available, while retaining the local timer as
+  # a fallback because the Compass effect is not guaranteed to appear there.
+  !['Temporal Alignment', 'Leybound Compass T2'].any? { |n| cooldown_active_name?(n) }
+end
+
+# Buffs and cooldowns are separate: Resonance's cooldown must not block Surge
+# after its actual ten-second buff has ended. Fail closed if live state cannot
+# be read, rather than risk wasting a conflicting activation.
+def live_buff_active?(name)
+  return true if Effects::Buffs.active?(name)
+  needle = name.downcase
+  Effects::Buffs.to_h.keys.any? { |key| key.to_s.downcase.include?(needle) }
+rescue StandardError
+  true
+end
+
+def haste_cooldown_active?(names)
+  names.any? do |name|
+    Effects::Cooldowns.active?(name) ||
+      Effects::Cooldowns.to_h.keys.any? { |key| key.to_s.downcase.include?(name.downcase) }
+  end
+rescue StandardError
+  true
+end
+
+def combat_haste_active?
+  (@combat_haste_reserved_until && Time.now < @combat_haste_reserved_until) ||
+    live_buff_active?('Hastened Movements') || live_buff_active?('Mystic Surge')
+end
+
+def compass_t3_ready?
+  return false unless @settings[:use_leybound_compass] && @settings[:use_compass_t3]
+  return false unless find_leybound_compass
+  return false if combat_haste_active?
+  return false if @compass_t3_cooldown_until && Time.now < @compass_t3_cooldown_until
+  !haste_cooldown_active?(['Hastened Movements', 'Leybound Compass T3'])
+end
+
+def mystic_tattoo_ready?
+  return false unless @settings[:use_mystic_tattoo]
+  return false if @settings[:mystic_tattoo_command].to_s.empty?
+  return false if combat_haste_active? || live_buff_active?('Mystic Resonance')
+  return false if @mystic_tattoo_cooldown_until && Time.now < @mystic_tattoo_cooldown_until
+  !haste_cooldown_active?(['Mystic Surge'])
+end
+
+# Serialize both activations and check live state AFTER waiting out RT/cast RT.
+# No success-message guesses: only a live buff confirms activation. Reserve
+# 30 seconds plus a two-second delivery margin even if confirmation is delayed.
+def activate_combat_haste(kind, target_count)
+  threshold = kind == :compass ? :compass_t3_min_targets : :mystic_tattoo_min_targets
+  return false if target_count < @settings[threshold]
+
+  (@combat_haste_mutex ||= Mutex.new).synchronize do
+    with_paused_scripts do
+      waitrt?
+      waitcastrt?
+      return false unless in_allowed_room? && living_npc && !hidden? && !checkstunned
+      return false if GameObj.targets.count < @settings[threshold]
+      ready = kind == :compass ? compass_t3_ready? : mystic_tattoo_ready?
+      return false unless ready
+
+      if kind == :compass
+        compass = find_leybound_compass
+        return false unless compass
+        command = "rub ##{compass.id}"
+        effect = 'Hastened Movements'
+        @compass_t3_cooldown_until = Time.now + 180
+      else
+        command = @settings[:mystic_tattoo_command]
+        effect = 'Mystic Surge'
+        @mystic_tattoo_cooldown_until = Time.now + 180
+      end
+      @combat_haste_reserved_until = Time.now + 32
+      # PUT sends once without consuming listener lines or retrying RUB.
+      put command
+      deadline = Time.now + 3
+      confirmed = false
+      loop do
+        # Do not use the fail-closed guard as a success confirmation.
+        confirmed = Effects::Buffs.active?(effect) rescue false
+        break if confirmed || Time.now >= deadline
+        sleep 0.1
+      end
+      if confirmed
+        @combat_haste_reserved_until = Time.now + 32
+        echo "#{effect.upcase} {!}".center(55)
+      else
+        echo "#{effect}: activation sent but unconfirmed; overlap guard and 3-minute retry delay retained."
+      end
+      confirmed
+    end
+  end
+rescue StandardError => e
+  echo "combat haste error: #{e.class} #{e.message}"
+  false
+end
+
+def activate_compass_t2
+  return false unless compass_t2_ready?
+  @compass_t2_attempted_at = Time.now
+
+  case activate_compass_t2_command
+  when :success
+    # Tier 2 has a three-minute cooldown.  Start the local guard only after
+    # the actual GSIV success message confirms Temporal Alignment fired.
+    @compass_t2_cooldown_until = Time.now + 180
+    echo 'LEYBOUND COMPASS T2: TEMPORAL ALIGNMENT {!}'.center(55)
+    true
+  when :cooldown
+    # We received the exact shared Compass cooldown response.  Prevent spam
+    # for the known three-minute cooldown window.
+    @compass_t2_cooldown_until = Time.now + 180
+    false
+  else
+    false
+  end
+end
+
+def activate_compass_t3(target_count)
+  return false unless compass_t3_ready?
+  activate_combat_haste(:compass, target_count)
+end
+
+def activate_mystic_tattoo(target_count)
+  return false unless mystic_tattoo_ready?
+  activate_combat_haste(:tattoo, target_count)
+end
+
+def prepare_compass_for_attack
+  activate_compass_t2
+end
+
+
+# ----------------------------
+# Battle Standard integration
+# ----------------------------
+
+BATTLE_STANDARD_NOUNS = %w[standard flag banner ensign pennant pennon banderole banderol bannerol oriflamme gonfalon].freeze
+STANDARD_ANALYZE_TIMEOUT = 5
+
+def battle_standard_candidates
+  GameObj.inv.select do |obj|
+    obj && BATTLE_STANDARD_NOUNS.include?(obj.name.to_s.downcase.split.last)
+  end
+end
+
+def parse_battle_standard_analyze(text)
+  match = text.match(/\bThis is a tier\s+(\d+)\s+Battle Standard\./i)
+  return nil unless match && (1..6).include?(match[1].to_i)
+  states = {}
+  text.scan(/^\s*(Hallowed Reprisal|Ardent Plea|Final Stand|Rally)\s*\[[^\]]+\]:\s*(Ready|On Cooldown)\s*$/i) do |name, status|
+    states[name.downcase] = status.downcase == 'ready'
+  end
+  charges = text.match(/^\s*Charges:\s*(\d+)\s*$/i)
+  { tier: match[1].to_i, charges: charges && charges[1].to_i, ready: states }
+end
+
+def standard_cooldown_seconds(tier, ability)
+  return nil unless (1..6).include?(tier.to_i)
+  case ability
+  when 'Hallowed Reprisal'
+    tier >= 2 ? (60 - 15 * [tier - 2, 3].min) * 60 : nil
+  when 'Ardent Plea'
+    tier >= 4 ? (tier >= 5 ? 15 : 30) * 60 : nil
+  end
+end
+
+# Suppress only recognized analyze lines, preserving XML tags and unrelated
+# combat output. Never globally squelch the game or swallow the prompt.
+def standard_analyze_line?(text)
+  text.strip.empty? || text =~ /\A\s*(?:You analyze .+ and sense that the creator has provided the following information:|This is a tier \d+ Battle Standard\.|Tier|[1-6]: (?:Rally|Hallowed Reprisal|Reckoning|Ardent Plea|Divine Bulwark|Final Stand)\b.*|(?:Attunement|Charges|Deity|Deity Primary Color|Deity Secondary Color):.*|(?:Rally|Hallowed Reprisal|Ardent Plea|Final Stand)\s*\[[^\]]+\]:.*|If the standard's deity conversion ability.*|The battle standard can be TUCKed.*|This is a flag on a pole.*|There will always be a reference to the pole.*|The battle standard may not be lightened\.)\s*\z/i
+end
+
+def quiet_standard_analyze(obj)
+  return nil unless defined?(DownstreamHook)
+  hook_name = "energywings_standard_analyze_#{object_id}"
+  lines = []
+  collecting = false
+  finished = false
+  hook_added = false
+  with_paused_scripts do
+    waitrt?
+    waitcastrt?
+    analyze_hook = proc do |raw|
+      # Hooks receive raw XML. Strip tags only for recognition/parsing, retaining
+      # them in the returned stream so the client's protocol remains intact.
+      output = raw.to_s.lines.map do |line|
+        plain = line.gsub(/<[^>]*>/, '').strip
+        collecting = true if plain =~ /\AYou analyze .+ and sense that the creator has provided the following information:/i
+        if collecting
+          lines << plain
+          finished = true if plain =~ /\AThe battle standard may not be lightened\./i || line.include?('<prompt')
+          if standard_analyze_line?(plain) && !line.include?('<prompt')
+            line = line.gsub(/(^|>)[^<]+/) { |part| part.start_with?('>') ? '>' : '' }
+          end
+        end
+        line
+      end.join
+      output.empty? ? nil : output
+    end
+    # Newer Lich releases can also remove this hook automatically on script
+    # death. Older releases still use the ensure cleanup below.
+    if DownstreamHook.method(:add).parameters.any? { |_kind, name| name == :persist }
+      DownstreamHook.add(hook_name, analyze_hook, persist: false)
+    else
+      DownstreamHook.add(hook_name, analyze_hook)
+    end
+    hook_added = true
+    put "analyze ##{obj.id}"
+    deadline = Time.now + STANDARD_ANALYZE_TIMEOUT
+    sleep 0.05 until finished || Time.now >= deadline
+    # Require the entire response, not just the tier line. Partial analysis
+    # lacks readiness data and is unsafe to use after a script restart.
+    return nil unless finished
+    parse_battle_standard_analyze(lines.join("\n"))
+  end
+rescue StandardError => e
+  echo "Battle Standard analysis unavailable: #{e.class} #{e.message}"
+  nil
+ensure
+  DownstreamHook.remove(hook_name) if hook_added
+end
+
+def initialize_battle_standard
+  @battle_standard = nil
+  @standard_cooldown_until = {}
+  @standard_active_until = {}
+  return unless @settings[:use_battle_standard]
+  detected = battle_standard_candidates.map do |obj|
+    data = quiet_standard_analyze(obj)
+    data && data.merge(id: obj.id, name: obj.name)
+  end.compact
+  if detected.size != 1
+    echo "Battle Standard automation disabled: #{detected.empty? ? 'no standard could be identified' : 'multiple standards found; carry only the standard you want automated'}."
+    return
+  end
+  @battle_standard = detected.first
+  if @battle_standard[:charges] == 0
+    echo 'Battle Standard automation disabled: the standard has no charges.'
+    @battle_standard = nil
+    return
+  end
+  ['Hallowed Reprisal', 'Ardent Plea'].each do |ability|
+    cooldown = standard_cooldown_seconds(@battle_standard[:tier], ability)
+    # Missing status is also treated conservatively as unavailable.
+    if cooldown && @battle_standard[:ready][ability.downcase] != true
+      @standard_cooldown_until[ability] = Time.now + cooldown
+    end
+  end
+  reprisal = standard_cooldown_seconds(@battle_standard[:tier], 'Hallowed Reprisal')
+  plea = standard_cooldown_seconds(@battle_standard[:tier], 'Ardent Plea')
+  echo "Battle Standard T#{@battle_standard[:tier]} detected: Reprisal #{reprisal ? "#{reprisal / 60}m" : 'locked'}, Plea #{plea ? "#{plea / 60}m" : 'locked'} cooldowns."
+end
+
+def standard_haste_confirmed?
+  # Unknown state must never be taken as confirmation of an active haste buff.
+  Effects::Buffs.active?('Hastened Movements') || Effects::Buffs.active?('Mystic Surge')
+rescue StandardError
+  false
+end
+
+def battle_standard_ready?(ability)
+  return false unless @settings[:use_battle_standard] && @battle_standard
+  return false unless GameObj.inv.any? { |obj| obj && obj.id == @battle_standard[:id] }
+  return false unless standard_cooldown_seconds(@battle_standard[:tier], ability)
+  toggle = ability == 'Hallowed Reprisal' ? :use_hallowed_reprisal : :use_ardent_plea
+  return false unless @settings[toggle]
+  return false if @standard_cooldown_until[ability] && Time.now < @standard_cooldown_until[ability]
+  return false if @standard_active_until[ability] && Time.now < @standard_active_until[ability]
+  return false if live_buff_active?(ability) || haste_cooldown_active?([ability])
+  return false if ability == 'Ardent Plea' && @settings[:ardent_plea_with_haste] && !standard_haste_confirmed?
+  true
+end
+
+def activate_battle_standard(ability)
+  return false unless battle_standard_ready?(ability)
+  with_paused_scripts do
+    waitrt?
+    waitcastrt?
+    return false unless in_allowed_room? && living_npc && !hidden? && !checkstunned
+    return false if GameObj.targets.count < @settings[:battle_standard_min_targets]
+    return false unless battle_standard_ready?(ability)
+    verb = ability == 'Hallowed Reprisal' ? 'clench' : 'raise'
+    success = ability == 'Hallowed Reprisal' ? /As you reach for your battle standard and clench it in your fist/i : /As you raise your battle standard high/i
+    duration = ability == 'Hallowed Reprisal' ? 180 : 30
+    # Reserve first: an unrecognized response cannot cause repeated attempts.
+    @standard_cooldown_until[ability] = Time.now + standard_cooldown_seconds(@battle_standard[:tier], ability)
+    @standard_active_until[ability] = Time.now + duration + 2
+    result = dothistimeout("#{verb} ##{@battle_standard[:id]}", 4, Regexp.union(success, /cooldown|must wait|not ready|no charges|not attuned/i))
+    if result.to_s =~ success
+      echo "#{ability.upcase} {!}".center(55)
+      true
+    else
+      echo "#{ability}: activation unconfirmed; tier-based retry delay retained."
+      false
+    end
+  end
+rescue StandardError => e
+  echo "Battle Standard activation error: #{e.class} #{e.message}"
+  false
+end
+
+# ----------------------------
+# Spell prep detection (from KSwole)
+# Paste/expand as needed. This is the key wiring point.
+# ----------------------------
+
+CREATURE_SPELL_PREPS_WING_PIN = Regexp.union(
+    # Atoll and Nelemar
+    /^An? (?:.*)\belemental utters an incantation in an unfamiliar, bubbling language\./,
+    /^An? (?:.*)\b(?:fanatic|radical) steeples (?:his|her) clawed fingers together, murmuring a quick incantation\./,
+    /^An? (?:.*)\bsiren begins singing a sweet song\./,
+    /^An? (?:.*)\b(?:magus|warden) makes a subtle gesture, drawing traces of faint blue-green light into (?:his|her) webbed hands\./,
+    /^An? (?:.*)\b(?:warlock|dissembler|sentry|psionicist) chants in an incomprehensible language, causing streams of dim grey energy to lash about (?:his|her) (?:hands|golden claws)\./,
+
+    # Bonespear
+    /^(?:.*) draws an ancient sigil in the air\./,
+
+    # Bowels
+    /^An? (?:.*)\belder invokes the power of (?:his|her) god, the symbol on (?:his|her) forehead glowing brightly\./,
+    /^An? (?:.*)\bjarl traces a simple symbol as (?:he|she) reverently calls upon the power of (?:his|her) god\./,
+
+    # Citadel
+    /^An? (?:.*)\bapprentice whispers a magical incantation, bending the elements to (?:his|her) whim\./,
+    /^An? (?:.*)\bherald seethes a forceful chant, commanding the spirits to do (?:his|her) bidding\./,
+
+    # Confluence
+    /^(?:.*) glows with a bright blue light\./,
+    /^(?:.*) rumbles with an inner power\./,
+    /^(?:.*) utters an incantation in an unfamiliar, bubbling language\./,
+    /^(?:.*) whispers an incantation into the wind\./,
+    /^(?:.*) raises a molten appendage/,
+    /^(?:.*) sparks wildly/,
+    /^(?:.*) sizzles with power\./,
+    /^(?:.*) releases a burst of fiery energy/,
+
+    # Crawling Shore
+    /^(?:.*) groans out a malevolent series of mystical syllables, causing the surrounding shadows to burn crimson\./,
+    /^(?:.*) mutters an old, guttural chant as the surroundings grow terribly silent\./,
+
+    # Den of Rot
+    /^An? (?:.*)\bincubus begins singing a softly melodic melody, his lips quirking with cruel amusement\./,
+    /^An? (?:.*)\binciter raises (?:his|her) voice in a ululating chant, surrounding (?:himself|herself) with wisps of sickly green energy\./,
+    /^An? (?:.*)\bvereri sets her lips in a petulant pout\./,
+    /^An? (?:.*)\bvision begins buzzing loudly, its corrupt aura turning a deeper shade of bile green\./,
+
+    # Duskruin Arena
+    /^(?:.*) utters a guttural, primitive prayer\./,
+    /^(?:.*) raises (?:his|her) fists to the sky\./,
+    /^(?:.*) begins to shiver\./,
+    /^(?:.*) shouts out an arcane phrase of magic\./,
+    /^(?:.*) whispers a string of delicate words\./,
+    /^(?:.*) rubs (?:his|her) magical horn\./,
+    /^(?:.*) barks some odd sounds\./,
+
+    # Graveyard, Shadow Valley
+    /^An? (?:.*)\bshadow mare fades visibly, flicking (?:his|her) tail\.\.\./,
+    /^An? (?:.*)\bshadow steed shakes (?:his|her) mane\./,
+    /^An? (?:.*)\bnight mare flares (?:his|her) nostrils\./,
+
+    # Grimswarm
+    /^An? (?:.*)\b(?:witch|sorcerer|sorceress) gestures and utters a phrase of magic\./,
+
+    # Hidden Plateau
+    /^An? (?:.*)\bmagus begins rumbling while making mystic gestures through the air\./,
+
+    # Hinterwilds
+    /^An? (?:.*)\bbloodspeaker utters a garbled, sibilant phrase as globules of crimson light spin around (?:his|her) gnarled hands\./,
+    /^An? (?:.*)\bgolem glows with shimmering incarnadine light that suffuses its monstrous form with power\./,
+    /^An? (?:.*)\bwendigo rasps out a dissonant, sing-song phrase\./,
+    /^An? (?:.*)\bskald raises (?:his|her) voice into a reverberating dirge, the surrounding shadows dancing in time with the tune\./,
+    /^An? (?:.*)\bshield-maiden raises a fist to the heavens as her eyes begin to glow like molten gold\./,
+    /^An? (?:.*)\bdisir raises a hand skyward, suffusing herself with scintillating power\./,
+    /^An? (?:.*)\bmutant twitches, (?:his|her) distended cranium pulsing as a look of intense focus stills (?:his|her) face\./,
+    /^An? (?:.*)\bdisir silently mouths an incantation that does not seem to be in any language you know\./,
+    /^An? (?:.*)\bdisir focuses her luminous gaze upon you!/,
+    /^An? (?:.*)\bdisciple gestures with one bloody hand, chanting a sibilant prayer\./,
+    /^An? (?:.*)\bangargeist lights from within, energy crackling within its chaotic core\./,
+
+    # Icemule Trace
+    /^An? (?:.*)\bvine twirls an appendage in a complex circle\./,
+    /^An? (?:.*)\bglacei flares with a deep blue glow\./,
+    /^An? (?:.*)\bdirge begins to wail loudly\!/,
+    /^An? (?:.*)\bapparition draws slowly inward\!/,
+    /^An? (?:.*)\bwraith draws inward for a moment\!/,
+    /^(?:.*) begins to moan an incantation\!/,
+    /^(?:.*) chants an evil incantation\./,
+    /^(?:.*) begins to shiver violently\!/,
+    /^(?:.*) begins to shiver\./,
+    /^(?:.*) mutters an incantation\./,
+    /^(?:.*) utters a phrase of arcane magic\./,
+    /^An? (?:.*)\bcrone mutters a frosty incantation\./,
+    /^(?:.*) raises its fists to the sky\./,
+    /^An? (?:.*)\bplant opens and closes one of its flowers\./,
+
+    # Moonsedge
+    /^An? (?:.*)\bbanshee raises her voice in a shrill, eerie song that makes the surrounding mists dance\./,
+    /^An? (?:.*)\bgrotesque rumbles out a basso incantation, clenching one carved claw as its eyes glow viridian\./,
+    /^An? (?:.*)\bknight twists a skeletal hand, uttering a blasphemous chant\./,
+    /^An? (?:.*)\bvampire slices a shadowy sigil in the air as (?:he|she) utters an old chant\./,
+    /^An? (?:.*)\bconjurer gives a flourish of (?:his|her) spectral arms as (?:he|she) raises (?:his|her) voice in a theatrical chant\./,
+
+    # OSA
+    /^(?:.*) snarls as (?:he|she) chants a few words of magic\./,
+
+    # OTF (incl. Aqueducts)
+    /^An? (?:.*)\bbeing rumbles a series of arcane phrases\./,
+    /^An? (?:.*)\binitiate closes (?:his|her) eyes while uttering a hollow, alien chant\./,
+    /^An? (?:.*)\bherald starts singing an alien song in a reverberating, sonorous voice\./,
+    /^An? (?:.*)\badept closes (?:his|her) eyes while incanting an alien phrase\./,
+    /^An? (?:.*)\bseer closes (?:his|her) eyes and bows (?:his|her) head slightly./,
+    /^(?:.*) mutters a phrase of magic\./,
+
+    # Red Forest
+    /^An? (?:.*)\bviper hisses an arcane phrase in an unfamiliar sibilant language\./,
+    /^An? (?:.*)\bspirit whistles a soft, malicious tune\./,
+    /^An? (?:.*)\bpixie hands begin to glow\./,
+    /^An? (?:.*)\bsprite raises a finger to (?:his|her) lips\./,
+    /^An? (?:.*)\bdruid groans an incantation\./,
+
+    # Reim
+    /^(?:.*) glows as (?:he|she) chants a few words of magic\./,
+
+    # Rift and Scatter
+    /^An? (?:.*)\bwitch whispers with an ominously soft voice\./,
+    /^An? (?:.*)\bseraceris begins to hum\./,
+    /^An? (?:.*)\bnaisirc glows with an eerie green light\./,
+    /^An? (?:.*)\bcsetairi waves her four arms in a triangular motion\./,
+    /^An? (?:.*)\bwarlock pauses a moment as his eyes swim black with anti-mana\./,
+    /^An? (?:.*)\b(?:avenger|crusader) traces a twisted symbol as (?:he|she) calls upon (?:his|her) inner power\./,
+    /^An? (?:.*)\bvaespilon draws an ancient sigil in the air\./,
+    /^An? (?:.*)\bsoul gestures and utters a phrase of arcane magic\./,
+    /^An? (?:.*)\bcerebralite twists and coils its tentacles, sending tendrils of electricity crawling along the surface of its brain-like form\./,
+    /^An? (?:.*)\bsiphon scythes its bladed arms together, creating a strident grating sound\./,
+    /^An? (?:.*)\bmaster raises its hands while emitting a dissonant sing-song rhythm, causing the tattoos along its forearms and hands to flare to life with a dark light\./,
+    /^An? (?:.*)\blich hisses out an incantation, (?:his|her) raspy breath (?:distorting|marking) the air with (?:a shimmer|hazy clouds)\./,
+
+    # Sanctum
+    /^An? (?:.*)\blurk moans out a garbled spell\./,
+    /^An? (?:.*)\bsentinel mumbles a silent and sibilant prayer, channeling blue-green energy down (?:his|her) arms\./,
+    /^An? (?:.*)\bfanatic throws back (?:his|her) head, quickening the air around (?:him|her) with motes of virescent light\./,
+    /^An? (?:.*)\bshaper whispers an inhuman entreaty, and the shadows grow frenized and green-tinged around (?:him|her)\./,
+
+    # The Hive, Zul Logoth
+    /^An? (?:.*)\bthrall clumsily twists (?:her|his) palsied hands into a spell form, (?:her|his) fingers trailing waves of psionic energy\./,
+    /^An? (?:.*)\bstrandweaver weaves complex threads of raw mana with (?:her|his) pale legs\./,
+
+    # Stormpeak, Titan's Deluge
+    /^An? (?:.*)\bherald chants in a low, guttural voice\./,
+    /^An? (?:.*)\bfiend thrums with an upswelling of elemental energy\./,
+    /^An? (?:.*)\bstormcaller mutters a thunderous chant as she lifts her eyes skyward\./,
+
+    # Forgotten Vineyard
+    /^An? (?:.*)\b(?:sorcerer|sorceress) draws a glowing sigil in the air\./,
+    /^An? (?:.*)\b(?:sorcerer|sorceress) extends (?:her|his) finger toward you\!/,
+    /^An? (?:.*)\b(?:bard|bardesss) begins to growl a guttural melody\./,
+    /^An? (?:.*)\b(?:bard|bardesss) directs (?:her|his) guttural voice at you\!/,
+    /^An? (?:.*)\bempath quietly growls a phrase of magic\./,
+    /^An? (?:.*)\bempath snarls and gestures sharply at you\!/,
+    /^An? (?:.*)\bempath draws a large sign in the air before (?:her|his)..\./,
+    /^An? (?:.*)\bshaman utters an ancient prayer\./,
+    /^An? (?:.*)\bshaman waves a hand dismissively at you\!/,
+
+    # Sailor's Grief
+    /^An? (?:.*)\boracle gurgles in a lost tongue, crackles of blue-green energy tangling over (?:his|her) misshapen limbs\./,
+    /^An? (?:.*)\bmerrow croaks deep in (?:his|her) throat, channeling a torrent of shimmering energy down one squamous arm\./,
+    /^An? (?:.*)\bbuccaneer lifts a rattling voice in an old nautical chanty\./,
+    /^An? (?:.*)\bmass pulses grotesquely, sprouting mouths that chant in an ugly arcane tongue\./,
+    /^An? (?:.*)\bkelpie emits a strange bluish light as the music of rushing water echoes around (?:him|her)\./,
+
+    # Ta'Vaalor
+    /^The (?:.*)\bsiren whispers a seductive song\./, # Mistydeep Siren, Toadwort
+
+    # Moaning Phantom, Glaise Cnoc, Cemetery - covered by IMT entry
+    /^An? (?:.*)\brevenant draws slowly inward!/, # Revenant, Glaise Cnoc, Cemetery
+    /^The (?:.*)\bapparition wails with an unearthly cry!/, # Dark Apparition, Crypt
+    /^The (?:.*)\bdirge wails a sad, eerie song!/, # Death Dirge, Plains of Bone
+    /^The (?:.*)\bdarkwoode whispers with a sinister voice carried on the wind!/, # Darkwoode, Toadwort
+
+    # Shadowy Spectre, Plains of Bone - covered by IMT entry
+    /^An? (?:.*)\bgrey orc utters a harsh phrase of magic\./, # Grey Orc, Yander's Farm, Corn Field
+    /^An? (?:.*)\bghoul master mutters a chant!/, # Ghoul Master, Plains of Bone
+    /^An? (?:.*)\barch wight chants an evil incantation\./, # Arch Wight, Plains of Bone
+    /^An? (?:.*)\bniirsha draws a fiery symbol in the air\./, # Niirsha, Lunule Weald
+    /^An? (?:.*)\bcentaur ranger intones a low-pitched chant\./, # Centaur Ranger, Rambling Meadows, Hilltop
+    /^An? (?:.*)\bsacristan spirit utters an arcane incantation\./, # Sacristan Spirit, Lunule Weald
+
+    # Tree Spirit, Lunule Weald - covered by Red Forest's spirit pattern
+    /^An? (?:.*)\bmonk utters an arcane incantation\./, # Frenzied Monk, Lunule Weald
+    /^An? (?:.*)\bwood sprite utters an eerie sound\./, # Lesser Wood Sprite, Sorcerer's Isle
+    /^An? (?:.*)\bspectre glows faintly as a spectral mist begins to swirl around (?:her|him)\./, # Bog Spectre, Faethyl Bog
+  )
+
+# ----------------------------
+# Prep reaction (pull my wing pin)
+# ----------------------------
+
+def with_paused_scripts
+  pause_mutex = (@pause_mutex ||= Mutex.new)
+  pause_mutex.synchronize do
+    @pause_depth ||= 0
+    acquire_shared_script_pauses(PAUSE_OWNER_KEY, scripts_to_pause) if @pause_depth.zero?
+    @pause_depth += 1
+  end
+  yield
+ensure
+  should_release = false
+  pause_mutex = (@pause_mutex ||= Mutex.new)
+  pause_mutex.synchronize do
+    @pause_depth = [@pause_depth.to_i - 1, 0].max
+    should_release = @pause_depth.zero?
+  end
+  release_shared_script_pauses(PAUSE_OWNER_KEY, scripts_to_pause) if should_release
+end
+
+def shared_pause_registry
+  $lich_shared_pause_registry ||= {}
+end
+
+def shared_pause_mutex
+  $lich_shared_pause_mutex ||= Mutex.new
+end
+
+def acquire_shared_script_pauses(owner_key, script_names)
+  shared_pause_mutex.synchronize do
+    script_names.each do |script_name|
+      next unless Script.running?(script_name)
+
+      entry = (shared_pause_registry[script_name] ||= { owners: {}, paused_by_registry: false })
+      next if entry[:owners][owner_key]
+
+      if entry[:owners].empty?
+        if Script.paused?(script_name)
+          entry[:paused_by_registry] = false
+        else
+          Script.pause(script_name)
+          entry[:paused_by_registry] = true
+        end
+      end
+      entry[:owners][owner_key] = true
+    end
+  end
+end
+
+def release_shared_script_pauses(owner_key, script_names)
+  scripts_to_unpause = []
+
+  shared_pause_mutex.synchronize do
+    script_names.each do |script_name|
+      entry = shared_pause_registry[script_name]
+      next unless entry
+
+      next unless entry[:owners][owner_key]
+
+      entry[:owners].delete(owner_key)
+
+      next unless entry[:owners].empty?
+
+      scripts_to_unpause << script_name if entry[:paused_by_registry]
+      shared_pause_registry.delete(script_name)
+    end
+  end
+
+  scripts_to_unpause.each do |script_name|
+    Script.unpause(script_name) if Script.paused?(script_name)
+  end
+end
+
+def react_to_enemy_prep(mode)
+  return unless in_allowed_room?
+  return unless @settings[:use_prep_reaction]
+  return if hidden?
+  return if checkstunned
+  npc = living_npc
+  return unless npc
+  # return Feat.available?('Absorb Magic')
+
+  if mode == "dark"
+    return unless ability_ready?("Crawling Shadow")
+    result = nil
+    with_paused_scripts do
+      waitrt?
+      waitcastrt?
+      sleep 0.25
+      result = dothistimeout("pull my wing pin", 2, /You draw your umbrous wings close as shadows seep outward/)
+      sleep 0.5
+    end
+    echo "CRAWLING SHADOW {!}".center(45) if result.is_a?(String)
+  else
+    return unless ability_ready?("Prismatic Aegis")
+    # We do not hard-require a specific success line; cooldown gating is the primary guard.
+    with_paused_scripts do
+      waitrt?
+      waitcastrt?
+      sleep 0.25
+      dothistimeout("pull my wing pin", 2, /You draw your luminous wings inward and then snap them wide/)
+      sleep 0.5
+    end
+    echo "PRISMATIC AEGIS {!}".center(45)
+  end
+end
+
+# ----------------------------
+# Combat abilities (your original logic)
+# ----------------------------
+
+def precast_commands_for(ability_name)
+  raw = @settings[:precasts][ability_name]
+  return [] if raw.nil? || raw.to_s.strip.empty?
+
+  raw.to_s.split(/[\r\n;]+/).map(&:strip).reject(&:empty?)
+end
+
+def run_precast_for(ability_name)
+  return if hidden?
+
+  cmds = precast_commands_for(ability_name)
+  return if cmds.empty?
+
+  cmds.each do |cmd|
+    next if cmd.nil? || cmd.strip.empty?
+    if cmd.to_s =~ /\A(?:incant|prep)\s+(\d+)\b/i
+      spell_num = Regexp.last_match(1).to_i
+      next unless Spell[spell_num].available?
+    end
+
+    waitrt?
+    waitcastrt?
+
+    # Use dothistimeout and treat "You gesture" as success
+    dothistimeout(cmd, 5, /^You gesture/i)
+
+    waitrt?
+    waitcastrt?
+    sleep 0.25
+  end
+end
+
+def fire_wing_ability(command, ability_name)
+  return if hidden?
+
+  with_paused_scripts do
+    waitrt?
+    waitcastrt?
+    run_precast_for(ability_name)
+    prepare_compass_for_attack
+    fput command
+    sleep 0.5
+  end
+end
+
+def activate_wing_ability(command, ability_name, npc)
+  attempts = 0
+
+  while attempts < ABILITY_MAX_ATTEMPTS
+    break if hidden?
+    break if npc.status.to_s =~ /dead|gone/
+    break if Effects::Cooldowns.active?(ability_name)
+
+    fire_wing_ability(command, ability_name)
+    attempts += 1
+    sleep 0.2
+  end
+
+  Effects::Cooldowns.active?(ability_name)
+rescue StandardError
+  false
+end
+
+
+def do_combat_actions(mode, npc)
+  return if hidden?
+  update_mount_trample_trigger_state
+  target_count = GameObj.targets.count
+
+  # Compass has priority; a successful or unconfirmed attempt reserves this
+  # window, so tattoo cannot fire in the same pass. Live buffs also gate both.
+  activate_battle_standard('Hallowed Reprisal')
+  activate_compass_t3(target_count)
+  activate_mystic_tattoo(target_count)
+  activate_battle_standard('Ardent Plea')
+
+  if mode == "dark"
+    tap    = "Shadow Mantle"
+    single = "Shadow Barb"
+    multi  = "Barbed Sweep"
+    aoe    = "Rain of Thorns"
+    guard  = "Carrion Guard"
+  else
+    tap    = "Luminous Flight"
+    single = "Radiant Pulse"
+    multi  = "Blast of Brilliance"
+    aoe    = "Blinding Reprisal"
+    guard  = "Wings of Warding"
+  end
+
+  # Defensive tap ability when available
+  if @settings[:use_defensive_tap] && ability_ready?(tap)
+    echo "#{tap} {!}".upcase.center(45) if activate_wing_ability('tap my wing pin', tap, npc)
+  end
+
+  # Single target when prone/stunned
+  if @settings[:use_single_target] && ability_ready?(single)
+    echo "#{single} {!}".upcase.center(45) if activate_wing_ability('turn my wing pin', single, npc)
+  end
+
+  # Multi-target (3+) when prone/stunned
+  if @settings[:use_multi_target] && target_count >= @settings[:multi_target_threshold] && ability_ready?(multi)
+    echo "#{multi} {!}".upcase.center(45) if activate_wing_ability('knock my wing pin', multi, npc)
+  end
+
+  # AOE
+  aoe_allowed = if @settings[:use_aoe_after_mount_trample]
+                  mount_trample_aoe_triggered?
+                else
+                  target_count >= @settings[:aoe_target_threshold]
+                end
+
+  if @settings[:use_aoe] && aoe_allowed && ability_ready?(aoe)
+    if activate_wing_ability('fold my wing pin', aoe, npc)
+      consume_mount_trample_aoe_trigger if @settings[:use_aoe_after_mount_trample]
+      echo "#{aoe} {!}".upcase.center(45)
+    end
+  end
+
+  # Defensive AOE (6+ targets, bleeding)
+  if @settings[:use_guard_aoe] && bleeding? && target_count >= @settings[:guard_target_threshold] && ability_ready?(guard)
+    echo "#{guard} {!}".upcase.center(45) if activate_wing_ability('push my wing pin', guard, npc)
+  end
+
+end
+
+def load_settings
+  Settings.load
+  Settings[Char.name] ||= {}
+
+  settings = DEFAULT_SETTINGS.merge(
+    use_prep_reaction: parse_setting_bool(Settings[Char.name]['energywings_use_prep_reaction'], DEFAULT_SETTINGS[:use_prep_reaction]),
+    use_defensive_tap: parse_setting_bool(Settings[Char.name]['energywings_use_defensive_tap'], DEFAULT_SETTINGS[:use_defensive_tap]),
+    use_single_target: parse_setting_bool(Settings[Char.name]['energywings_use_single_target'], DEFAULT_SETTINGS[:use_single_target]),
+    use_multi_target: parse_setting_bool(Settings[Char.name]['energywings_use_multi_target'], DEFAULT_SETTINGS[:use_multi_target]),
+    use_aoe: parse_setting_bool(Settings[Char.name]['energywings_use_aoe'], DEFAULT_SETTINGS[:use_aoe]),
+    use_aoe_after_mount_trample: parse_setting_bool(Settings[Char.name]['energywings_use_aoe_after_mount_trample'], DEFAULT_SETTINGS[:use_aoe_after_mount_trample]),
+    use_guard_aoe: parse_setting_bool(Settings[Char.name]['energywings_use_guard_aoe'], DEFAULT_SETTINGS[:use_guard_aoe]),
+    multi_target_threshold: normalize_threshold_setting(Settings[Char.name]['energywings_multi_target_threshold'], DEFAULT_SETTINGS[:multi_target_threshold], minimum: 2),
+    aoe_target_threshold: normalize_threshold_setting(Settings[Char.name]['energywings_aoe_target_threshold'], DEFAULT_SETTINGS[:aoe_target_threshold], minimum: 2),
+    guard_target_threshold: normalize_threshold_setting(Settings[Char.name]['energywings_guard_target_threshold'], DEFAULT_SETTINGS[:guard_target_threshold], minimum: 1),
+    pause_bigshot: parse_setting_bool(Settings[Char.name]['energywings_pause_bigshot'], DEFAULT_SETTINGS[:pause_bigshot]),
+    additional_pause_scripts: normalize_script_list_setting(Settings[Char.name]['energywings_additional_pause_scripts'], DEFAULT_SETTINGS[:additional_pause_scripts]),
+    use_leybound_compass: parse_setting_bool(Settings[Char.name]['energywings_use_leybound_compass'], DEFAULT_SETTINGS[:use_leybound_compass]),
+    use_compass_t2: parse_setting_bool(Settings[Char.name]['energywings_use_compass_t2'], DEFAULT_SETTINGS[:use_compass_t2]),
+    use_compass_t3: parse_setting_bool(Settings[Char.name]['energywings_use_compass_t3'], DEFAULT_SETTINGS[:use_compass_t3]),
+    compass_t3_min_targets: normalize_threshold_setting(Settings[Char.name]['energywings_compass_t3_min_targets'], DEFAULT_SETTINGS[:compass_t3_min_targets], minimum: 1),
+    use_mystic_tattoo: parse_setting_bool(Settings[Char.name]['energywings_use_mystic_tattoo'], DEFAULT_SETTINGS[:use_mystic_tattoo]),
+    mystic_tattoo_command: normalize_tattoo_command(Settings[Char.name]['energywings_mystic_tattoo_command']),
+    mystic_tattoo_min_targets: normalize_threshold_setting(Settings[Char.name]['energywings_mystic_tattoo_min_targets'], DEFAULT_SETTINGS[:mystic_tattoo_min_targets], minimum: 1),
+    use_battle_standard: parse_setting_bool(Settings[Char.name]['energywings_use_battle_standard'], DEFAULT_SETTINGS[:use_battle_standard]),
+    use_hallowed_reprisal: parse_setting_bool(Settings[Char.name]['energywings_use_hallowed_reprisal'], DEFAULT_SETTINGS[:use_hallowed_reprisal]),
+    use_ardent_plea: parse_setting_bool(Settings[Char.name]['energywings_use_ardent_plea'], DEFAULT_SETTINGS[:use_ardent_plea]),
+    ardent_plea_with_haste: parse_setting_bool(Settings[Char.name]['energywings_ardent_plea_with_haste'], DEFAULT_SETTINGS[:ardent_plea_with_haste]),
+    battle_standard_min_targets: normalize_threshold_setting(Settings[Char.name]['energywings_battle_standard_min_targets'], DEFAULT_SETTINGS[:battle_standard_min_targets], minimum: 1),
+    precasts: load_precast_settings
+  )
+
+  persist_settings(settings)
+  settings
+rescue StandardError
+  DEFAULT_SETTINGS.merge(precasts: DEFAULT_PRECAST_FOR_ABILITY.dup)
+end
+
+def load_precast_settings
+  DEFAULT_PRECAST_FOR_ABILITY.each_with_object({}) do |(ability_name, default_value), precasts|
+    precasts[ability_name] = normalize_precast_setting(Settings[Char.name][precast_setting_key(ability_name)], default_value)
+  end
+end
+
+def persist_settings(settings)
+  Settings[Char.name]['energywings_use_prep_reaction'] = settings[:use_prep_reaction]
+  Settings[Char.name]['energywings_use_defensive_tap'] = settings[:use_defensive_tap]
+  Settings[Char.name]['energywings_use_single_target'] = settings[:use_single_target]
+  Settings[Char.name]['energywings_use_multi_target'] = settings[:use_multi_target]
+  Settings[Char.name]['energywings_use_aoe'] = settings[:use_aoe]
+  Settings[Char.name]['energywings_use_aoe_after_mount_trample'] = settings[:use_aoe_after_mount_trample]
+  Settings[Char.name]['energywings_use_guard_aoe'] = settings[:use_guard_aoe]
+  Settings[Char.name]['energywings_multi_target_threshold'] = settings[:multi_target_threshold]
+  Settings[Char.name]['energywings_aoe_target_threshold'] = settings[:aoe_target_threshold]
+  Settings[Char.name]['energywings_guard_target_threshold'] = settings[:guard_target_threshold]
+  Settings[Char.name]['energywings_pause_bigshot'] = settings[:pause_bigshot]
+  Settings[Char.name]['energywings_additional_pause_scripts'] = normalize_script_list_setting(settings[:additional_pause_scripts], DEFAULT_SETTINGS[:additional_pause_scripts])
+  Settings[Char.name]['energywings_use_leybound_compass'] = settings[:use_leybound_compass]
+  Settings[Char.name]['energywings_use_compass_t2'] = settings[:use_compass_t2]
+  Settings[Char.name]['energywings_use_compass_t3'] = settings[:use_compass_t3]
+  Settings[Char.name]['energywings_compass_t3_min_targets'] = settings[:compass_t3_min_targets]
+  Settings[Char.name]['energywings_use_mystic_tattoo'] = settings[:use_mystic_tattoo]
+  Settings[Char.name]['energywings_mystic_tattoo_command'] = normalize_tattoo_command(settings[:mystic_tattoo_command])
+  Settings[Char.name]['energywings_mystic_tattoo_min_targets'] = settings[:mystic_tattoo_min_targets]
+  Settings[Char.name]['energywings_use_battle_standard'] = settings[:use_battle_standard]
+  Settings[Char.name]['energywings_use_hallowed_reprisal'] = settings[:use_hallowed_reprisal]
+  Settings[Char.name]['energywings_use_ardent_plea'] = settings[:use_ardent_plea]
+  Settings[Char.name]['energywings_ardent_plea_with_haste'] = settings[:ardent_plea_with_haste]
+  Settings[Char.name]['energywings_battle_standard_min_targets'] = settings[:battle_standard_min_targets]
+  settings[:precasts].each do |ability_name, value|
+    Settings[Char.name][precast_setting_key(ability_name)] = normalize_precast_setting(value, DEFAULT_PRECAST_FOR_ABILITY[ability_name])
+  end
+  Settings.save
+end
+
+# Accept either a tattoo target or a complete RUB command. Keep the target
+# explicit so a different tattoo is never selected automatically.
+def valid_tattoo_input?(value)
+  text = value.to_s.strip
+  return true if text.empty?
+  return false if text =~ /[;\r\n]/
+  target = text.sub(/\Arub(?:\s+|\z)/i, '').sub(/\Amy(?:\s+|\z)/i, '').strip
+  !target.empty?
+end
+
+def normalize_tattoo_command(value)
+  text = value.to_s.strip
+  return '' if text.empty? || !valid_tattoo_input?(text)
+  return text if text =~ /\Arub\s+/i
+  return "rub #{text}" if text =~ /\A(?:my\s+|#\d+\z)/i
+  "rub my #{text}"
+end
+
+def parse_setting_bool(value, default)
+  return default if value.nil?
+  return value if value == true || value == false
+
+  case value.to_s.strip.downcase
+  when 'true', 't', '1', 'yes', 'y', 'on'
+    true
+  when 'false', 'f', '0', 'no', 'n', 'off'
+    false
+  else
+    default
+  end
+end
+
+def normalize_threshold_setting(value, default, minimum:)
+  text = value.to_s.strip
+  return default if text.empty?
+
+  number = text.to_i
+  number >= minimum ? number : default
+end
+
+def normalize_precast_setting(value, default = '')
+  text = value.nil? ? default.to_s : value.to_s
+  text.split(/\r?\n/).map(&:rstrip).join("\n").strip
+end
+
+def normalize_script_list_setting(value, default = '')
+  parse_script_list_setting(value.nil? ? default : value).join(', ')
+end
+
+def parse_script_list_setting(value)
+  value.to_s.split(/[,\r\n;]+/).map(&:strip).reject(&:empty?)
+end
+
+def precast_setting_key(ability_name)
+  "energywings_precast_#{ability_name.downcase.gsub(/[^a-z0-9]+/, '_').gsub(/\A_|_\z/, '')}"
+end
+
+def launch_settings_ui
+  Settings.load
+  Settings[Char.name] ||= {}
+  settings = load_settings
+
+  window = window_action = nil
+  save_message = nil
+
+  reaction_check = defensive_tap_check = single_check = multi_check = aoe_check = aoe_after_trample_check = guard_check = nil
+  multi_threshold_entry = aoe_threshold_entry = guard_threshold_entry = nil
+  pause_bigshot_check = nil
+  additional_pause_scripts_entry = nil
+  compass_enable_check = compass_t2_check = compass_t3_check = nil
+  compass_t3_targets_entry = nil
+  tattoo_enable_check = tattoo_command_entry = tattoo_targets_entry = tattoo_error_label = nil
+  standard_checks = {}
+  standard_targets_entry = nil
+  precast_entries = {}
+
+  Gtk.queue {
+    Gtk::Button.new('Save')
+
+    reaction_check = Gtk::CheckButton.new('React to enemy spell prep (Crawling Shadow / Prismatic Aegis)')
+    defensive_tap_check = Gtk::CheckButton.new('Use defensive tap ability (Shadow Mantle / Luminous Flight)')
+    single_check = Gtk::CheckButton.new('Use single-target wing ability (Shadow Barb / Radiant Pulse)')
+    multi_check = Gtk::CheckButton.new('Use multi-target wing ability (Barbed Sweep / Blast of Brilliance)')
+    aoe_check = Gtk::CheckButton.new('Use AOE wing ability (Rain of Thorns / Blinding Reprisal)')
+    aoe_after_trample_check = Gtk::CheckButton.new('Only fire AOE wing ability after Mount Trample')
+    guard_check = Gtk::CheckButton.new('Use defensive AOE (Carrion Guard / Wings of Warding)')
+
+    compass_enable_check = Gtk::CheckButton.new('Enable Leybound Compass integration')
+    compass_t2_check = Gtk::CheckButton.new('Auto-use Tier 2: Temporal Alignment before wing attacks')
+    compass_t3_check = Gtk::CheckButton.new('Auto-use Tier 3: Hastened Movements when available')
+    compass_t3_targets_entry = Gtk::Entry.new
+    compass_t3_targets_entry.text = settings[:compass_t3_min_targets].to_s
+    compass_t3_targets_entry.width_chars = 6 if compass_t3_targets_entry.respond_to?(:width_chars=)
+
+    tattoo_enable_check = Gtk::CheckButton.new('Auto-use Mystic Tattoo T5: Mystic Surge')
+    tattoo_enable_check.active = settings[:use_mystic_tattoo]
+    tattoo_command_entry = Gtk::Entry.new
+    tattoo_command_entry.text = settings[:mystic_tattoo_command].to_s
+    tattoo_command_entry.width_chars = 48 if tattoo_command_entry.respond_to?(:width_chars=)
+    tattoo_error_label = Gtk::Label.new('')
+    tattoo_targets_entry = Gtk::Entry.new
+    tattoo_targets_entry.text = settings[:mystic_tattoo_min_targets].to_s
+
+    {
+      use_battle_standard: 'Enable Battle Standard (quiet auto-tier detection at startup)',
+      use_hallowed_reprisal: 'Auto-use Hallowed Reprisal (T2+)',
+      use_ardent_plea: 'Auto-use Ardent Plea (T4+)',
+      ardent_plea_with_haste: 'Only use Ardent Plea during confirmed compass/tattoo haste'
+    }.each do |key, label|
+      standard_checks[key] = Gtk::CheckButton.new(label)
+      standard_checks[key].active = settings[key]
+    end
+    standard_targets_entry = Gtk::Entry.new
+    standard_targets_entry.text = settings[:battle_standard_min_targets].to_s
+
+    reaction_check.active = settings[:use_prep_reaction]
+    defensive_tap_check.active = settings[:use_defensive_tap]
+    single_check.active = settings[:use_single_target]
+    multi_check.active = settings[:use_multi_target]
+    aoe_check.active = settings[:use_aoe]
+    aoe_after_trample_check.active = settings[:use_aoe_after_mount_trample]
+    guard_check.active = settings[:use_guard_aoe]
+    compass_enable_check.active = settings[:use_leybound_compass]
+    compass_t2_check.active = settings[:use_compass_t2]
+    compass_t3_check.active = settings[:use_compass_t3]
+
+    multi_threshold_entry = Gtk::Entry.new
+    aoe_threshold_entry = Gtk::Entry.new
+    guard_threshold_entry = Gtk::Entry.new
+    [multi_threshold_entry, aoe_threshold_entry, guard_threshold_entry].each do |entry|
+      entry.width_chars = 6 if entry.respond_to?(:width_chars=)
+    end
+    multi_threshold_entry.text = settings[:multi_target_threshold].to_s
+    aoe_threshold_entry.text = settings[:aoe_target_threshold].to_s
+    guard_threshold_entry.text = settings[:guard_target_threshold].to_s
+
+    pause_bigshot_check = Gtk::CheckButton.new('Pause bigshot')
+    additional_pause_scripts_entry = Gtk::Entry.new
+    pause_bigshot_check.active = settings[:pause_bigshot]
+    additional_pause_scripts_entry.text = settings[:additional_pause_scripts].to_s
+    additional_pause_scripts_entry.width_chars = 36 if additional_pause_scripts_entry.respond_to?(:width_chars=)
+
+    content_box = Gtk::VBox.new(false, 0)
+    content_box.border_width = 5 if content_box.respond_to?(:border_width=)
+    content_box.add(Gtk::HSeparator.new)
+    content_box.add(Gtk::Label.new('EnergyWings Settings'))
+    content_box.add(defensive_tap_check)
+    content_box.add(reaction_check)
+    content_box.add(single_check)
+    content_box.add(multi_check)
+    content_box.add(aoe_check)
+    content_box.add(aoe_after_trample_check)
+    content_box.add(guard_check)
+    content_box.add(Gtk::HSeparator.new)
+    content_box.add(Gtk::Label.new('Leybound Compass'))
+    content_box.add(compass_enable_check)
+    content_box.add(compass_t2_check)
+    content_box.add(compass_t3_check)
+    content_box.add(Gtk::Label.new('Tier 3 minimum hostile targets'))
+    content_box.add(compass_t3_targets_entry)
+    content_box.add(Gtk::HSeparator.new)
+    content_box.add(Gtk::Label.new('Mystic Tattoo T5 (Compass T3 has priority)'))
+    content_box.add(tattoo_enable_check)
+    content_box.add(Gtk::Label.new('Tattoo name or full RUB command; blank disables'))
+    content_box.add(tattoo_command_entry)
+    content_box.add(tattoo_error_label)
+    content_box.add(Gtk::Label.new('Mystic Surge minimum hostile targets'))
+    content_box.add(tattoo_targets_entry)
+    content_box.add(Gtk::Label.new('Surge waits for Mystic Resonance and Hastened Movements to end.'))
+    content_box.add(Gtk::HSeparator.new)
+    content_box.add(Gtk::Label.new('Battle Standard'))
+    standard_checks.each_value { |check| content_box.add(check) }
+    content_box.add(Gtk::Label.new('Minimum hostile targets for standard abilities'))
+    content_box.add(standard_targets_entry)
+    content_box.add(Gtk::Label.new('Rally and Final Stand remain manual. Restart after changing standards.'))
+    content_box.add(Gtk::HSeparator.new)
+    content_box.add(Gtk::Label.new('Target thresholds'))
+    content_box.add(Gtk::Label.new('Multi-target threshold'))
+    content_box.add(multi_threshold_entry)
+    content_box.add(Gtk::Label.new('AOE threshold'))
+    content_box.add(aoe_threshold_entry)
+    content_box.add(Gtk::Label.new('Defensive bleeding AOE threshold'))
+    content_box.add(guard_threshold_entry)
+    content_box.add(Gtk::HSeparator.new)
+    content_box.add(Gtk::Label.new('Pause these scripts while wing abilities fire'))
+    content_box.add(pause_bigshot_check)
+    content_box.add(Gtk::Label.new('Additional scripts to pause (comma or semicolon separated)'))
+    content_box.add(additional_pause_scripts_entry)
+    content_box.add(Gtk::HSeparator.new)
+    content_box.add(Gtk::Label.new('Per-ability precasts (semicolon-separated commands; blank disables)'))
+
+    DEFAULT_PRECAST_FOR_ABILITY.each do |ability_name, default_value|
+      content_box.add(Gtk::Label.new("#{ability_name} precast"))
+      entry = Gtk::Entry.new
+      entry.text = settings[:precasts][ability_name].to_s.gsub("\n", '; ')
+      entry.width_chars = 48 if entry.respond_to?(:width_chars=)
+      entry.tooltip_text = "Default: #{default_value.empty? ? 'none' : default_value.gsub("\n", ' ; ')}" if entry.respond_to?(:tooltip_text=)
+      precast_entries[ability_name] = entry
+      content_box.add(entry)
+    end
+
+    save_btn = Gtk::Button.new('Save')
+    content_box.add(Gtk::HSeparator.new)
+    content_box.add(save_btn)
+
+    scroller = Gtk::ScrolledWindow.new
+    scroller.set_policy(Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC) if scroller.respond_to?(:set_policy)
+    scroller.add_with_viewport(content_box)
+
+    window = Gtk::Window.new
+    window.title = 'EnergyWings Setup'
+    window.border_width = 5
+    window.set_default_size(560, 700) if window.respond_to?(:set_default_size)
+    window.set_window_position(:center) if window.respond_to?(:set_window_position)
+    window.set_keep_above(true) if window.respond_to?(:set_keep_above)
+    window.add(scroller)
+
+    save_btn.signal_connect('clicked') {
+      Gtk.queue {
+        unless valid_tattoo_input?(tattoo_command_entry.text)
+          tattoo_error_label.text = 'Enter a tattoo name or one RUB command; no semicolons or extra lines.'
+          next
+        end
+        tattoo_error_label.text = ''
+        settings[:use_prep_reaction] = reaction_check.active?
+        settings[:use_defensive_tap] = defensive_tap_check.active?
+        settings[:use_single_target] = single_check.active?
+        settings[:use_multi_target] = multi_check.active?
+        settings[:use_aoe] = aoe_check.active?
+        settings[:use_aoe_after_mount_trample] = aoe_after_trample_check.active?
+        settings[:use_guard_aoe] = guard_check.active?
+        settings[:use_leybound_compass] = compass_enable_check.active?
+        settings[:use_compass_t2] = compass_t2_check.active?
+        settings[:use_compass_t3] = compass_t3_check.active?
+        settings[:compass_t3_min_targets] = normalize_threshold_setting(compass_t3_targets_entry.text, DEFAULT_SETTINGS[:compass_t3_min_targets], minimum: 1)
+        settings[:use_mystic_tattoo] = tattoo_enable_check.active?
+        settings[:mystic_tattoo_command] = normalize_tattoo_command(tattoo_command_entry.text)
+        settings[:mystic_tattoo_min_targets] = normalize_threshold_setting(tattoo_targets_entry.text, DEFAULT_SETTINGS[:mystic_tattoo_min_targets], minimum: 1)
+        standard_checks.each { |key, check| settings[key] = check.active? }
+        settings[:battle_standard_min_targets] = normalize_threshold_setting(standard_targets_entry.text, DEFAULT_SETTINGS[:battle_standard_min_targets], minimum: 1)
+        settings[:multi_target_threshold] = normalize_threshold_setting(multi_threshold_entry.text, DEFAULT_SETTINGS[:multi_target_threshold], minimum: 2)
+        settings[:aoe_target_threshold] = normalize_threshold_setting(aoe_threshold_entry.text, DEFAULT_SETTINGS[:aoe_target_threshold], minimum: 2)
+        settings[:guard_target_threshold] = normalize_threshold_setting(guard_threshold_entry.text, DEFAULT_SETTINGS[:guard_target_threshold], minimum: 1)
+        settings[:pause_bigshot] = pause_bigshot_check.active?
+        settings[:additional_pause_scripts] = normalize_script_list_setting(additional_pause_scripts_entry.text, DEFAULT_SETTINGS[:additional_pause_scripts])
+        settings[:precasts] = DEFAULT_PRECAST_FOR_ABILITY.each_key.each_with_object({}) do |ability_name, precasts|
+          precasts[ability_name] = normalize_precast_setting(precast_entries[ability_name].text, DEFAULT_PRECAST_FOR_ABILITY[ability_name])
+        end
+        save_message = "settings saved: prep_reaction=#{settings[:use_prep_reaction]} defensive_tap=#{settings[:use_defensive_tap]} single=#{settings[:use_single_target]} multi=#{settings[:use_multi_target]} aoe=#{settings[:use_aoe]} aoe_after_trample=#{settings[:use_aoe_after_mount_trample]} guard=#{settings[:use_guard_aoe]} tattoo=#{settings[:mystic_tattoo_command].empty? ? 'disabled' : settings[:mystic_tattoo_command]}"
+        window_action = :save
+      }
+    }
+
+    window.signal_connect('delete_event') { window_action = :cancel }
+    window.show_all
+    window.present if window.respond_to?(:present)
+  }
+
+  before_dying { Gtk.queue { window.destroy if window } }
+  wait_while { window_action.nil? }
+  undo_before_dying
+  Gtk.queue { window.destroy if window }
+
+  persist_settings(settings) if window_action == :save
+  echo save_message if window_action == :save && save_message
+rescue StandardError => e
+  echo "setup UI error: #{e.class} #{e.message}"
+end
+
+
+def run
+  @settings = load_settings
+
+  if setup_mode?
+    launch_settings_ui
+    return
+  end
+
+  echo 'Mystic Tattoo T5: enter your tattoo name or RUB command in setup to enable.' if @settings[:use_mystic_tattoo] && @settings[:mystic_tattoo_command].to_s.empty?
+
+  # ----------------------------
+  # Startup: auto-detect mode
+  # ----------------------------
+  pin  = find_wing_pin
+  mode = wing_pin_mode(pin)
+
+  unless pin && mode
+    echo "Usage: Wear a dark or pale wing-shaped pin, then run ;energywings"
+    echo "No dark/pale wing-shaped pin found in inventory."
+    GameObj.inv.each { |i| echo "INV: #{i.name} ##{i.id}" if i && i.name.to_s =~ /pin/i }
+    return
+  end
+
+  echo "==============================================="
+  echo "  ENERGYWINGS AUTO MODE: #{mode.upcase}"
+  echo "  PIN: #{pin.name} ##{pin.id}"
+  echo "==============================================="
+
+  initialize_battle_standard
+
+  # ----------------------------
+  # Thread A: line-driven prep detection (KSwole style)
+  # ----------------------------
+  listener = Thread.new do
+    begin
+      while (line = get)
+        Script.current.kill if checkdead
+
+        # Auto-switch if you swap pins while running
+        new_pin = find_wing_pin
+        new_mode = wing_pin_mode(new_pin)
+        if new_pin && new_mode && (new_mode != mode || new_pin.id != pin.id)
+          mode = new_mode
+          pin = new_pin
+          echo "==============================================="
+          echo "  ENERGYWINGS MODE SWITCHED: #{mode.upcase}"
+          echo "  PIN: #{pin.name} ##{pin.id}"
+          echo "==============================================="
+        end
+
+        react_to_enemy_prep(mode) if line.to_s =~ CREATURE_SPELL_PREPS_WING_PIN
+      end
+    rescue StandardError => e
+      echo "listener error: #{e.class} #{e.message}"
+      Script.current.kill
+    end
+  end
+
+  # ----------------------------
+  # Thread B: periodic combat loop
+  # ----------------------------
+  combat = Thread.new do
+    begin
+      loop do
+        sleep 0.5
+        next unless in_allowed_room?
+
+        npc = living_npc
+        next unless npc
+
+        do_combat_actions(mode, npc)
+      end
+    rescue StandardError => e
+      echo "combat error: #{e.class} #{e.message}"
+      Script.current.kill
+    end
+  end
+
+  listener.join
+  combat.join
+end
+end
+
+EnergyWings.run

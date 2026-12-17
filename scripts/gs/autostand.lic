@@ -1,0 +1,67 @@
+=begin
+    autostand.lic
+
+    Automatically stands and goes stance defensive if you get knocked down in the presence
+	of aggressive NPCs.
+	
+	Will also help you stand if you slip on the Icemule Trail.
+
+          author: Sulien
+            game: Gemstone
+            tags: hunting utility
+         version: 0.0.3
+=end
+
+
+module Utils
+	IGNORE_ROOMS = [9828, 14660, 14661, 14662]
+
+	def self.dangerous_creatures?
+		GameObj.npcs.any? {|s| s.type =~ /aggressive npc/}
+	end
+
+	def self.icy_room?
+		!!(Room.current.title[0] =~ /\[(Glatoph|Snowy Plains|Blue Glacier|Icemule Trail)/)
+	end
+
+	def self.ignore_current_room?
+		 IGNORE_ROOMS.member?(Room.current.id) || (!icy_room? && !dangerous_creatures?)
+	end
+
+	def self.be_defensive!
+		fput "stance def" if not (checkdead or stunned? or checkrt > 0 or checkcastrt > 0 or prepped?) and not checkstance("defensive")
+	end
+end
+
+loop do
+	while checkstanding || checkdead || checkhiding || Utils.ignore_current_room?
+		clear
+		sleep 0.75
+		_throwaway = get
+
+		Utils.be_defensive!
+	end
+
+	wait_while { stunned? || (checkrt > 0) }
+
+	(0..15).each do |n|
+		echo "Unable to stand!" if n == 14
+		
+		if not checkstanding
+			put "stand"
+			sleep 0.4
+		end
+
+		if checkstanding || checkdead
+			break
+		else
+			sleep 0.5
+		end
+	end
+
+	waitrt?
+
+	Utils.be_defensive!
+
+	sleep 1
+end  

@@ -1,0 +1,234 @@
+=begin
+    fsmr.lic - Reformat SMR/SSR outcomes to look more like AS/DS and CS/TD resolutions
+
+    Examples:
+      Tapping the moons above, you draw down a shaft of dappled moonlight and bathe a stunted halfling bloodspeaker in its lucent glow.
+      SMR SvD: +128 + o100 roll: +82 == +210
+      
+      Dozens of long thorns suddenly grow out from the ground underneath a stunted halfling bloodspeaker!
+      SMR SvD: +128 + Bonus: +102 + o100 roll: +72 == +302
+
+        author: Kaetel
+          name: fsmr
+          tags: cosmetic, maneuvers
+          game: gs
+      required: Lich > 5.7.0
+       version: 1.0.4
+
+    Version Control:
+        v1.0.4   (2026-10-04)
+            - Reworked previous fix to handle CMAN FEINT, which is usually preceded by a closing dialogData tag rather than starting at the beginning of the line
+        v1.0.3   (2026-10-04)
+            - Fixed bug to only match lines starting with the result pattern
+        v1.0.2   (2026-08-21)
+            - fix bug where xml was silently discarded and hiding RT updates
+            - Add CLI options to override Vars.fsmr[:keeporig] and Vars.fsmr[:bold_open_roll]
+            - Add --debug option to output debug information about the template and bonus template
+        v1.0.1   (2024-11-04)
+            - add MDR support for future Wyrm shenanigans
+        v1.0.0   (2024-11-04)
+            - clean up hook before dying
+            - add templating
+        v0.1.1   (2024-01-11)
+            - changed skill to SvD
+        v0.1.0   (2024-01-10)
+            - initial release
+=end
+
+module FormatSmr
+    DEFAULT_TEMPLATE = '<type> SvD: <+skill><bonus> + o100 roll: <+roll> == <+result>'
+    DEFAULT_BONUS_TEMPLATE = ' <sign> <label>: <+bonus>'
+    RESULT_RX = %r{\[(?<type>SMR|SSR|MDR) result: (?<result>-?\d+) \(Open d100: (?<roll>-?\d+)(?:, (?<bonus_type>Bonus|Penalty): (?<bonus_value>-?\d+))?\)\]}
+    HOOK_NAME = 'FSMR::Hook'
+
+    Vars.fsmr ||= {
+        :bold_open_roll => true,
+        :keeporig       => false,
+        :template       => DEFAULT_TEMPLATE,
+        :bonus_template => DEFAULT_BONUS_TEMPLATE,
+    }
+
+    # Migrate old configurations if any
+    unless (Vars.fsmr_keeporig.nil?)
+        Vars.fsmr[:keeporig] = Vars.fsmr_keeporig
+        Vars.fsmr_keeporig = nil
+    end
+
+    @@debug = false
+    @@keepOrig = nil
+    @@boldOpenRoll = nil
+
+    def self.watch(keeporig: nil, bold_open_roll: nil, debug: false)
+      @@keepOrig = keeporig
+      @@boldOpenRoll = bold_open_roll
+      @@debug = debug
+      @@monitor = proc { |line|
+        handle(line)
+      }
+
+      DownstreamHook.add(HOOK_NAME, @@monitor)
+
+      before_dying {
+        DownstreamHook.remove(HOOK_NAME)
+      }
+    end
+
+    def self.handle(line)
+        if (line =~ RESULT_RX)
+            line = formatManeuverRoll(line)
+        end
+
+        line
+    end
+
+    def self.template
+        Vars.fsmr[:template] || DEFAULT_TEMPLATE
+    end
+
+    def self.bonus_template
+        Vars.fsmr[:bonus_template] || DEFAULT_BONUS_TEMPLATE
+    end
+
+    def self.formatManeuverRoll(line)
+        clean = line.gsub(/<\/?[^>]*>/, "")
+        if (clean.start_with?('[') && RESULT_RX.match(line))
+            type = $~[:type]
+            result = $~[:result].to_i
+            roll = $~[:roll].to_i
+            penalty_or_bonus = $~[:bonus_type]
+            penalty_or_bonus_v = $~[:bonus_value].to_i
+            skill = result - roll
+            
+            if (keepOrig?)
+                # Prepend the new line to the original line
+                original = line
+                line = fillTemplate(type, skill, roll, result, penalty_or_bonus, penalty_or_bonus_v)
+                line = line + "\n"
+                line = line + original
+            else
+                # Only replace the SMR segment of the original line with the new formatted line
+                line = line.sub($~[0], fillTemplate(type, skill, roll, result, penalty_or_bonus, penalty_or_bonus_v))
+            end
+        else
+            IO.debug("Line does not match the result pattern: } #{line} { ")
+        end
+
+        line
+    end
+
+    def self.fillTemplate(type, skill, roll, result, penalty_or_bonus, penalty_or_bonus_v)
+        penalty_or_bonus_s = ''
+
+        unless (penalty_or_bonus.nil?)
+            sign = (penalty_or_bonus == 'Penalty' ? -1 : 1)
+            skill = skill - (penalty_or_bonus_v * sign)
+
+            penalty_or_bonus_s = bonus_template()
+                .gsub('<sign>', sign > 0 ? '+' : '-')
+                .gsub('<label>', penalty_or_bonus)
+                .gsub('<bonus>', penalty_or_bonus_v.to_s)
+                .gsub('<+bonus>', signed(penalty_or_bonus_v))
+        end
+
+        if (@@debug)
+            Lich::Messaging.msg('info', "Template: #{template()}")
+            {
+                :type => type,
+                :skill => skill,
+                :roll => roll,
+                :result => result,
+                :penalty_or_bonus => penalty_or_bonus,
+                :penalty_or_bonus_v => penalty_or_bonus_v,
+                :penalty_or_bonus_s => penalty_or_bonus_s,
+            }.each{ |k, v|
+                Lich::Messaging.msg('info', "  #{k.to_s}: #{v.to_s}")
+            }
+        end
+
+        template()
+            .gsub('<type>', type)
+            .gsub('<skill>', skill.to_s)
+            .gsub('<+skill>', signed(skill))
+            .gsub('<roll>', bold(roll))
+            .gsub('<+roll>', bold(signed(roll)))
+            .gsub('<result>', result.to_s)
+            .gsub('<+result>', signed(result))
+            .gsub('<bonus>', penalty_or_bonus_s)
+    end
+
+    def self.bold?
+        @@boldOpenRoll.nil? ? Vars.fsmr[:bold_open_roll] : @@boldOpenRoll
+    end
+
+    def self.keepOrig?
+        @@keepOrig.nil? ? Vars.fsmr[:keeporig] : @@keepOrig
+    end
+
+    def self.bold(num)
+        if (bold? && num.to_i.abs > 100)
+            return Lich::Messaging.monsterbold(num.to_s)
+        end
+
+        num.to_s
+    end
+
+    def self.signed(num)
+        num > 0 ? "+#{num.to_s}" : num.to_s
+    end
+
+    if (Script.current.vars[1].downcase.eql?('help'))
+        [
+            'This script will hijack SMR/SSR/MDR output and reformat it',
+            'The default template is:',
+            "   #{DEFAULT_TEMPLATE}",
+            'Where SvD is the difference between the attacker\'s (S)kill (v)s the defender\'s (D)efense',
+            '',
+            'Current tamplate:',
+            "   #{template().eql?(DEFAULT_TEMPLATE) ? '(default)' : template()}",
+            '',
+            'If you would like to use a different template, set Vars.fsmr[:template]:',
+            "  ;eq echo Vars.fsmr[:template] = '[SMR result: <result> (Skill: <skill>, Open d100: <roll><bonus>)]'",
+            '',
+            'You can include the following tokens: <type>, <skill>, <+skill>, <roll>, <+roll>, <result>, <+result>, and <bonus>.',
+            'The <+n> tokens are signed values, for example +50',
+            '<bonus> is a special token that represents the entire optional Bonus/Penalty values, if they are present',
+            '',
+            'The default bonus template is:',
+            "   #{DEFAULT_BONUS_TEMPLATE}",
+            'with the following tokens: <label>, <bonus>, <+bonus>, <sign>',
+            '',
+            'Current bonus template:',
+            "   #{bonus_template().eql?(DEFAULT_BONUS_TEMPLATE) ? '(default)' : bonus_template()}",
+            '',
+            'If you would like to use a different template, set Vars.fsmr[:bonus_template]:',
+            "  ;eq echo Vars.fsmr[:bonus_template] = ', <label>: <bonus>'",
+            '',
+            'By default, open rolls will be BOLDed with monsterbold. You can disable this by setting Vars.fsmr[:bold_open_roll] to true',
+            "  ;eq echo Vars.fsmr[:bold_open_roll] = false (currently: #{Vars.fsmr[:bold_open_roll].to_s})",
+            'You can override this setting for the session with the --nobold option',
+            '',
+            'If you would like to keep the original output in addition to the modified output, set Vars.fsmr[:keeporig] to true:',
+            "  ;eq echo Vars.fsmr[:keeporig] = true (currently: #{Vars.fsmr[:keeporig].to_s})",
+            'You can override this setting for the session with the --keeporig option',
+            '',
+            'Use ;fsmr test to run example data through the templating system',
+            
+        ].each{|help| Lich::Messaging.msg('info', help)}
+        exit
+    elsif (Script.current.vars[1].downcase.eql?('test'))
+        Lich::Messaging.msg('info', "Template: #{template()}")
+        Lich::Messaging.msg('info', "Bonus template: #{bonus_template()}")
+        Lich::Messaging.msg('', FormatSmr.handle('[SMR result: 138 (Open d100: 31)]'))
+        Lich::Messaging.msg('', FormatSmr.handle('[SSR result: 138 (Open d100: 31, Bonus: 55)]'))
+        Lich::Messaging.msg('', FormatSmr.handle('[MDR result: 138 (Open d100: 31, Penalty: 25)]'))
+        exit
+    end
+
+    FormatSmr.watch(
+        keeporig: Script.current.vars.include?('--keeporig'),
+        bold_open_roll: !Script.current.vars.include?('--nobold'),
+        debug: Script.current.vars.include?('--debug')
+    )
+
+    sleep(1) while true
+end

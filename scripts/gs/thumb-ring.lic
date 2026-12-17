@@ -1,0 +1,21 @@
+=begin
+
+  Keeps your EG thumb-ring spinning.
+
+            author: Brute
+              game: Gemstone
+              tags: thumb-ring
+          requires: Lich >= 4.6.0
+           version: 1.0
+
+=end
+
+loop do
+	thumb_ring = GameObj.inv.find { |obj| obj.name =~ /urglaes thumb-ring|thumb-armor/i }
+	if !thumb_ring.nil? && !(Effects::Buffs.active?('Crooked Intent') || Effects::Buffs.active?('Corrupt Intent')) && spirit >= 7
+		fput "turn my ##{thumb_ring.id}"	
+	end
+	sleep 0.1
+end
+
+

@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# All this does is wait for the 'YOU HAVE BEEN IDLE TOO LONG' message (waitfor is case insensitive), send a 'look' to the game, and echo a timestamp.
+hide_me
+no_pause_all
+no_kill_all
+setpriority(-2)
+
+while true
+	multifput 'time','look'
+	sleep 295
+end

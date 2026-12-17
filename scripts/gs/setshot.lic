@@ -1,0 +1,181 @@
+=begin
+	DIE NYMPHS
+     author: anonymoose420
+=end
+
+class HuntLoc
+
+    @targets
+    @hunting_room_id
+    @rallypoint_room_id
+    @hunting_boundaries
+    @flee_count
+    @always_flee_from
+    @resting_room_id
+
+    def initialize(targets, hunting_room_id, rallypoint_room_id, hunting_boundaries, flee_count, always_flee_from, resting_room_id)
+        @targets = targets
+        @hunting_room_id = hunting_room_id
+        @rallypoint_room_id = rallypoint_room_id
+        @hunting_boundaries = hunting_boundaries
+        @flee_count = flee_count
+        @always_flee_from = always_flee_from
+        @resting_room_id = resting_room_id
+    end
+
+    def targets
+        return @targets
+    end
+    def targets=(value)
+        @targets = value
+    end
+
+    def hunting_room_id
+        return @hunting_room_id
+    end
+    def hunting_room_id=(value)
+        @hunting_room_id = value
+    end
+
+    def rallypoint_room_id
+        return @rallypoint_room_id
+    end
+    def rallypoint_room_id=(value)
+        @rallypoint_room_id = value
+    end
+    
+    def hunting_boundaries
+        return @hunting_boundaries
+    end
+    def hunting_boundaries=(value)
+        @hunting_boundaries = value
+    end
+
+    def flee_count
+        return @flee_count
+    end
+    def flee_count=(value)
+        @flee_count = value
+    end
+
+    def always_flee_from
+        return @always_flee_from
+    end
+    def always_flee_from=(value)
+        @always_flee_from = value
+    end
+
+    def resting_room_id
+        return @resting_room_id
+    end
+    def resting_room_id=(value)
+        @resting_room_id = value
+    end
+
+end
+
+IllistimBarrows = HuntLoc.new("baesrukha, (?:.*)wight, (?:.*)warhorse, (?:.*)corpse", "10051", "5010", "10010, 10028", "", "", "24555")
+IllistimDale = HuntLoc.new("hunter troll, three-toed tegu, scaly burgee, giant hawk-owl", "1633", "1633", "547, 1704, 1698", "3", "", "24555")
+IllistimKiramon = HuntLoc.new("(:?.*)kiramon worker(a), (:?.*)kiramon defender(a), illistim kiramon", "4969", "4969", "4960", "", "", "24555")
+IllistimOrcs = HuntLoc.new("plains orc scout, plains orc chieftain, plains orc shaman, plains orc warrior, (?:.*)crested basilisk", "4997", "4997", "9987, 4996", "2", "", "24555")
+IllistimTrali = HuntLoc.new("(:?.*)forest trali(a), (:?.*)forest trali shaman(a)", "4801", "4801", "4800, 4832", "", "", "24555")
+IllistimWynebAnimals = HuntLoc.new("snow leopard, warthog", "1778", "1778", "110, 85, 3980", "2", "", "24555")
+IllistimOTF = HuntLoc.new("ithzir seer(a), ithzir adept(a), ithzir herald(a), ithzir janissary(a), ithzir initiate(a), ithzir scout(a), lich qyn'arj(c)", "11813", "11813", "10835, 11856, 12041, 11850, 11843, 11842", "2", "", "24555")
+IllistimFaeroth = HuntLoc.new("lesser faeroth, greater faeroth, (?:.*)horned vor'taz", "4908", "4880", "4880", "", "", "24555")
+
+
+LandingGiants = HuntLoc.new("skeletal giant, storm giant", "8456", "8456", "8447, 8457", "", "", "227")
+LandingHobgoblins = HuntLoc.new("mongrel hobgoblin, hobgoblin shaman, hobgoblin", "6783", "6783", "6786, 6737, 6763", "", "wind witch, thunder troll, ogre warrior", "227")
+LandingKiramon = HuntLoc.new("(:?.*)kiramon worker(a), (:?.*)kiramon defender(a), landing kiramon", "7144", "6955", "7150, 7085, 7080, 7147", "", "", "227")
+LandingNymphs = HuntLoc.new("sea nymph, ghost, carrion worm", "491", "491", "7603, 7682, 507, 480, 482, 7601, 15993", "3", "", "227")
+LandingWitches = HuntLoc.new("thunder troll, wind witch, mongrel hobgoblin, hobgoblin shaman, hobgoblin", "6789", "6789", "6811, 6776", "3", "ogre warrior", "227")
+LandingWarriors = HuntLoc.new("ogre warrior, thunder troll, wind witch, mongrel hobgoblin, hobgoblin shaman, hobgoblin", "6783", "6783", "6737, 6763", "", "", "227")
+LandingZombies = HuntLoc.new("(?:.*)zombie(a)", "7874", "7874", "7873", "2", "", "227")
+LandingGlacier = HuntLoc.new("snow crone, arctic titan, frost giant, ice troll, glacier", "7868", "7868", "1209, 4122, 7824, 2557, 7866, 2571, 7872", "3", "", "227")
+LandingMiners = HuntLoc.new("(?:.*)spectral miner, ghostly pooka", "7397", "7397", "7396", "3", "", "227")
+LandingBowels = HuntLoc.new("illoke jarl(a), illoke elder(a), (?:.*)earth elemental(b), faceless clay being(a), greater krynch(a)", "8429", "3839", "3839", "2", "", "227")
+
+PinefarGlacei = HuntLoc.new("ice wraith(d), (?:.*)glacei(c), (?:.*)frozen corpse(b), sabre-tooth tiger(a), wooly mammoth(a), polar bear(a)", "2773", "2773", "2775, 2774, 2772, 2796, 2795, 2746", "3", "", "2777")
+
+SolhavenCyclops = HuntLoc.new("(?:.*)cyclops", "5368", "5368", "5363", "2", "", "1438")
+
+VaalorBog = HuntLoc.new("(?:.*)bog spectre, (?:.*)bog wight, (?:.*)warrior shade", "10126", "10123", "10123, 10156", "", "", "10374")
+VaalorCentaurs = HuntLoc.new("(?:.*)ranger, (?:.*)centaur, (?:.*)basilisk", "5995", "5995", "5994, 10480", "3", "", "10374")
+VaalorWeald = HuntLoc.new("(?:.*)zombie, (?:.*)niirsha, (?:.*)spirit, (?:.*)monk", " 10540", "10540", "10539, 10596", "3", "", "10374")
+VaalorLowWeald = HuntLoc.new("(?:.*)zombie, (?:.*)niirsha, (?:.*)spirit", " 10540", "10540", "10539, 10596, 10578", "3", "", "10374")
+
+
+CharSettings["setshot_locations"] = []
+
+CharSettings["setshot_locations"] << IllistimDale if not CharSettings["setshot_locations"].include? IllistimDale
+CharSettings["setshot_locations"] << IllistimKiramon if not CharSettings["setshot_locations"].include? IllistimKiramon
+CharSettings["setshot_locations"] << IllistimTrali if not CharSettings["setshot_locations"].include? IllistimTrali
+CharSettings["setshot_locations"] << IllistimOrcs if not CharSettings["setshot_locations"].include? IllistimOrcs
+CharSettings["setshot_locations"] << IllistimWynebAnimals if not CharSettings["setshot_locations"].include? IllistimWynebAnimals
+CharSettings["setshot_locations"] << IllistimBarrows if not CharSettings["setshot_locations"].include? IllistimBarrows
+CharSettings["setshot_locations"] << IllistimOTF if not CharSettings["setshot_locations"].include? IllistimOTF
+CharSettings["setshot_locations"] << IllistimFaeroth if not CharSettings["setshot_locations"].include? IllistimFaeroth
+
+CharSettings["setshot_locations"] << LandingKiramon if not CharSettings["setshot_locations"].include? LandingKiramon
+CharSettings["setshot_locations"] << LandingGiants if not CharSettings["setshot_locations"].include? LandingGiants
+CharSettings["setshot_locations"] << LandingGlacier if not CharSettings["setshot_locations"].include? LandingGlacier
+CharSettings["setshot_locations"] << LandingZombies if not CharSettings["setshot_locations"].include? LandingZombies
+CharSettings["setshot_locations"] << LandingNymphs if not CharSettings["setshot_locations"].include? LandingNymphs
+CharSettings["setshot_locations"] << LandingHobgoblins if not CharSettings["setshot_locations"].include? LandingHobgoblins
+CharSettings["setshot_locations"] << LandingWitches if not CharSettings["setshot_locations"].include? LandingWitches
+CharSettings["setshot_locations"] << LandingWarriors if not CharSettings["setshot_locations"].include? LandingWarriors
+CharSettings["setshot_locations"] << LandingMiners if not CharSettings["setshot_locations"].include? LandingMiners
+CharSettings["setshot_locations"] << LandingBowels if not CharSettings["setshot_locations"].include? LandingBowels
+
+CharSettings["setshot_locations"] << PinefarGlacei if not CharSettings["setshot_locations"].include? PinefarGlacei
+
+CharSettings["setshot_locations"] << SolhavenCyclops if not CharSettings["setshot_locations"].include? SolhavenCyclops
+
+CharSettings["setshot_locations"] << VaalorBog if not CharSettings["setshot_locations"].include? VaalorBog
+CharSettings["setshot_locations"] << VaalorCentaurs if not CharSettings["setshot_locations"].include? VaalorCentaurs
+CharSettings["setshot_locations"] << VaalorLowWeald if not CharSettings["setshot_locations"].include? VaalorLowWeald
+CharSettings["setshot_locations"] << VaalorWeald if not CharSettings["setshot_locations"].include? VaalorWeald
+
+
+CharSettings.save
+
+
+def setupBigs(newHuntLoc)
+
+    UserVars.op['targets']             = newHuntLoc.targets
+    UserVars.op['hunting_room_id']     = newHuntLoc.hunting_room_id
+    UserVars.op['rallypoint_room_id']  = newHuntLoc.rallypoint_room_id
+    UserVars.op['hunting_boundaries']  = newHuntLoc.hunting_boundaries
+    UserVars.op['flee_count']          = newHuntLoc.flee_count
+    UserVars.op['always_flee_from']    = newHuntLoc.always_flee_from
+    UserVars.op['resting_room_id']     = newHuntLoc.resting_room_id
+
+end
+
+
+found=false
+if variable[1]
+    if variable[1] =~ /list/
+        for huntloc in CharSettings["setshot_locations"]
+            echo huntloc.targets
+        end
+        exit
+    else
+        for huntloc in CharSettings["setshot_locations"]
+            if huntloc.targets =~ /#{variable[1]}/
+                currentLocation = huntloc
+                found = true
+                break
+            end
+        end
+    end
+end 
+
+if not found
+    echo "did not find location"
+    exit
+else
+    start_script('bigshot', [ 'load' ], true)
+    setupBigs(currentLocation) if currentLocation
+    echo "loaded #{currentLocation.targets}"
+end

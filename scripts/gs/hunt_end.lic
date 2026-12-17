@@ -1,0 +1,79 @@
+#hunt_end.lic
+=begin
+
+Author: Alastir
+
+Variables used:
+Vars.lootsack
+Vars.gemsack -- Where to pull gems.
+Vars.storage -- Where to place gems. (bookcase)
+Vars.statue_storage -- Where to place statues. (shelves)
+
+=end
+
+if $frontend == 'stormfront'
+	$fam_window_begin = "<pushStream id=\"announcements\" ifClosedStyle=\"watching\"/>"
+	$fam_window_end   = "<popStream/>\r\n"
+else
+	$fam_window_begin = "\034GSe\r\n"
+	$fam_window_end   = "\034GSf\r\n"
+end
+
+def enhancive_remove
+	Script.run('enhancive','remove')
+end
+
+def process_loot
+	puts("#{$fam_window_begin}-- Processing loot.\r\n#{$fam_window_end}")
+#	Script.run('treasure','store')
+#	Script.run('foreach', "type=gem in my carryall;get item;put item in desk")
+#	Script.run('foreach', "name=small statue in my carryall;get item;put item in locker")
+#	Script.run('foreach', "type=collectible in my carryall;get item;put item in desk")
+#	Script.run('foreach', "type=herb in my carryall;get item;put item in bar")	
+end
+
+##### MAIN LOOP
+
+fput 'store all'
+
+if UserVars.enhancive_worn == true
+	enhancive_remove
+end
+
+if Room.current.id == 26833 		#[Journey's End, Study]
+	puts("#{$fam_window_begin}-- Running Journey's End, Study routine.\r\n#{$fam_window_end}")
+	if Char.name == 'Alastir'
+		if GameObj.right_hand.noun or GameObj.left_hand.noun == 'reins'
+			fput 'put my reins in my harness'
+		end
+	end
+	Script.run('eherbs')
+	Script.run('silvers')
+elsif Room.current.id == 29623		#[Estate, Greatroom - 29623]
+	Script.run('eherbs')
+elsif Room.current.id == 33355		#[Safe Harbor, Rooftop Sanctuary - 33355] (u730331)
+	Script.run('eherbs')
+	Script.run('eloot','sell')
+	unless Room.current.id == 33355
+		Script.run('go2','33355')
+	end
+elsif Room.current.id == 1259		#[Raging Thrak, Trophy Room - 1259]
+	Script.run('eherbs')
+	Script.run('eloot','sell')
+	unless Room.current.id == 1259
+		Script.run('go2','1259')
+	end
+else
+	Script.run('eherbs')
+end
+
+#Script.run('waggle')
+if Char.prof == 'Cleric' or 'Wizard'
+	Script.run('waggle',"#{Vars.spellall}")
+end
+
+if Char.name == 'Alastir'
+	Script.run('logic')
+end
+
+

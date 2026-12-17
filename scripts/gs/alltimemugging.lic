@@ -1,0 +1,28 @@
+=begin
+
+	author: Demandred
+	version: 1.0
+
+	1.0 - Well that just got simple.
+
+	0.5 - added unique count to gems/items/boxes
+	0.4 - further cleaning and maintenance
+	0.3 - cleaned some stuff up, prettied the display a bit more
+	0.2 - added total of each item in its header
+	0.1 - fixed hash setup
+
+=end
+
+def dmessage(text)
+	string = ''
+	if $fake_stormfront then string.concat("\034GSL\r\n ") else string.concat("<pushBold\/>")	end
+	if (text.index('\n')) then text.split('\n').each { |line| string.concat("#{line}") } else string.concat(text) end
+	if $fake_stormfront then string.concat("\034GSM\r\n ") else string.concat("<popBold\/>") end
+	_respond string
+end
+
+if defined? MugReport
+	MugReport.report("all")
+else
+	dmessage("You need to load up the new mugreport first!")
+end

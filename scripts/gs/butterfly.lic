@@ -1,0 +1,299 @@
+=begin
+
+;butterfly - Replace the name of all characters, npcs, mobs and loot to various types of butterfly
+
+;butterfly pro - I'M A PRETTY GIRL
+
+;butterfly RIP - In honor of Shifty Shellshock
+
+=end
+
+# Global variables
+$mode = script.vars[1].to_s.downcase
+$name_cache = {}
+$lyric_index = 0
+$lyric_line_index = 0
+$butterfly_names = [
+  "Shifty Shellshock", "Monarch", "Swallowtail", "Morpho", "Painted Lady", "Peacock",
+  "Red Admiral", "Blue Morpho", "Luna Moth", "Tiger Swallowtail", "Cabbage White",
+  "Fritillary", "Skipper", "Brimstone", "Orange Sulphur", "Clouded Yellow",
+  "Apollo", "Adonis Blue", "Aglais io", "American Copper", "Anise Swallowtail",
+  "Anna's Eighty-eight", "Appias nero", "Archduke", "Atala", "Atlas Moth",
+  "Australian Painted Lady", "Autumn Leaf", "Axel's Satyr", "Azure", "Baltimore Checkerspot",
+  "Banana Moth", "Banded Orange Heliconian", "Banded Peacock", "Bath White", "Bay Checkerspot",
+  "Beaded Wood-nymph", "Birdwing", "Black Hairstreak", "Black Jezebel", "Black Prince",
+  "Black Swallowtail", "Blue Dasher", "Blue Emperor", "Blue Metalmark", "Blue Pansy",
+  "Blue Triangle", "Blue-banded Eggfly", "Brush-footed", "Buckeye", "Burmese Lascar",
+  "Calypso White", "Camberwell Beauty", "Cassius Blue", "Chalkhill Blue", "Chequered Blue",
+  "Cherry Gall Azure", "Chestnut", "Chocolate Albatross", "Citrus Swallowtail", "Clipper",
+  "Clodius Parnassian", "Common Baron", "Common Blue", "Common Buckeye", "Common Eggfly",
+  "Common Jester", "Common Mime", "Common Mormon", "Common Sailor", "Common Sergea",
+  "Common Sootywing", "Common Wood-Nymph", "Copper", "Coral Hairstreak", "Cramer's Eighty-eight",
+  "Creamy Punch", "Crimson Patch", "Crimson-patched Longwing", "Cruiser", "Cycad Blue",
+  "Danaid Eggfly", "Dark Blue Tiger", "Dartwhite", "Diana Fritillary", "Dingy Skipper",
+  "Dot-underwing", "Duke of Burgundy", "Eastern Black Swallowtail", "Eastern Comma", "Eastern Pine Elfin",
+  "Eastern Tailed-Blue", "Eastern Tiger Swallowtail", "Elbowed Pierrot", "Emerald Swallowtail", "Emperor",
+  "Falcate Orangetip", "Fiery Skipper", "Forest Mother-of-Pearl", "Freyer's Purple Emperor", "Frilled Coquette",
+  "Gatekeeper", "Giant Blue Swallowtail", "Giant Owl", "Giant Swallowtail", "Glasswinged Butterfly",
+  "Glanville Fritillary", "Glasswing", "Glider", "Golden Birdwing", "Golden Hairstreak",
+  "Goliath Birdwing", "Gossamer-winged", "Gram Blue", "Gray Comma", "Gray Hairstreak",
+  "Great Blue Hairstreak", "Great Eggfly", "Great Mormon", "Great Orange Tip", "Great Purple Emperor",
+  "Great Spangled Fritillary", "Green Hairstreak", "Green-veined White", "Grizzled Skipper", "Gulf Fritillary",
+  "Hackberry Emperor", "Heliconius", "Hercules Moth", "Hermit", "Holly Blue",
+  "Humming-bird Hawk-moth", "Indigo Flash", "Io Moth", "Jade Swallowtail", "Julia Heliconian",
+  "Juniper Hairstreak", "Karner Blue", "Katydid", "Keyhole Flyer", "King's Hairstreak",
+  "Lace Wing", "Large Blue", "Large Copper", "Large Marble", "Large White",
+  "Leopard Lacewing", "Lesser Purple Emperor", "Lilac-banded Swallowtail", "Little Wood Satyr", "Lorquin's Admiral",
+  "Lycaenid", "Machaon", "Madagascar Sunset Moth", "Magpie Moth", "Malachite",
+  "Mangrove Skipper", "Map", "Marbled White", "Marsh Fritillary", "Meadow Brown",
+  "Meadow Fritillary", "Mexican Bluewing", "Milbert's Tortoiseshell", "Milkweed", "Mitra Forester",
+  "Mottled Emigrant", "Mourning Cloak", "Nymphalid", "Oak Blue", "Old World Swallowtail",
+  "Oleander Hawk-moth", "Orange Oakleaf", "Orange Sulphur", "Orange-barred Sulphur", "Oregon Swallowtail",
+  "Pale Grass Blue", "Pale Swallowtail", "Pale Tiger", "Palmfly", "Papilio Constantinus",
+  "Peacock Butterfly", "Pearl-bordered Fritillary", "Pearly Heath", "Peppered Moth", "Phaon Crescent",
+  "Phoebus Apollo", "Pine White", "Plain Tiger", "Polydamas Swallowtail", "Popinjay",
+  "Postman", "Purple Emperor", "Purple Hairstreak", "Purple-shot Copper", "Queen Alexandra's Birdwing",
+  "Queen of Spain Fritillary", "Question Mark", "Red Cracker", "Red Glider", "Red Lacewing",
+  "Red Pierrot", "Red Postman", "Red-banded Hairstreak", "Red-spotted Purple", "Regent Skipper",
+  "Ringed Xenica", "Ringlet", "Rocky Mountain Parnassian", "Ruddy Daggerwing", "Sara Orangetip",
+  "Satyr", "Scarce Copper", "Scarce Swallowtail", "Scarlet Mormon", "Scarlet Peacock",
+  "Scotch Argus", "Silver-studded Blue", "Silver-washed Fritillary", "Silvery Blue", "Six-spot Burnet",
+  "Small Blue", "Small Copper", "Small Heath", "Small Tortoiseshell", "Small White",
+  "Sootywing", "Southern Dogface", "Speckled Wood", "Spicebush Swallowtail", "Spring Azure",
+  "Square-spotted Blue", "Striped Blue Crow", "Sulphur", "Swallowtail", "Sword-grass Brown",
+  "Tailed Emperor", "Tailed Jay", "Tawny Coster", "Tawny Emperor", "The Copper",
+  "Thoas Swallowtail", "Tooth", "Transparent Diadem", "Tree Nymph", "Tropical Buckeye",
+  "Two-tailed Pasha", "Ulysses", "Variable Checkerspot", "Variable Cracker", "Viceroy",
+  "Wall Brown", "Wanderer", "Western Pine Elfin", "Western Tiger Swallowtail", "White Admiral",
+  "White Morpho", "White Peacock", "White-letter Hairstreak", "Wood Nymph", "Wood White",
+  "Woodland Brown", "Yellow Admiral", "Yellow Jezebel", "Yellow Pansy", "Yellow Sulphur",
+  "Zebra Longwing", "Zebra Swallowtail", "Zephyr"
+]
+
+$butterfly_lyrics = %w(
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+
+    Such a sexy sexy pretty little thing
+    Fierce nipple pierce you got me sprung with your tongue ring
+    And I ain't gonna lie cause your loving gets me high
+    So to keep you by my side there's nothing that I won't try
+    Butterflies in her eyes and looks to kill
+    Time is passin' I'm askin' Could this be real?
+    Cause I can't sleep I can't hold still
+    The only thing I really know is she got sex appeal
+    I can feel too much is never enough
+    You're always there to lift me up when these times get rough
+    I was lost now I'm found ever since you've been around
+    You're the woman that I want so yo I'm puttin' it down
+
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+    Come my lady you're my pretty baby
+    I'll make your legs shake you make me go crazy
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+    Come my lady you're my pretty baby
+    I'll make your legs shake you make me go crazy
+
+    I don't deserve you unless it's some kind of hidden message
+    To show me life is precious then I guess it's true
+    But to tell the truth I really never knew til I met you
+    See I was lost and confused twisted and used up
+    Knew a better life existed but thought that I missed it
+    My lifestyle's wild I was livin' like a wild child
+    Trapped on a short leash paroled the police files
+    So yo what's happenin' now?
+    I see the sun breakin' down into dark clouds
+    And a vision of you standin' out in a crowd so
+
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+    Come my lady you're my pretty baby
+    I'll make your legs shake you make me go crazy
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+    Come my lady you're my pretty baby
+    I'll make your legs shake you make me go crazy
+
+    Hey sugar mama come and dance with me
+    The smartest thing you ever did was take a chance with me
+    Whatever tickles your fancy
+    Girl it's me and you like Sid and Nancy
+    So sexy almost evil
+    Talkin' bout butterflies in my head
+    I used to think that happy endings were only in the books I read
+    But you made me feel alive when I was almost dead
+    You filled that empty space with the love I used to chase
+    And as far as I can see it don't get better than this
+    So butterfly here is a song and it's sealed with a kiss
+    And a thank you miss
+
+    Come and dance with me
+    Come and dance with me
+    Come and dance with me
+    So come and dance with me
+    Uh huh uh huh
+
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+    Come my lady you're my pretty baby
+    I'll make your legs shake you make me go crazy
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+    Come my lady you're my pretty baby
+    I'll make your legs shake you make me go crazy
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+    Come my lady you're my pretty baby
+    I'll make your legs shake you make me go crazy
+    Come my lady come-come my lady
+    You're my butterfly sugar baby
+    Come my lady you're my pretty baby
+    I'll make your legs shake you make me go crazy
+
+    Come and dance with me Yeah
+    Come and dance with me
+)
+
+$butterfly_lyric_lines = [
+  "Come my lady come-come my lady",
+  "You're my butterfly sugar baby",
+  "Such a sexy sexy pretty little thing",
+  "Fierce nipple pierce you got me sprung with your tongue ring",
+  "And I ain't gonna lie cause your loving gets me high",
+  "So to keep you by my side there's nothing that I won't try",
+  "Butterflies in her eyes and looks to kill",
+  "Time is passin' I'm askin' Could this be real?",
+  "Cause I can't sleep I can't hold still",
+  "The only thing I really know is she got sex appeal",
+  "I can feel too much is never enough",
+  "You're always there to lift me up when these times get rough",
+  "I was lost now I'm found ever since you've been around",
+  "You're the woman that I want so yo I'm puttin' it down",
+  "Come my lady you're my pretty baby",
+  "I'll make your legs shake you make me go crazy",
+  "I don't deserve you unless it's some kind of hidden message",
+  "To show me life is precious then I guess it's true",
+  "But to tell the truth I really never knew til I met you",
+  "See I was lost and confused twisted and used up",
+  "Knew a better life existed but thought that I missed it",
+  "My lifestyle's wild I was livin' like a wild child",
+  "Trapped on a short leash paroled the police files",
+  "So yo what's happenin' now?",
+  "I see the sun breakin' down into dark clouds",
+  "And a vision of you standin' out in a crowd so",
+  "Hey sugar mama come and dance with me",
+  "The smartest thing you ever did was take a chance with me",
+  "Whatever tickles your fancy",
+  "Girl it's me and you like Sid and Nancy",
+  "So sexy almost evil",
+  "Talkin' bout butterflies in my head",
+  "I used to think that happy endings were only in the books I read",
+  "But you made me feel alive when I was almost dead",
+  "You filled that empty space with the love I used to chase",
+  "And as far as I can see it don't get better than this",
+  "So butterfly here is a song and it's sealed with a kiss",
+  "And a thank you miss",
+  "Come and dance with me",
+  "So come and dance with me",
+  "Uh huh uh huh",
+  "Come and dance with me Yeah"
+]
+
+# Helper methods
+def safe_process_gameobj(collection)
+  if collection.is_a?(Hash)
+    collection.values.flatten
+  elsif collection.respond_to?(:each)
+    collection
+  else
+    []
+  end
+end
+
+def get_butterfly_name(original_name)
+  $name_cache[original_name] ||= "#{$butterfly_names.sample} Butterfly"
+end
+
+def process_text_pro(text)
+  text.gsub(/\b\w+\b/, 'butterfly')
+end
+
+def process_text_normal(text)
+  gameobjs = []
+
+  [:pcs, :npcs, :loot, :targets, :inv, :room_objs, :containers].each do |method_name|
+    next unless GameObj.respond_to?(method_name)
+    gameobjs.concat(safe_process_gameobj(GameObj.send(method_name)))
+  end
+  
+  gameobjs.uniq! { |obj| obj.respond_to?(:id) ? obj.id : obj.object_id }
+
+  gameobjs.sort_by! { |obj| obj.respond_to?(:name) && obj.name ? -obj.name.length : 0 }
+
+  gameobjs.each do |obj|
+    next unless obj.name
+    escaped = Regexp.escape(obj.name)
+    text.gsub!(/#{escaped}/, get_butterfly_name(obj.name))
+  end
+  text
+end
+
+def get_lyric_replacement_for(original_name)
+  lyric_line = $butterfly_lyric_lines[$lyric_line_index]
+  $lyric_line_index = ($lyric_line_index + 1) % $butterfly_lyric_lines.length
+  lyric_line
+end
+
+def process_text_rip(text)
+  gameobjs = []
+
+  [:pcs, :npcs, :loot, :targets, :inv, :room_objs, :containers].each do |method_name|
+    next unless GameObj.respond_to?(method_name)
+    gameobjs.concat(safe_process_gameobj(GameObj.send(method_name)))
+  end
+
+  gameobjs.uniq! { |obj| obj.respond_to?(:id) ? obj.id : obj.object_id }
+
+  gameobjs.sort_by! { |obj| obj.respond_to?(:name) && obj.name ? -obj.name.length : 0 }
+
+  gameobjs.each do |obj|
+    next unless obj.name
+    escaped = Regexp.escape(obj.name)
+    text.gsub!(/#{escaped}/, get_lyric_replacement_for(obj.name))
+  end
+
+  text
+end
+
+# Main processing hook
+rename_objects = proc do |text|
+  case $mode
+  when "pro"
+    process_text_pro(text)
+  when "rip"
+    process_text_rip(text)
+  else
+    process_text_normal(text)
+  end
+end
+
+# Script setup and teardown
+DownstreamHook.add("rename_objects", rename_objects)
+
+before_dying do
+  DownstreamHook.remove("rename_objects")
+end
+
+# Debug output
+puts "Current mode: #{$mode}"
+
+# Main loop
+loop do
+  sleep 1
+  # Additional debug output
+  puts "Script is running. Current mode: #{$mode}" if rand < 0.01 # Occasional debug output
+end

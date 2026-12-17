@@ -1,0 +1,338 @@
+=begin
+
+	Gemstone has a lot of items in it. Ever find yourself dazed and confused trying to figure out what they all do?
+	
+	Well then this is the script for YOU!
+	
+	Keep this script running and it will display notes after an item's name giving a bit of information of what the item does. Stop the script to stop seeing the information.
+	
+	This is a work in progress, it doesn't yet display information for every item, if it ever will.
+	
+	Changelog:
+	Version 1: Initial release.
+	Version 2: Added SimuCoin items.
+	
+	########################################################
+	Ways to contact me:
+	In game: Dreaven
+	Player's Corner: Tgo01
+	Discord: Dreaven#6436
+	Email: LordDreaven@gmail.com
+	If you like my scripts feel free to send me a tip via Paypal at: LordDreaven@gmail.com
+	########################################################
+	
+	Author: Dreaven
+	Version: 2
+
+=end
+
+use_monster_bold = true #Set to true to color information in monster bold, set to nil to not use monster bold.
+
+show_collectibles = true #Set to true to show information about Collectible items, set to nil to not show.
+
+all_info = {
+	#Collectibles
+	"sliver of rough moonstone"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"piece of cloudy glass"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"shard of cloudy soulstone"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"golden piece of eight"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ruby shard"							=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"luminescent sandstone chunk"			=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"whisper of divine essence"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"antique lockpick"						=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"fossilized shell"						=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"meteorite chipping"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"small blue clay mortar"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"marbled blue marble pestle"			=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"some grey-colored powder"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"thin-lipped clear glass bottle"		=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"blood-stained bandana"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"Elanthian Guilds Council token"		=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ethereal chain"						=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ethereal pendant"						=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"tiny ethereal orb"						=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature warrior figurine"			=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature rogue figurine"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature wizard figurine"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature cleric figurine"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature empath figurine"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature sorcerer figurine"			=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature ranger figurine"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature bard figurine"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature monk figurine"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"miniature paladin figurine"			=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"polished stone"						=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"oblong smooth stone"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"glossy smooth stone"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"shiny smooth stone"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"slick smooth stone"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"rounded smooth stone"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"cubic smooth stone"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"flat smooth stone"						=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ovoid smooth stone"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"heavy smooth stone"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"mottled smooth stone"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"handful of ilver flakes"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"handful of gold flakes"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"handful of icy blue flakes"			=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"handful of iron flakes"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"handful of coral flakes"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"blue cotton swathe"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"yellow cotton swathe"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"red cotton swathe"						=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"black cotton swathe"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"threaded pink pearl"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"threaded grey pearl"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"threaded white pearl"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"threaded black pearl"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"threaded green pearl"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Charl statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Cholen statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Eonak statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Imaera statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Jastev statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Kai statuette"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Koar statuette"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Lorminstra statuette"			=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Lumnis statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Oleani statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Phoen statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Ronan statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Tonis statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Andelas statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Eorgina statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Fash'lo'nae statuette"			=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Ivas statuette"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Luukos statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Marlu statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Mularos statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Sheru statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate V'tull statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Gosaena statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Zelia statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Huntress statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Leya statuette"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Onar statuette"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Voln statuette"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Aeia statuette"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Jaston statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Khaarne statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Kuon statuette"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Meyno statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Niima statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Illoke statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Amasalen statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Arachne statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Laethe statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Tilamaire statuette"			=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Voaris statuette"				=> { :added_info => "Collectible", :item_type => "Collectible" },
+	"ornate Voln statuette"					=> { :added_info => "Collectible", :item_type => "Collectible" },
+	
+	#Magic Items
+	"gold-framed clear crystal lens"		=> { :added_info => "Rub: Casts 1750", :item_type => "Magic" },
+	
+	#Misc Items
+	"inky black potion"						=> { :added_info => "Pour: Prepares enhancive/sanctified gear for 735/Prepares ensorcelled gear for 330", :item_type => "Misc" },
+	"urven'eth potion"						=> { :added_info => "Pour: Prepares sanctified/enhancive gear for 925/Prepares enhancive gear for 330", :item_type => "Misc" },
+	"pure potion"							=> { :added_info => "Drink: Casts 215 for clerics/211 everyone else", :item_type => "Misc" },
+	
+	#Wizard enchanting potions
+	"undiluted green ayan'eth potion"			=> { :added_info => "Pour: Enchant items from +0 to +20", :item_type => "Wizard_enchanting" },
+	"undiluted blue ayan'eth potion"			=> { :added_info => "Pour: Enchant items from +20 to +25", :item_type => "Wizard_enchanting" },
+	"undiluted indigo ayan'eth potion"			=> { :added_info => "Pour: Enchant items from +25 to +30", :item_type => "Wizard_enchanting" },
+	"undiluted violet ayan'eth potion"			=> { :added_info => "Pour: Enchant items from +30 to +35", :item_type => "Wizard_enchanting" },
+	"diluted copper ayan'eth potion"			=> { :added_info => "Pour: Enchant items from +35 to +40", :item_type => "Wizard_enchanting" },
+	"diluted silver ayan'eth potion"			=> { :added_info => "Pour: Enchant items from +40 to +45", :item_type => "Wizard_enchanting" },
+	"diluted golden ayan'eth potion"			=> { :added_info => "Pour: Enchant items from +45 to +50", :item_type => "Wizard_enchanting" },
+	"sarmoc potion"								=> { :added_info => "Was for old 925. No longer used.", :item_type => "Wizard_enchanting" },
+	"sisfu potion"								=> { :added_info => "Was for old 925. No longer used.", :item_type => "Wizard_enchanting" },
+	"mirtokh potion"							=> { :added_info => "Was for old 925. No longer used.", :item_type => "Wizard_enchanting" },
+	"dirtokh potion"							=> { :added_info => "Was for old 925. No longer used.", :item_type => "Wizard_enchanting" },
+	"duqnuru potion"							=> { :added_info => "Was for old 925. No longer used.", :item_type => "Wizard_enchanting" },
+	"rohnuru potion"							=> { :added_info => "Was for old 925. No longer used.", :item_type => "Wizard_enchanting" },
+	
+	#SimuCoin items
+	"dark blue potion"							=> { :added_info => "Drink: Fixskills Potion", :item_type => "Simucoin items" },
+	"hazy green potion"							=> { :added_info => "Drink: Fixstats Potion", :item_type => "Simucoin items" },
+	"Adventurer's Guild task waiver"			=> { :added_info => "30 day waiver from any specific task", :item_type => "Simucoin items" },
+	"Adventurer's Guild voucher pack"			=> { :added_info => "Switch bounties without waiting 15 minutes", :item_type => "Simucoin items" },
+	"brown-flecked dark green potion"			=> { :added_info => "Drink: Rangers can reset their Animal Companions", :item_type => "Simucoin items" },
+	"gleaming shard of reflective soulstone"	=> { :added_info => "Reset elemental attunement", :item_type => "Simucoin items" },
+	"silver transfer form"						=> { :added_info => "Transfers silvers between realms", :item_type => "Simucoin items" },
+	"bright orange potion"						=> { :added_info => "Drink: Adjust character age", :item_type => "Simucoin items" },
+	"birth certificate parchment"				=> { :added_info => "Change character birthday", :item_type => "Simucoin items" },
+	"cultural registration document"			=> { :added_info => "Change character culture", :item_type => "Simucoin items" },
+	"brass and gold sphere"						=> { :added_info => "Travel to various towns", :item_type => "Simucoin items" },
+	"Chronomage rush ticket"					=> { :added_info => "Raise: Speeds up chronomage", :item_type => "Simucoin items" },
+	"squat jar of pallid grey salve"			=> { :added_info => "Rub: Reduces death's sting effects", :item_type => "Simucoin items" },
+	"blue feather-shaped charm"					=> { :added_info => "Rub: Reduces encumbrance by 100 lbs for 30 minutes", :item_type => "Simucoin items" },
+	"silvery blue potion"						=> { :added_info => "Drink: Reduces encumbrance by 100 lbs for X days", :item_type => "Simucoin items" },
+	"flexing arm token"							=> { :added_info => "Pause all enhancive bonuses (limited uses)", :item_type => "Simucoin items" },
+	"notched flexing arm token"					=> { :added_info => "Pause all enhancive bonuses (X days duration)", :item_type => "Simucoin items" },
+	"swirling yellow-green potion"				=> { :added_info => "Keeps an enhancive charged for 30 days", :item_type => "Simucoin items" },
+	"churning yellow-green potion"				=> { :added_info => "Keeps an enhancive charged for 360 days", :item_type => "Simucoin items" },
+	"twisting blue-green potion"				=> { :added_info => "Keeps an enhancive charged for 30 minutes", :item_type => "Simucoin items" },
+	"potent yellow-green potion"				=> { :added_info => "Keeps spell knowledge enhancive charged for 30 days", :item_type => "Simucoin items" },
+	"vigorous yellow-green potion"				=> { :added_info => "Keeps spell knowledge enhancive charged for 360 days", :item_type => "Simucoin items" },
+	"potent blue-green potion"					=> { :added_info => "Keeps spell knowledge enhancive charged for 30 minutes", :item_type => "Simucoin items" },
+	"sun-etched gold ring"						=> { :added_info => "30 day Gold ring", :item_type => "Simucoin items" },
+	"enruned gold ring"							=> { :added_info => "60 uses gold ring", :item_type => "Simucoin items" },
+	"locker expansion contract"					=> { :added_info => "Permanently increase locker size", :item_type => "Simucoin items" },
+	"larger locker contract"					=> { :added_info => "Temporarily increase locker size", :item_type => "Simucoin items" },
+	"locker manifest contract"					=> { :added_info => "Locker manifest for non-premium characters", :item_type => "Simucoin items" },
+	"locker runner contract"					=> { :added_info => "Locker delivery for 30 days", :item_type => "Simucoin items" },
+	"locker runner contract"					=> { :added_info => "Locker delivery for 60 items", :item_type => "Simucoin items" },
+	"deluxe locker contract"					=> { :added_info => "30 days of lockers in every town", :item_type => "Simucoin items" },
+	"stability contract"						=> { :added_info => "5 login bridges", :item_type => "Simucoin items" },
+	"Lumnis schedule"							=> { :added_info => "Reset Gift of Lumnis start", :item_type => "Simucoin items" },
+	"Elanthian Guilds voucher pack"				=> { :added_info => "Trade profession guild tasks without penalty", :item_type => "Simucoin items" },
+	"Elanthian Guild Night form"				=> { :added_info => "Create game-wide Guild Night for 7 hours", :item_type => "Simucoin items" },
+	"amnesty parchment"							=> { :added_info => "Reset society", :item_type => "Simucoin items" },
+	"shimmering spell token"					=> { :added_info => "Receive spells from F2P characters for 15 minutes", :item_type => "Simucoin items" },
+	"squat pale grey crystal bottle"			=> { :added_info => "Instantly cast all known buffs", :item_type => "Simucoin items" },
+	"urchin guide contract"						=> { :added_info => "Urchin guide use for 30 days", :item_type => "Simucoin items" },
+	"blown glass vial of magenta liquid spiral-wrapped by gold wire"		=> { :added_info => "Change character gender", :item_type => "Simucoin items" },
+	"round-bellied glass cruet of fizzy heliotrope liquid"					=> { :added_info => "Change character name", :item_type => "Simucoin items" },
+	"square crystal flacon filled with bubbling vermilion liquid"			=> { :added_info => "Change character race", :item_type => "Simucoin items" },
+	"gold-bound pellucid glass phial filled with carmine liquid"			=> { :added_info => "Change character profession", :item_type => "Simucoin items" },
+	"luminescent silver-gold orb "											=> { :added_info => "1 entry into Briarmoon cove", :item_type => "Simucoin items" },
+	"vellum invitational pass"												=> { :added_info => "1 entry into Delirium Manor", :item_type => "Simucoin items" },
+	"scallop-edged invitational pass"			=> { :added_info => "10 entries into Delirium Manor", :item_type => "Simucoin items" },
+	"silvery invitational pass"			=> { :added_info => "25 entries entry into Delirium Manor", :item_type => "Simucoin items" },
+	"gold leaf invitational pass"			=> { :added_info => "50 entries into Delirium Manor", :item_type => "Simucoin items" },
+	"parchment stamped voucher"			=> { :added_info => "1 entry into Duskruin", :item_type => "Simucoin items" },
+	"bronze stamped voucher booklet"			=> { :added_info => "10 entries into Duskruin", :item_type => "Simucoin items" },
+	"silver stamped voucher booklet"			=> { :added_info => "25 entries into Duskruin", :item_type => "Simucoin items" },
+	"gold stamped voucher booklet"			=> { :added_info => "50 entries into Duskruin", :item_type => "Simucoin items" },
+	"platinum stamped voucher booklet"			=> { :added_info => "100 entries into Duskruin", :item_type => "Simucoin items" },
+	"sanguine stamped voucher booklet"			=> { :added_info => "250 entries into Duskruin", :item_type => "Simucoin items" },
+	"circular Tin Sunburst Marker"			=> { :added_info => "1 entry into Rumor Woods", :item_type => "Simucoin items" },
+	"circular Bronze Sunburst Marker"			=> { :added_info => "10 entries into Rumor Woods", :item_type => "Simucoin items" },
+	"circular Silver Sunburst Marker"			=> { :added_info => "25 entries into Rumor Woods", :item_type => "Simucoin items" },
+	"circular Golden Sunburst Marker"			=> { :added_info => "50 entries into Rumor Woods", :item_type => "Simucoin items" },
+	"circular Laje Sunburst Marker"			=> { :added_info => "100 entries into Rumor Woods", :item_type => "Simucoin items" },
+	"circular Vaalin Sunburst Marker"			=> { :added_info => "250 entries into Rumor Woods", :item_type => "Simucoin items" },
+	"small glowing orb"			=> { :added_info => "1 entry into Reim ", :item_type => "Simucoin items" },
+	"glowing orb"			=> { :added_info => "10 entries into Reim ", :item_type => "Simucoin items" },
+	"large glowing orb"			=> { :added_info => "50 entries into Reim ", :item_type => "Simucoin items" },
+	"pair of prismatic goggles"			=> { :added_info => "Increases currency gains in Reim and scrip cap by 10%", :item_type => "Simucoin items" },
+	"pale grey property deed"			=> { :added_info => "Custom private property", :item_type => "Simucoin items" },
+	"locker expansion contract"			=> { :added_info => "100 permanent slots", :item_type => "Simucoin items" },
+	
+	"engraved adventurer token"			=> { :added_info => "F2P: Allows new bounty every 30 minutes", :item_type => "Simucoin items" },
+	"engraved bank token"			=> { :added_info => "F2P: Permanently increases max bank account by 100,000", :item_type => "Simucoin items" },
+	"account transfer form"			=> { :added_info => "F2P: Transfer bank account to another town", :item_type => "Simucoin items" },
+	"engraved Lumnis token"			=> { :added_info => "F2P: Grants access to Gift of Lumnis, limit of 1 use per week", :item_type => "Simucoin items" },
+	"heavy introspection token"			=> { :added_info => "F2P: Experience absorpotion penalty removed regardless of level, 3 hour duration", :item_type => "Simucoin items" },
+	"light introspection token"			=> { :added_info => "F2P: Experience absorpotion penalty removed up to level 50, 3 hour duration", :item_type => "Simucoin items" },
+	"small leaf-shaped token"			=> { :added_info => "F2P: Increases foraged items/hour, 3 hours duration", :item_type => "Simucoin items" },
+	"large leaf-shaped token"			=> { :added_info => "F2P: Increases foraged items/hour, 30 days duration", :item_type => "Simucoin items" },
+	"bronze sword token"			=> { :added_info => "F2P: Use gear up to +35, 30 or 90 days duration", :item_type => "Simucoin items" },
+	"golden sword token"			=> { :added_info => "F2P: Use any gear, 30 or 90 days duration", :item_type => "Simucoin items" },
+	"silver sword token"			=> { :added_info => "F2P: Use gear up to +40, 30 or 90 days duration", :item_type => "Simucoin items" },
+	
+	"small blood drop token"			=> { :added_info => "F2P: Linking time reduced to 15 seconds, 3 hours duration", :item_type => "Simucoin items" },
+	"large blood drop token"			=> { :added_info => "F2P: Linking time reduced to 15 seconds, 30 days duration", :item_type => "Simucoin items" },
+	"bright flame-shaped token"			=> { :added_info => "F2P: Use of ATTUNE command", :item_type => "Simucoin items" },
+	"small pouch-shaped token"			=> { :added_info => "F2P: Increases maximum inventory size from 100 to 300, 3 hours duration", :item_type => "Simucoin items" },
+	"large pouch-shaped token"			=> { :added_info => "F2P: Increases maximum inventory size from 100 to 300, 30 or 90 days duration", :item_type => "Simucoin items" },
+	"engraved locker token"			=> { :added_info => "F2P: Access to locker that holds 10 items, 30 days duration", :item_type => "Simucoin items" },
+	"whimsical harp-shaped token"			=> { :added_info => "F2P: Loresinging to 1 item", :item_type => "Simucoin items" },
+	"engraved quotation token"			=> { :added_info => "F2P: Set your PROFILE quote", :item_type => "Simucoin items" },
+	"glowing spell token"			=> { :added_info => "F2P: Allows casting beneficial spells on others, 15 minutes duration", :item_type => "Simucoin items" },
+	"shimmering spell token"			=> { :added_info => "Allows you to receive spells from F2P accounts, 15 minutes duration", :item_type => "Simucoin items" },
+	"engraved gate token"			=> { :added_info => "F2P: Allows you to raise the same person, allows using a Chrism, 30 days duration", :item_type => "Simucoin items" },
+	"engraved society token"			=> { :added_info => "F2P: Advance in rank and gain full access to powers from a society, 30 days duration", :item_type => "Simucoin items" },
+	"tiny fox-shaped token"			=> { :added_info => "F2P: Cooldown for 930 removed", :item_type => "Simucoin items" },
+	"tiny window-shaped token"			=> { :added_info => "F2P: Cooldown for 116 removed", :item_type => "Simucoin items" },
+	"tiny swirl-shaped token"			=> { :added_info => "F2P: Cooldown for 740 removed", :item_type => "Simucoin items" },
+	"tiny mist-shaped token"			=> { :added_info => "F2P: Cooldown for 130 removed", :item_type => "Simucoin items" },
+	"tiny fog cloud token"			=> { :added_info => "F2P: Cooldown for 225 removed", :item_type => "Simucoin items" },
+	"tiny ale-shaped token"			=> { :added_info => "F2P: Cooldown for 1020 removed", :item_type => "Simucoin items" },
+	"tiny eye-shaped token"			=> { :added_info => "F2P: Cooldown for 1217 removed", :item_type => "Simucoin items" },
+	"tiny willow-shaped token"			=> { :added_info => "F2P: Cooldown for 605 removed", :item_type => "Simucoin items" },
+	"tiny starburst token"			=> { :added_info => "F2P: Mass attack cooldown removed", :item_type => "Simucoin items" },
+	"engraved identification token"			=> { :added_info => "F2P: Set your TITLE", :item_type => "Simucoin items" },
+	"small coin-shaped token"			=> { :added_info => "F2P: Daily treasure cap increased to 100k, 3 hours duration", :item_type => "Simucoin items" },
+	"large coin-shaped token"			=> { :added_info => "F2P: Daily treasure cap increased to 100k, 30 days duration", :item_type => "Simucoin items" },
+	"tiny coin-shaped token"			=> { :added_info => "F2P: Daily loot cap reset back to zero", :item_type => "Simucoin items" },
+	
+	#Wands
+	"oaken wand"								=> { :added_info => "Wave: Casts 108", :item_type => "Wands" },
+	"polished bloodwood wand"					=> { :added_info => "Wave: Casts 701", :item_type => "Wands" },
+	"twisted wand"								=> { :added_info => "Wave: Casts 702", :item_type => "Wands" },
+	"smooth bone wand"							=> { :added_info => "Wave: Casts 705", :item_type => "Wands" },
+	"clear glass wand"							=> { :added_info => "Wave: Casts 706", :item_type => "Wands" },
+	"pale thanot wand"							=> { :added_info => "Wave: Casts 708", :item_type => "Wands" },
+	"iron wand"									=> { :added_info => "Wave: Casts 901", :item_type => "Wands" },
+	"silver wand"								=> { :added_info => "Wave: Casts 901", :item_type => "Wands" },
+	"aquamarine wand"							=> { :added_info => "Wave: Casts 903", :item_type => "Wands" },
+	"golden wand"								=> { :added_info => "Wave: Casts 906", :item_type => "Wands" },
+	"metal wand"								=> { :added_info => "Wave: Casts 907", :item_type => "Wands" },
+	"green coral wand"							=> { :added_info => "Wave: Casts 1707", :item_type => "Wands" },
+	"smooth amber wand"							=> { :added_info => "Wave: Casts 1708", :item_type => "Wands" },
+	"slender blue wand"							=> { :added_info => "Wave: Casts 1709", :item_type => "Wands" },
+	"crystal wand"								=> { :added_info => "Wave: Casts 1710", :item_type => "Wands" },
+	"lustrous beryl wand"						=> { :added_info => "Wave: Casts 110", :item_type => "Wands" },
+	"grooved ebony wand"						=> { :added_info => "Wave: Casts 111", :item_type => "Wands" },
+	"spiraled willow wand"						=> { :added_info => "Wave: Casts 306", :item_type => "Wands" },
+	"grooved witchwood wand"					=> { :added_info => "Wave: Casts 409", :item_type => "Wands" },
+	"wavy grey crystal wand"					=> { :added_info => "Wave: Casts 412", :item_type => "Wands" },
+	"shadowy dark crystal wand"					=> { :added_info => "Wave: Casts 413", :item_type => "Wands" },
+	"clear prismatic wand‎"						=> { :added_info => "Wave: Casts 502", :item_type => "Wands" },
+	"spiraled sapphire wand"					=> { :added_info => "Wave: Casts 505", :item_type => "Wands" },
+	"faceted topaz wand"						=> { :added_info => "Wave: Casts 510", :item_type => "Wands" },
+	"gnarled yew wand"							=> { :added_info => "Wave: Casts 703", :item_type => "Wands" },
+	"iridescent opal wand"						=> { :added_info => "Wave: Casts 903", :item_type => "Wands" },
+	"smooth crystalline wand"					=> { :added_info => "Wave: Casts 904", :item_type => "Wands" },
+	"slender azure rod"							=> { :added_info => "Wave: Casts 907", :item_type => "Wands" },
+	"slender crimson rod"						=> { :added_info => "Wave: Casts 908", :item_type => "Wands" },
+	"slender mithril wand"						=> { :added_info => "Wave: Casts 910", :item_type => "Wands" },
+	"slender ivory wand"						=> { :added_info => "Wave: Casts 1106", :item_type => "Wands" },
+	"sleek alabaster wand"						=> { :added_info => "Wave: Casts 1108", :item_type => "Wands" },
+	"faceted amethyst wand"						=> { :added_info => "Wave: Casts 1110", :item_type => "Wands" },
+}
+
+added_info = proc {
+	action = proc { |server_string|
+		if server_string.strip.length == 0
+			nil
+			next
+		end
+		new_info_found = all_info.find{ |key,value| server_string =~ /#{key}/ }
+		if new_info_found
+			all_names_changed = Array.new
+			loop{
+				new_info_found = all_info.find{ |key,value| server_string =~ /#{key}/ && !all_names_changed.include?(key) }
+				if new_info_found[0]
+					change_info = nil
+					if new_info_found[1][:item_type] == "Collectible"
+						change_info = true if show_collectibles
+					else
+						change_info = true
+					end
+					if change_info
+						if use_monster_bold
+							server_string.gsub! "#{new_info_found[0]}", "#{new_info_found[0]} #{monsterbold_start}(#{new_info_found[1][:added_info]})#{monsterbold_end}"
+						else
+							server_string.gsub! "#{new_info_found[0]}", "#{new_info_found[0]} (#{new_info_found[1][:added_info]})"
+						end
+					end
+					all_names_changed.push(new_info_found[0])
+				else
+					break
+				end
+			}
+			server_string
+		else
+			server_string
+		end
+	}
+	DownstreamHook.add("#{script.name}_added_info", action)
+}
+
+added_info.call
+
+before_dying { DownstreamHook.remove("#{script.name}_added_info") }
+
+sleep

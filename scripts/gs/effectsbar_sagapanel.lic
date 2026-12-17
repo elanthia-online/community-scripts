@@ -1,0 +1,1557 @@
+=begin
+  effectsbar_sagapanel.lic
+
+  Saga-only effects and resource panel showing active buffs, debuffs, posture,
+  hiding, grouping, roundtime, and optional character resources as clickable
+  icons. It supports countdowns, per-character layout/font settings, vital
+  display modes, effect tracking, and configurable spacing.
+
+  Commands:
+    *ebar %                     - Show vitals as percent only.
+    *ebar <status>              - Toggle tracking for one effect.
+    *ebar ci / *ebar cd         - Increase/decrease column spacing.
+    *ebar col1                  - Use a single-column layout.
+    *ebar col2                  - Use a two-column layout.
+    *ebar desc                  - Toggle effect names beside icons.
+    *ebar dir                   - Toggle horizontal/vertical layout.
+    *ebar encum                 - Toggle encumbrance display.
+    *ebar espace #              - Set leading icon spacing.
+    *ebar essence               - Toggle Accumulated Shadow Essence display
+                                 (Sorcerer only, shown first on the top row).
+    *ebar font12                - Use the ~12pt font layout.
+    *ebar font24                - Use the ~24pt font layout.
+    *ebar font36                - Use the ~36pt font layout.
+    *ebar font48                - Use the ~48pt font layout.
+    *ebar hp                    - Cycle Health display modes.
+    *ebar mana                  - Cycle Mana display modes.
+    *ebar min                   - Toggle the minimal unscaled layout.
+    *ebar number                - Show vitals as current values only.
+    *ebar ri / *ebar rd         - Increase/decrease row spacing.
+    *ebar row1                  - Use a single-row layout.
+    *ebar row2                  - Use a two-row layout.
+    *ebar rt                    - Toggle Hard RT/Cast RT display.
+    *ebar si / *ebar sd         - Increase/decrease icon/text spacing.
+    *ebar spirit                - Cycle Spirit display modes.
+    *ebar stamina               - Cycle Stamina display modes.
+    *ebar stance                - Toggle stance display.
+    *ebar test                  - Show every known icon in a test grid.
+    *ebar tspace #              - Set leading duration/value/name spacing.
+    *ebar vitals                - Cycle all vital display modes.
+
+  Author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and Review), RuseofFools (Very Little)
+  Required: Lich >= 5.20.0
+  Tags: saga, frontend, mod, window, effects, debuffs, status, vitals
+  Version: 1.7.0
+
+  Recently changed:
+    v1.7.0 (2026-08-28)
+      - Kept duration and status-name controls clickable in minimal mode so
+        every tracked status has a description target.
+    v1.6.0 (2026-08-28)
+      - Added *ebar essence: tracks Accumulated Shadow Essence (Infomon's
+        'resources.shadow_essence', parsed from the RESOURCE command or
+        Helianthas' own status line) for the Sorcerer profession, shown
+        first on the top row when available.
+    v1.5.0 (2026-08-27)
+      - Added the money-with-wings emoji for Minor Loot Boost and Major Loot
+        Boost effects.
+    v1.4.0 (2026-08-27)
+      - Armor-support indicators now use briefs for male characters and a
+        bikini for female characters.
+    v1.3.0 (2026-08-27)
+      - Added a briefs emoji indicator for active armor-support services.
+    v1.2.0 (2026-08-27)
+      - Duration display reworked per the user: 2-digit zero-padded
+        (00h/00m/00s, was 3-digit), and the hours/minutes/seconds switch
+        now happens at 99-minute/99-second thresholds instead of the
+        plain 60-based ones.
+    v1.1.1 (2026-08-25)
+      - Added the compass icon and live cooldown display for Next Group Bounty.
+    v1.1.0 (2026-08-25)
+      - Added the compass icon and live cooldown display for Next Bounty.
+    v1.0.4 (2026-08-25)
+      - Deduplicated overlapping named and numbered spell icons in *ebar test.
+    v1.0.3 (2026-08-25)
+      - Changed the Grouped status icon from two sheep to one sheep.
+    1.0.2 (2026-08-25)
+      - Consolidated the panel notes and command documentation into the
+        repository-standard concise header format.
+=end
+
+no_kill_all
+
+require 'yaml'
+
+unless $frontend == 'saga'
+  respond ""
+  respond " effectsbar relies on a Saga-specific dialog window and will not"
+  respond " work correctly on other frontends."
+  respond ""
+  exit
+end
+
+module EffectsBar
+  extend self
+  include Lich::Common if defined?(Lich::Common)
+
+  # Layout metrics below are tuned for a ~24pt Saga font override (see
+  # *ebar font12/24/36) -- BASE_FONT_SIZE is that tuning point. Saga's font
+  # override is a client-wide setting we can't read or set ourselves, and
+  # bigger override sizes render every glyph (icons and text alike) larger,
+  # which these fixed pixel widths/heights don't automatically account for.
+  # *ebar fontNN scales all of them by NN/BASE_FONT_SIZE so the grid still
+  # lines up at whatever size the player has Saga's text set to. Use the
+  # *_scaled methods below everywhere instead of these BASE_ constants
+  # directly.
+  BASE_FONT_SIZE = 24
+  FONT_SIZES = [2, 4, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48].freeze
+  BASE_ROW_HEIGHT = 18
+  BASE_ICON_COL_WIDTH = 40   # horizontal mode: pixels per icon column
+  BASE_ICON_ROW_HEIGHT = 36  # horizontal mode: icon row + duration row
+  BASE_VERTICAL_LABEL_LEFT = 24 # vertical mode: name/duration text left offset from icon
+  BASE_PREFIX_CHAR_WIDTH = 7 # horizontal mode: px/char for the Wall of Thorns "#N" prefix
+
+  # horizontal: single row, columns grow. vertical: single column, rows grow
+  # (icon + inline name/duration text). row2/col2: a grid capped at exactly
+  # 2 rows/2 columns respectively (the other dimension grows to fit),
+  # rendered in the same icon-above-duration cell style as horizontal.
+  LAYOUTS = %w[horizontal vertical row2 col2].freeze
+
+  # XML numeric character references, not raw UTF-8 literals -- raw
+  # non-ASCII bytes don't reliably survive a dialog control's value=''
+  # attribute (same reasoning as creaturewindow's status-icon tables).
+  # Debuff icons, keyed by the exact name Effects::Debuffs.to_h uses.
+  DEBUFF_ICON_MAP = {
+    "Bleeding"    => "&#x1FA78;",
+    "Blinded"     => "&#x1F60E;",         # U+1F60E smiling face with sunglasses (matches creaturewindow)
+    "Poisoned"    => "&#x1F922;",
+    "Diseased"    => "&#x1F92E;",
+    "Stunned"     => "&#x26A1;",
+    "Webbed"      => "&#x1F578;&#xFE0F;",
+    "Bind"        => "&#x26D3;&#xFE0F;",
+    "Calm"        => "&#x1F60C;",
+    "Confused"    => "&#x2753;",
+    "Confusion"   => "&#x1F300;",
+    "Curse"       => "&#x1F608;",
+    "Doom Sign"   => "&#x2620;&#xFE0F;",
+    "Frenzy"      => "&#x1F621;",
+    "Major Bleed" => "&#x1FA78;&#x1FA78;",
+    "Mindwipe"    => "&#x1F92F;",
+    "Overexerted" => "&#x1F975;",
+    "Rooted"      => "&#x1FAB5;",
+    "Silenced"    => "&#x1F507;",         # U+1F507 muted speaker (matches creaturewindow)
+    "Sleep"       => "&#x1F4A4;",         # U+1F4A4 zzz (matches creaturewindow's unconscious)
+    "Sounds"      => "&#x1F442;",         # U+1F442 ear (matches creaturewindow)
+    "Sympathy"    => "&#x1F60D;",
+    "Vertigo"     => "&#x1F635;&#x200D;&#x1F4AB;",
+    "Hiding"      => "&#x1F977;",
+    "Slow"        => "&#x1F40C;",         # U+1F40C snail (matches creaturewindow)
+    "Frozen"      => "&#x2744;&#xFE0F;",  # U+2744 snowflake (matches creaturewindow)
+    "Terrified"   => "&#x1F631;",
+    "Vulnerable"  => "&#x1F4A5;",
+    "Nature's Decay" => "&#x1F940;",
+    "Weakened"    => "&#x1FAE0;",         # U+1FAE0 melting face (matches creaturewindow)
+    "Burning"     => "&#x1F525;",         # U+1F525 fire (matches creaturewindow)
+    "Disarmed"    => "&#x1FAF3;",         # U+1FAF3 palm down hand (matches creaturewindow)
+    "Paralyzed"   => "&#x1F5FF;"          # U+1F5FF moai (matches creaturewindow)
+  }.freeze
+
+  # "Wall of Thorns Poison 1" .. "Wall of Thorns Poison 5" -- shown as
+  # "#<tier><nauseated face>", a single icon with its tier number prefixed,
+  # not the icon repeated per tier.
+  WALL_OF_THORNS_POISON = /\AWall of Thorns Poison (\d+)\z/.freeze
+  WALL_OF_THORNS_POISON_ICON = "&#x1F922;".freeze
+
+  # Posture -- reuses playerwindow.lic's exact emoji codepoints for these
+  # same states. No duration: these persist until you change stance, not a
+  # timed effect.
+  POSTURE_ICON_MAP = {
+    "Dead"     => "&#x1FAA6;",
+    "Kneeling" => "&#x1F9CE;",
+    "Prone"    => "&#x1F6CC;",
+    "Sitting"  => "&#x1FA91;"
+  }.freeze
+  # Checked in this order -- dead/kneeling/prone take priority over sitting
+  # if somehow more than one indicator is simultaneously true.
+  POSTURE_INDICATOR_ORDER = [
+    ["Dead", "IconDEAD"],
+    ["Kneeling", "IconKNEELING"],
+    ["Prone", "IconPRONE"],
+    ["Sitting", "IconSITTING"]
+  ].freeze
+
+  # These conditions each have their own XMLData.indicator flag, read the same
+  # way posture is -- separate from the Effects::Debuffs dialog, so one can be
+  # active without the other. They're debuffs, not posture/Hidden, so despite
+  # being read via indicator flags they still group into row/column 2 for
+  # row2/col2.
+  INDICATOR_DEBUFF_ORDER = [
+    ["Bleeding", "IconBLEEDING"],
+    ["Poisoned", "IconPOISONED"],
+    ["Diseased", "IconDISEASED"],
+    ["Stunned", "IconSTUNNED"],
+    ["Webbed", "IconWEBBED"]
+  ].freeze
+
+  # Grouped -- IconJOINED means you're in a group. No duration, same as
+  # posture/Hidden -- persists until the group breaks.
+  GROUP_ICON = "&#x1F411;".freeze
+  ARMOR_SUPPORT_BRIEFS_ICON = "&#x1FA72;".freeze
+  ARMOR_SUPPORT_BIKINI_ICON = "&#x1F459;".freeze
+
+  # Armor-support services are mutually exclusive on a character. They all
+  # use one gender-appropriate icon so the effectbar does not need a separate
+  # icon for each service.
+  ARMOR_SUPPORT_SPELLS = {
+    9504 => "Armor Support",
+    9505 => "Armored Evasion",
+    9506 => "Armored Casting",
+    9507 => "Armored Fluidity",
+    9508 => "Armored Stealth",
+    9509 => "Armor Reinforcement",
+    9510 => "Armor Blessing"
+  }.freeze
+
+  # Hidden isn't a debuff (no entry in Effects::Debuffs) -- it's read the
+  # same way posture is, from XMLData.indicator['IconHIDDEN']. Reuses the
+  # same ninja icon as the "Hiding" *debuff* (a separate, timed effect that
+  # can come from a different source) since they're the same concept
+  # visually; distinguishing them isn't worth a second icon. Always sorted
+  # first when active -- see EffectsBar.entries.
+  HIDDEN_ICON = "&#x1F977;".freeze
+
+  # Buffs -- same Effects::Debuffs mechanism (lib/gemstone/effects.rb) but
+  # reading Effects::Buffs instead, so these ARE timed like debuffs (unlike
+  # posture/Hidden). Kept in a separate category from debuffs for row2/col2
+  # grouping (see assign_grid_positions) -- non-debuffs (Hidden/posture/
+  # buffs) in row/column 1, debuffs in row/column 2.
+  BUFF_ICON_MAP = {
+    "Celerity"       => "&#x23F1;&#xFE0F;",
+    "Song of Tonis"  => "&#x1F3B5;",
+    "Rapid Fire"     => "&#x23E9;&#xFE0F;",
+    "Sword Hymn"     => "&#x1F3B9;",
+    "Frostling Ward" => "&#x1F9E5;",
+    "Wall of Force"  => "&#x1F9F1;",
+    "Spirit Strike"  => "&#x2728;",
+    "Ethereal Censer" => "&#x26B1;&#xFE0F;",
+    "Luminous Flight (1)" => "&#x1FABD;",
+    "Luminous Flight (2)" => "&#x1FABD;",
+    "Luminous Flight (3)" => "&#x1FABD;",
+    "Armor Support" => ARMOR_SUPPORT_BRIEFS_ICON,
+    "Armored Evasion" => ARMOR_SUPPORT_BRIEFS_ICON,
+    "Armored Casting" => ARMOR_SUPPORT_BRIEFS_ICON,
+    "Armored Fluidity" => ARMOR_SUPPORT_BRIEFS_ICON,
+    "Armored Stealth" => ARMOR_SUPPORT_BRIEFS_ICON,
+    "Armor Reinforcement" => ARMOR_SUPPORT_BRIEFS_ICON,
+    "Armor Blessing" => ARMOR_SUPPORT_BRIEFS_ICON,
+    "Minor Loot Boost" => "&#x1F4B8;",
+    "Major Loot Boost" => "&#x1F4B8;"
+  }.freeze
+
+  # Spells tracked by number instead of name, via Spell[n] (lib/common/
+  # spell.rb) rather than Effects::Buffs/Spells.to_h -- for spells not worth
+  # keying off name text (or where the name isn't worth hardcoding). 1212 =
+  # Shroud of Deception (data/spell-list.xml), a disguise/utility spell.
+  # The other entries are known timed spells whose active state is more
+  # reliable through Spell[n].active? immediately after casting than through
+  # the delayed Buffs/Active Spells dialog refresh.
+  NUMBERED_SPELL_ICON_MAP = {
+    506  => "&#x23F1;&#xFE0F;",
+    515  => "&#x23E9;&#xFE0F;",
+    1035 => "&#x1F3B5;",
+    1212 => "&#x1F978;",
+    140  => "&#x1F9F1;",
+    919  => "&#x1F9D9;&#x200D;&#x2642;&#xFE0F;",
+    240  => "&#x26AA;",
+    9504 => ARMOR_SUPPORT_BRIEFS_ICON,
+    9505 => ARMOR_SUPPORT_BRIEFS_ICON,
+    9506 => ARMOR_SUPPORT_BRIEFS_ICON,
+    9507 => ARMOR_SUPPORT_BRIEFS_ICON,
+    9508 => ARMOR_SUPPORT_BRIEFS_ICON,
+    9509 => ARMOR_SUPPORT_BRIEFS_ICON,
+    9510 => ARMOR_SUPPORT_BRIEFS_ICON
+  }.freeze
+
+  COOLDOWN_ICON_MAP = {
+    "Next Bounty"       => "&#x1F9ED;",
+    "Next Group Bounty" => "&#x1F9ED;"
+  }.freeze
+
+  TRACKABLE_EFFECT_NAMES = (
+    DEBUFF_ICON_MAP.keys +
+      (1..5).map { |tier| "Wall of Thorns Poison #{tier}" } +
+      POSTURE_ICON_MAP.keys +
+      ["Hidden", "Grouped"] +
+      BUFF_ICON_MAP.keys +
+      NUMBERED_SPELL_ICON_MAP.keys.map { |num| Spell[num].name } +
+      COOLDOWN_ICON_MAP.keys
+  ).uniq.freeze
+
+  # Vitals -- Health/Mana/Stamina/Spirit, read live from Char (lib/attributes/
+  # char.rb), not from Effects::Debuffs/Buffs like everything else in this
+  # file. Not timed, not a category (:buff/:debuff) -- rendered as their own
+  # row at the top of the panel, separate from the effect icon grid.
+  #
+  # Each vital cycles through a 4-state sequence with its own command (*ebar
+  # hp/mana/stamina/spirit): off -> icon set 1 -> set 2 -> set 3 -> off ...
+  # *ebar vitals drives all four through that same sequence together,
+  # overriding whatever state each one was individually in.
+  VITAL_NAMES = %w[Health Mana Stamina Spirit].freeze
+  VITAL_SHORTCUTS = { "hp" => "Health", "mana" => "Mana", "stamina" => "Stamina", "spirit" => "Spirit" }.freeze
+  VITAL_STATE_LABELS = ["Off", "Emoji", "Squares", "Circles"].freeze
+  VITAL_ICON_SETS = [
+    { "Health" => "&#x2764;&#xFE0F;", "Mana" => "&#x1F52E;", "Stamina" => "&#x1F4AA;", "Spirit" => "&#x1F47B;" },
+    { "Health" => "&#x1F7E5;", "Mana" => "&#x1F7E6;", "Stamina" => "&#x1F7E8;", "Spirit" => "&#x2B1C;" },
+    { "Health" => "&#x1F534;", "Mana" => "&#x1F535;", "Stamina" => "&#x1F7E1;", "Spirit" => "&#x26AA;" }
+  ].freeze
+  VITAL_DATA = {
+    "Health"  => -> { [Char.health, Char.max_health, Char.percent_health] },
+    "Mana"    => -> { [Char.mana, Char.max_mana, Char.percent_mana] },
+    "Stamina" => -> { [Char.stamina, Char.max_stamina, Char.percent_stamina] },
+    "Spirit"  => -> { [Char.spirit, Char.max_spirit, Char.percent_spirit] }
+  }.freeze
+  # Stance -- read live from Char.percent_stance (lib/attributes/char.rb;
+  # 0 = fully offensive, 100 = fully defensive, everything else is a mix).
+  # Simple on/off (*ebar stance), not a 3-set icon cycle like vitals -- the
+  # icon itself already conveys which end you're at, or the fencer icon for
+  # anywhere in between. Always shown as a percent, icon-above-value like the
+  # effect grid (see status_entries), never switched by *ebar number/*ebar %
+  # (that only affects vitals).
+  STANCE_DEFENSIVE_ICON = "&#x1F6E1;&#xFE0F;".freeze
+  STANCE_OFFENSIVE_ICON = "&#x1F5E1;&#xFE0F;".freeze
+  STANCE_MIXED_ICON = "&#x1F93A;".freeze
+
+  # Encumbrance -- read live from Char.percent_encumbrance (lib/attributes/
+  # char.rb -- XMLData.encumbrance_value, Lich's own internal tracking, same
+  # source the compass indicator's encumbrance meter uses). Simple on/off
+  # (*ebar encum), always a percent -- there's no separate current/max here,
+  # unlike vitals, so *ebar number/*ebar % don't apply to it.
+  ENCUM_ICON = "&#x1F4E6;".freeze
+
+  # Accumulated Shadow Essence -- Sorcerer-only resource, read from Infomon
+  # ('resources.shadow_essence', clamped 0-5 by lib/gemstone/infomon/parser.rb's
+  # ShadowEssence pattern, parsed off the "Accumulated Shadow Essence: N" line
+  # the RESOURCE command and Helianthas' own status line both print). Simple
+  # on/off (*ebar essence) like Stance/Encumbrance, but additionally gated on
+  # profession -- see shadow_essence_available? -- since only Sorcerers ever
+  # have a value here. Always prepended first in status_entries per the user,
+  # so it lands at the very front of the top row when available.
+  SHADOW_ESSENCE_ICON = "&#x1F311;".freeze
+
+  # Roundtime -- read live from the built-in checkrt/checkcastrt globals
+  # (lib/global_defs.rb, backed by XMLData.roundtime_end/cast_roundtime_end),
+  # Lich's own internal RT tracking. Simple on/off (*ebar rt) controls both
+  # at once; each only actually renders while its own remaining time is > 0.
+  # Unlike vitals/Stance/Encumbrance these are category :debuff, not :buff
+  # -- they belong on the debuff side (row/column 2) for row2/col2, not
+  # grouped with Health/Mana/etc. Distinct icons instead of a shared
+  # hourglass + color layering (that approach fought Saga's rendering --
+  # paint order came out backwards from every other layered-element attempt
+  # in this file, and re-tinting an icon isn't possible at all -- no color
+  # attribute exists on a Saga <label>/<link>, confirmed elsewhere this
+  # session).
+  HARD_RT_ICON = "&#x1FAC0;".freeze
+  CAST_RT_ICON = "&#x1F9E0;".freeze
+
+  # No "unless defined?" guard here (unlike a lot of similar constants in
+  # other scripts) -- this module persists in Lich's Ruby process across
+  # script restarts (only killing Lich itself clears it), so a guard would
+  # freeze this constant at whatever shape it had the FIRST time the script
+  # loaded this session. Every key added here since then would silently
+  # never take effect on a plain script restart -- load_window_settings
+  # would hit a nil.merge on the missing key and quietly break every command
+  # that touches settings. A redefinition warning each restart is harmless;
+  # a silently stale default hash is not.
+  EB_DEFAULT_WINDOW_SETTINGS = {
+    "effectsbar" => {
+      "layout" => "row2",
+      "disabled_effects" => [],
+      "vitals_state" => { "Health" => 0, "Mana" => 0, "Stamina" => 0, "Spirit" => 0 },
+      "vitals_master_state" => 0,
+      "vitals_display" => "number",
+      "stance_enabled" => false,
+      "encum_enabled" => false,
+      "essence_enabled" => true,
+      "rt_enabled" => false,
+      "description_enabled" => false,
+      "font_size" => BASE_FONT_SIZE,
+      "icon_space" => 0,
+      "text_space" => 0,
+      "minimal_mode" => false,
+      "row_scale" => 1.0,
+      "col_scale" => 1.0,
+      "icon_text_gap" => 0
+    }
+  }
+
+  BASE_DESCRIPTION_WIDTH = 260
+  DESCRIPTION_DISPLAY_SECONDS = 5
+  # *ebar ri/rd/ci/cd step size and bounds -- independent of *ebar fontNN,
+  # multiplies on top of it (see icon_row_height/icon_col_width) so you can
+  # fine-tune row/column spacing without needing a whole new font preset.
+  ROW_COL_SCALE_STEP = 0.1
+  MIN_ROW_COL_SCALE = 0.1
+  MAX_ROW_COL_SCALE = 5.0
+  # *ebar si/sd -- flat px gap inserted between an icon and its own value/
+  # duration text underneath it (grid layouts only -- horizontal/row2/col2's
+  # icon-above-text cell; vertical mode has icon and text side by side, not
+  # stacked, so this doesn't apply there). Distinct from *ebar ri/rd, which
+  # scales the stride between different rows -- this only pushes the text
+  # away from its own icon.
+  ICON_TEXT_GAP_STEP = 2
+  MIN_ICON_TEXT_GAP = 0
+  MAX_ICON_TEXT_GAP = 60
+
+  class << self
+    attr_accessor :layout, :test_mode, :disabled_effects, :selected_description, :selected_description_at,
+                  :vitals_state, :vitals_master_state, :vitals_display, :stance_enabled, :encum_enabled, :essence_enabled, :rt_enabled,
+                  :description_enabled,
+                  :font_size, :icon_space, :text_space, :minimal_mode, :row_scale, :col_scale, :icon_text_gap
+  end
+
+  # *ebar min -- the original rendering from before *ebar fontNN and the
+  # click-to-show-name-on-duration/vitals-text change existed: unscaled
+  # BASE_* metrics (as if font_size were always exactly BASE_FONT_SIZE) and
+  # plain, non-clickable duration/name/description text instead of
+  # link-blue clickable text (see build_dialog). An option to switch back
+  # to, not a revert of the newer behavior -- *ebar fontNN/espace/tspace
+  # settings are untouched and still apply the moment minimal_mode is
+  # turned back off.
+  def self.font_scale
+    return 1.0 if minimal_mode
+
+    font_size.to_f / BASE_FONT_SIZE
+  end
+
+  def self.row_height
+    (BASE_ROW_HEIGHT * font_scale).round
+  end
+
+  # Extra breathing room on top of straight-line scaling, growing only above
+  # the 24pt baseline (font_scale > 1.0). At 24pt and below -- including
+  # minimal mode, which pins font_scale to exactly 1.0 -- this is always 0,
+  # so *ebar min and *ebar font12/24 are untouched. Straight-line scaling
+  # alone leaves icons/text reading as cramped at bigger overrides (36pt,
+  # 48pt) even though the column math is "technically" wide enough, so
+  # *ebar font36/48 get proportionally more gap on top of the scaled width.
+  def self.scale_padding(base)
+    return 0 if font_scale <= 1.0
+
+    ((font_scale - 1.0) * base * 0.25).round
+  end
+
+  def self.icon_col_width
+    (((BASE_ICON_COL_WIDTH * font_scale).round + scale_padding(BASE_ICON_COL_WIDTH)) * col_scale).round
+  end
+
+  def self.icon_row_height
+    (((BASE_ICON_ROW_HEIGHT * font_scale).round + scale_padding(BASE_ICON_ROW_HEIGHT)) * row_scale).round + icon_text_gap
+  end
+
+  # *ebar ri/rd -- nudges row_scale by ROW_COL_SCALE_STEP, clamped to
+  # [MIN_ROW_COL_SCALE, MAX_ROW_COL_SCALE]. Multiplies on top of whatever
+  # *ebar fontNN already computed for icon_row_height, so it's a fine-tune
+  # knob rather than a replacement for the font presets. Returns the new
+  # row_scale.
+  def self.adjust_row_scale!(direction)
+    delta = direction == :increase ? ROW_COL_SCALE_STEP : -ROW_COL_SCALE_STEP
+    settings = load_window_settings
+    self.row_scale = [[row_scale + delta, MIN_ROW_COL_SCALE].max, MAX_ROW_COL_SCALE].min.round(2)
+    settings["effectsbar"]["row_scale"] = row_scale
+    save_window_settings(settings)
+    row_scale
+  end
+
+  # *ebar ci/cd -- same as adjust_row_scale! but for col_scale.
+  def self.adjust_col_scale!(direction)
+    delta = direction == :increase ? ROW_COL_SCALE_STEP : -ROW_COL_SCALE_STEP
+    settings = load_window_settings
+    self.col_scale = [[col_scale + delta, MIN_ROW_COL_SCALE].max, MAX_ROW_COL_SCALE].min.round(2)
+    settings["effectsbar"]["col_scale"] = col_scale
+    save_window_settings(settings)
+    col_scale
+  end
+
+  # *ebar si/sd -- nudges icon_text_gap by ICON_TEXT_GAP_STEP px, clamped to
+  # [MIN_ICON_TEXT_GAP, MAX_ICON_TEXT_GAP]. Returns the new gap.
+  def self.adjust_icon_text_gap!(direction)
+    delta = direction == :increase ? ICON_TEXT_GAP_STEP : -ICON_TEXT_GAP_STEP
+    settings = load_window_settings
+    self.icon_text_gap = [[icon_text_gap + delta, MIN_ICON_TEXT_GAP].max, MAX_ICON_TEXT_GAP].min
+    settings["effectsbar"]["icon_text_gap"] = icon_text_gap
+    save_window_settings(settings)
+    icon_text_gap
+  end
+
+  def self.vertical_label_left
+    (BASE_VERTICAL_LABEL_LEFT * font_scale).round
+  end
+
+  def self.prefix_char_width
+    (BASE_PREFIX_CHAR_WIDTH * font_scale).round
+  end
+
+  def self.description_width
+    (BASE_DESCRIPTION_WIDTH * font_scale).round
+  end
+
+  # Saga <label>s only support 'small'/'normal' (confirmed elsewhere this
+  # session -- no numeric size, no 'large'), so that's the only lever
+  # available for the duration/name/description text alongside the spacing
+  # math above. 'small' at the 12pt preset, 'normal' at 24/36 -- there's no
+  # bigger option to reach for at 36, 'normal' is simply the ceiling.
+  def self.text_font
+    return "small" if minimal_mode
+
+    font_size <= 12 ? "small" : "normal"
+  end
+
+  def self.toggle_minimal_mode!
+    settings = load_window_settings
+    self.minimal_mode = !minimal_mode
+    settings["effectsbar"]["minimal_mode"] = minimal_mode
+    save_window_settings(settings)
+    minimal_mode
+  end
+
+  def self.set_font_size!(size)
+    return false unless FONT_SIZES.include?(size)
+
+    settings = load_window_settings
+    self.font_size = size
+    settings["effectsbar"]["font_size"] = size
+    save_window_settings(settings)
+    true
+  end
+
+  # &#160; (nbsp) repeated N times -- not N plain spaces, which Saga's label
+  # rendering trims (same reasoning as nbsp_pad in
+  # professionresource_sagapanel.lic). *ebar iconspace/*ebar textspace,
+  # default 0 (no leading space, the original behavior).
+  def self.set_icon_space!(count)
+    return false unless count >= 0
+
+    settings = load_window_settings
+    self.icon_space = count
+    settings["effectsbar"]["icon_space"] = count
+    save_window_settings(settings)
+    true
+  end
+
+  def self.set_text_space!(count)
+    return false unless count >= 0
+
+    settings = load_window_settings
+    self.text_space = count
+    settings["effectsbar"]["text_space"] = count
+    save_window_settings(settings)
+    true
+  end
+
+  # Clears selected_description once it's been showing for
+  # DESCRIPTION_DISPLAY_SECONDS. Called both from build_dialog (so a stale
+  # description never renders) and from the main loop (so the panel actually
+  # redraws once it expires, since description state isn't part of
+  # EffectsBar.snapshot).
+  def self.clear_expired_description!
+    return false unless selected_description && selected_description_at
+    return false unless Time.now - selected_description_at > DESCRIPTION_DISPLAY_SECONDS
+
+    self.selected_description = nil
+    self.selected_description_at = nil
+    true
+  end
+
+  def self.effect_key(name)
+    name.to_s.strip.downcase
+  end
+
+  def self.tracking_enabled?(name)
+    disabled = disabled_effects || []
+    key = effect_key(name)
+    return false if disabled.include?(key)
+
+    if name.to_s =~ /\AWall of Thorns Poison \d+\z/i
+      return false if disabled.include?(effect_key("Wall of Thorns Poison"))
+    end
+
+    true
+  end
+
+  def self.resolve_effect_name(requested)
+    key = effect_key(requested)
+    return "Wall of Thorns Poison" if key == effect_key("Wall of Thorns Poison")
+
+    TRACKABLE_EFFECT_NAMES.find { |name| effect_key(name) == key }
+  end
+
+  # Separate from resolve_effect_name/TRACKABLE_EFFECT_NAMES on purpose --
+  # vitals/Stance have their own on/off model (vitals_state/stance_enabled),
+  # not the disabled_effects toggle set_tracking! uses. Only used to resolve
+  # a name for the click-to-show-name feature (*ebar desc), never for
+  # enabling/disabling something.
+  def self.resolve_status_name(requested)
+    key = effect_key(requested)
+    (VITAL_NAMES + ["Stance", "Encumbrance", "Hard RT", "Cast RT", "Shadow Essence"]).find { |name| effect_key(name) == key }
+  end
+
+  def self.set_tracking!(requested)
+    name = resolve_effect_name(requested)
+    return nil unless name
+
+    key = effect_key(name)
+    self.disabled_effects ||= []
+    enabled = !disabled_effects.include?(key)
+    if enabled
+      disabled_effects << key
+    else
+      disabled_effects.delete(key)
+    end
+
+    settings = load_window_settings
+    settings["effectsbar"]["disabled_effects"] = disabled_effects
+    save_window_settings(settings)
+    [name, enabled]
+  end
+
+  def self.tracking_status_lines
+    TRACKABLE_EFFECT_NAMES.sort_by(&:downcase).map do |name|
+      state = tracking_enabled?(name) ? "ON" : "OFF"
+      "#{name}: #{state}"
+    end
+  end
+end
+
+def EffectsBar.window_settings_path(name: Char.name)
+  base_dir = "#{$data_dir}#{XMLData.game}/#{name}"
+  Dir.mkdir("#{$data_dir}#{XMLData.game}") unless File.exist?("#{$data_dir}#{XMLData.game}")
+  Dir.mkdir(base_dir) unless File.exist?(base_dir)
+  File.join(base_dir, "lichwindows.yaml")
+end
+
+# lichwindows.yaml is a file SHARED with other scripts (creaturewindow/
+# playerwindow/exitwindow/treasurewindow/rafflewindow/languagewindow/
+# speechpopup/exp_sagapanel/timers_sagapanel/professionresource_sagapanel,
+# at least). Matches creaturewindow.lic's strict permitted_classes list
+# exactly (no Time, no Symbol) and its rescue-and-rebuild-defaults
+# recovery, so a corrupt/foreign file self-heals with a visible message
+# instead of raising and killing this script outright.
+EffectsBar::LICHWINDOWS_PERMITTED_CLASSES = [Hash, Array, String, Integer, Float, TrueClass, FalseClass, NilClass].freeze
+
+def EffectsBar.load_window_settings
+  filename = EffectsBar.window_settings_path
+  settings_hash = if File.exist?(filename)
+                     begin
+                       YAML.safe_load(File.read(filename), permitted_classes: EffectsBar::LICHWINDOWS_PERMITTED_CLASSES, aliases: false)
+                     rescue StandardError => e
+                       echo "Effects bar: Corrupt settings file detected (#{e.message}). Rebuilding defaults..."
+                       {}
+                     end
+                   else
+                     {}
+                   end
+  settings_hash = {} unless settings_hash.is_a?(Hash)
+  # Merge onto the defaults rather than ||=, so a settings file saved by an
+  # older version of this script (missing newer keys like vitals_state) gets
+  # those keys backfilled instead of ending up nil.
+  settings_hash["effectsbar"] = EffectsBar::EB_DEFAULT_WINDOW_SETTINGS["effectsbar"].merge(settings_hash["effectsbar"] || {})
+  settings_hash["effectsbar"]["disabled_effects"] = Array(settings_hash["effectsbar"]["disabled_effects"]).map { |name| EffectsBar.effect_key(name) }.uniq
+  settings_hash["effectsbar"]["vitals_state"] = EffectsBar::EB_DEFAULT_WINDOW_SETTINGS["effectsbar"]["vitals_state"].merge(settings_hash["effectsbar"]["vitals_state"] || {})
+  unless EffectsBar::FONT_SIZES.include?(settings_hash["effectsbar"]["font_size"])
+    settings_hash["effectsbar"]["font_size"] = EffectsBar::BASE_FONT_SIZE
+  end
+  unless settings_hash["effectsbar"]["icon_space"].is_a?(Integer) && settings_hash["effectsbar"]["icon_space"] >= 0
+    settings_hash["effectsbar"]["icon_space"] = 0
+  end
+  unless settings_hash["effectsbar"]["text_space"].is_a?(Integer) && settings_hash["effectsbar"]["text_space"] >= 0
+    settings_hash["effectsbar"]["text_space"] = 0
+  end
+  %w[row_scale col_scale].each do |key|
+    value = settings_hash["effectsbar"][key]
+    unless value.is_a?(Numeric) && value >= EffectsBar::MIN_ROW_COL_SCALE && value <= EffectsBar::MAX_ROW_COL_SCALE
+      settings_hash["effectsbar"][key] = 1.0
+    end
+  end
+  gap = settings_hash["effectsbar"]["icon_text_gap"]
+  unless gap.is_a?(Integer) && gap >= EffectsBar::MIN_ICON_TEXT_GAP && gap <= EffectsBar::MAX_ICON_TEXT_GAP
+    settings_hash["effectsbar"]["icon_text_gap"] = 0
+  end
+  settings_hash
+end
+
+def EffectsBar.save_window_settings(settings)
+  File.write(EffectsBar.window_settings_path, settings.to_yaml)
+end
+
+def EffectsBar.set_layout!(new_layout)
+  settings = EffectsBar.load_window_settings
+  EffectsBar.layout = new_layout
+  settings["effectsbar"]["layout"] = new_layout
+  EffectsBar.save_window_settings(settings)
+end
+
+def EffectsBar.toggle_description!
+  settings = EffectsBar.load_window_settings
+  self.description_enabled = !description_enabled
+  settings["effectsbar"]["description_enabled"] = description_enabled
+  EffectsBar.save_window_settings(settings)
+  description_enabled
+end
+
+# Cycles one vital's own state: off -> set 1 -> set 2 -> set 3 -> off ...
+# Returns the new state (0-3) for the caller to report back to the player.
+def EffectsBar.cycle_vital!(name)
+  settings = EffectsBar.load_window_settings
+  EffectsBar.vitals_state[name] = (EffectsBar.vitals_state[name].to_i + 1) % (EffectsBar::VITAL_ICON_SETS.size + 1)
+  settings["effectsbar"]["vitals_state"] = EffectsBar.vitals_state
+  EffectsBar.save_window_settings(settings)
+  EffectsBar.vitals_state[name]
+end
+
+# *ebar vitals -- drives all four vitals through the same off/set1/set2/set3
+# sequence together via one shared counter, overwriting each vital's
+# individual state to match. Returns the new shared state (0-3).
+def EffectsBar.cycle_all_vitals!
+  settings = EffectsBar.load_window_settings
+  EffectsBar.vitals_master_state = (EffectsBar.vitals_master_state.to_i + 1) % (EffectsBar::VITAL_ICON_SETS.size + 1)
+  EffectsBar::VITAL_NAMES.each { |name| EffectsBar.vitals_state[name] = EffectsBar.vitals_master_state }
+  settings["effectsbar"]["vitals_master_state"] = EffectsBar.vitals_master_state
+  settings["effectsbar"]["vitals_state"] = EffectsBar.vitals_state
+  EffectsBar.save_window_settings(settings)
+  EffectsBar.vitals_master_state
+end
+
+def EffectsBar.set_vitals_display!(mode)
+  settings = EffectsBar.load_window_settings
+  EffectsBar.vitals_display = mode
+  settings["effectsbar"]["vitals_display"] = mode
+  EffectsBar.save_window_settings(settings)
+end
+
+# Zero-padded to a minimum of 3 digits (never truncated -- a 4-digit value
+# stays as-is), for every number this panel displays.
+def EffectsBar.pad3(number)
+  number.to_s.rjust(3, "0")
+end
+
+def EffectsBar.vital_value_text(name)
+  current, _max, percent = EffectsBar::VITAL_DATA[name].call
+  EffectsBar.vitals_display == "percent" ? "#{EffectsBar.pad3(percent)}%" : EffectsBar.pad3(current)
+rescue StandardError
+  ""
+end
+
+def EffectsBar.toggle_stance!
+  settings = EffectsBar.load_window_settings
+  EffectsBar.stance_enabled = !EffectsBar.stance_enabled
+  settings["effectsbar"]["stance_enabled"] = EffectsBar.stance_enabled
+  EffectsBar.save_window_settings(settings)
+  EffectsBar.stance_enabled
+end
+
+def EffectsBar.toggle_encum!
+  settings = EffectsBar.load_window_settings
+  EffectsBar.encum_enabled = !EffectsBar.encum_enabled
+  settings["effectsbar"]["encum_enabled"] = EffectsBar.encum_enabled
+  EffectsBar.save_window_settings(settings)
+  EffectsBar.encum_enabled
+end
+
+def EffectsBar.toggle_essence!
+  settings = EffectsBar.load_window_settings
+  EffectsBar.essence_enabled = !EffectsBar.essence_enabled
+  settings["effectsbar"]["essence_enabled"] = EffectsBar.essence_enabled
+  EffectsBar.save_window_settings(settings)
+  EffectsBar.essence_enabled
+end
+
+def EffectsBar.toggle_rt!
+  settings = EffectsBar.load_window_settings
+  EffectsBar.rt_enabled = !EffectsBar.rt_enabled
+  settings["effectsbar"]["rt_enabled"] = EffectsBar.rt_enabled
+  EffectsBar.save_window_settings(settings)
+  EffectsBar.rt_enabled
+end
+
+# checkrt/checkcastrt (lib/global_defs.rb) -- Lich's built-in RT tracking,
+# not anything this script parses itself. Category :debuff (unlike
+# status_entries' :buff) so these land on the debuff side of row2/col2.
+def EffectsBar.active_rt
+  return [] unless EffectsBar.rt_enabled
+
+  entries = []
+  hard = checkrt
+  entries << [EffectsBar::HARD_RT_ICON, "Hard RT", EffectsBar.format_duration(hard), nil, :debuff] if hard > 0
+
+  cast = checkcastrt
+  entries << [EffectsBar::CAST_RT_ICON, "Cast RT", EffectsBar.format_duration(cast), nil, :debuff] if cast > 0
+
+  entries
+rescue StandardError
+  []
+end
+
+# 100 = fully defensive, 0 = fully offensive, anything else is a mix --
+# see Char.percent_stance (lib/attributes/char.rb).
+def EffectsBar.stance_icon
+  value = Char.percent_stance
+  return EffectsBar::STANCE_DEFENSIVE_ICON if value == 100
+  return EffectsBar::STANCE_OFFENSIVE_ICON if value == 0
+
+  EffectsBar::STANCE_MIXED_ICON
+rescue StandardError
+  EffectsBar::STANCE_MIXED_ICON
+end
+
+# Same 5-tuple shape as every other *_entries/active_* method (see
+# active_debuffs) -- category :buff, so these land in the non-debuff
+# row/column via the normal assign_grid_positions grouping instead of
+# forcing a 3rd row/column of their own. Prepended in EffectsBar.entries
+# ahead of Hidden/posture/Grouped/buffs, so the on-screen order is Health,
+# Mana, Stamina, Spirit, Stance, Encumbrance, then Hidden (if present), then
+# everything else -- same row1/col1 chronological-mix rule applies to them
+# too, they're just always first since they're prepended.
+# Sorcerer-only -- true only when *ebar essence is on, the character's
+# profession is Sorcerer (Lich::Gemstone::Stats.prof), and Infomon actually
+# has a value (nil until the RESOURCE command or Helianthas' own status line
+# has been seen at least once this DB's lifetime -- see the comment above
+# SHADOW_ESSENCE_ICON).
+def EffectsBar.shadow_essence_available?
+  return false unless EffectsBar.essence_enabled
+  return false unless defined?(Lich::Gemstone::Stats) && Lich::Gemstone::Stats.prof.to_s.casecmp('sorcerer').zero?
+  return false unless defined?(Infomon)
+
+  !Infomon.get('resources.shadow_essence').nil?
+rescue StandardError
+  false
+end
+
+def EffectsBar.shadow_essence_value
+  Infomon.get('resources.shadow_essence').to_i
+rescue StandardError
+  0
+end
+
+def EffectsBar.status_entries
+  entries = []
+  entries << [EffectsBar::SHADOW_ESSENCE_ICON, "Shadow Essence", EffectsBar.shadow_essence_value.to_s, nil, :buff] if EffectsBar.shadow_essence_available?
+  entries += EffectsBar::VITAL_NAMES.select { |name| EffectsBar.vitals_state[name].to_i > 0 }.map do |name|
+    icon = EffectsBar::VITAL_ICON_SETS[EffectsBar.vitals_state[name].to_i - 1][name]
+    [icon, name, EffectsBar.vital_value_text(name), nil, :buff]
+  end
+  entries << [EffectsBar.stance_icon, "Stance", "#{EffectsBar.pad3(Char.percent_stance)}%", nil, :buff] if EffectsBar.stance_enabled
+  entries << [EffectsBar::ENCUM_ICON, "Encumbrance", "#{EffectsBar.pad3(Char.percent_encumbrance)}%", nil, :buff] if EffectsBar.encum_enabled
+  entries
+rescue StandardError
+  []
+end
+
+@eb_settings = EffectsBar.load_window_settings
+EffectsBar.layout = EffectsBar::LAYOUTS.include?(@eb_settings["effectsbar"]["layout"]) ? @eb_settings["effectsbar"]["layout"] : "row2"
+EffectsBar.disabled_effects = @eb_settings["effectsbar"]["disabled_effects"]
+EffectsBar.vitals_state = @eb_settings["effectsbar"]["vitals_state"]
+EffectsBar.vitals_master_state = @eb_settings["effectsbar"]["vitals_master_state"].to_i
+EffectsBar.vitals_display = %w[number percent].include?(@eb_settings["effectsbar"]["vitals_display"]) ? @eb_settings["effectsbar"]["vitals_display"] : "number"
+EffectsBar.stance_enabled = !!@eb_settings["effectsbar"]["stance_enabled"]
+EffectsBar.encum_enabled = !!@eb_settings["effectsbar"]["encum_enabled"]
+EffectsBar.essence_enabled = !!@eb_settings["effectsbar"]["essence_enabled"]
+EffectsBar.rt_enabled = !!@eb_settings["effectsbar"]["rt_enabled"]
+EffectsBar.description_enabled = !!@eb_settings["effectsbar"]["description_enabled"]
+EffectsBar.font_size = @eb_settings["effectsbar"]["font_size"]
+EffectsBar.icon_space = @eb_settings["effectsbar"]["icon_space"]
+EffectsBar.text_space = @eb_settings["effectsbar"]["text_space"]
+EffectsBar.minimal_mode = !!@eb_settings["effectsbar"]["minimal_mode"]
+EffectsBar.row_scale = @eb_settings["effectsbar"]["row_scale"]
+EffectsBar.col_scale = @eb_settings["effectsbar"]["col_scale"]
+EffectsBar.icon_text_gap = @eb_settings["effectsbar"]["icon_text_gap"]
+EffectsBar.test_mode = false
+
+def EffectsBar.sanitize_xml(value)
+  value.to_s.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;").gsub("'", "&apos;").gsub('"', "&quot;")
+end
+
+def EffectsBar.format_duration(seconds)
+  return "" if seconds.nil? || seconds <= 0
+
+  # Per the user: switches hours -> minutes -> seconds at 99-minute/99-second
+  # thresholds (not the plain 60-based ones), 2-digit zero-padded (never
+  # truncated -- a 3-digit value like 150 stays 150, only values under 10
+  # get padded up).
+  if seconds >= 5940 # 99 minutes
+    "#{(seconds / 3600).to_i.to_s.rjust(2, '0')}h"
+  elsif seconds >= 99
+    "#{(seconds / 60).to_i.to_s.rjust(2, '0')}m"
+  else
+    "#{seconds.to_i.to_s.rjust(2, '0')}s"
+  end
+end
+
+# [left, top] pixel origin for every entry, in the icon-above-duration cell
+# style shared by horizontal/row2/col2 -- one array, same order as `entries`.
+#
+# horizontal: single row, columns grow (category is irrelevant, just fills
+# left to right in entries' own order -- which already puts non-debuffs
+# before debuffs, since EffectsBar.entries builds hidden+postures+buffs
+# before debuffs).
+#
+# row2: row 1 = non-debuffs (Hidden/posture/buffs), row 2 = debuffs, each
+# row filled left to right independently -- NOT a plain sequential wrap,
+# since that would split a category across rows arbitrarily based on total
+# count rather than what it actually is.
+#
+# col2: same grouping, transposed -- column 1 = non-debuffs, column 2 =
+# debuffs, each filled top to bottom independently.
+TEST_GRID_COLUMNS = 10
+
+def EffectsBar.assign_grid_positions(entries)
+  # *ebar test always lays out as a fixed 10-column grid, wrapping every 10
+  # entries into a new row, regardless of the current layout setting (and
+  # ignoring category -- the test sweep isn't split into buff/debuff sides
+  # the way row2/col2 normally are). Simplest way to eyeball every known
+  # icon at once without scrolling through whatever layout happens to be
+  # active.
+  if EffectsBar.test_mode
+    return entries.each_index.map do |idx|
+      [(idx % EffectsBar::TEST_GRID_COLUMNS) * EffectsBar.icon_col_width, (idx / EffectsBar::TEST_GRID_COLUMNS) * EffectsBar.icon_row_height]
+    end
+  end
+
+  case EffectsBar.layout
+  when "row2", "col2"
+    positions = Array.new(entries.size)
+    fixed_index = 0 # position within its own row/column (row2/col2 respectively)
+
+    [false, true].each do |is_debuff|
+      fixed_index = 0
+      entries.each_with_index do |(_icon, _name, _duration, _prefix, category), idx|
+        next unless (category == :debuff) == is_debuff
+
+        group = is_debuff ? 1 : 0
+        row, col = EffectsBar.layout == "row2" ? [group, fixed_index] : [fixed_index, group]
+        positions[idx] = [col * EffectsBar.icon_col_width, row * EffectsBar.icon_row_height]
+        fixed_index += 1
+      end
+    end
+
+    positions
+  else # "horizontal"
+    entries.each_index.map { |idx| [idx * EffectsBar.icon_col_width, 0] }
+  end
+end
+
+# "#<tier>" -- plain text, not part of the clickable icon link (a link's
+# whole value renders as clickable link-blue text, so baking the tier number
+# into the icon string itself made it render as a blue "#3" instead of plain
+# text next to the emoji).
+def EffectsBar.wall_of_thorns_prefix(tier)
+  "##{[tier, 1].max}"
+end
+
+def EffectsBar.armor_support_icon
+  gender = Lich::Gemstone::Stats.gender.to_s.downcase.strip
+  gender == "female" ? EffectsBar::ARMOR_SUPPORT_BIKINI_ICON : EffectsBar::ARMOR_SUPPORT_BRIEFS_ICON
+rescue StandardError
+  EffectsBar::ARMOR_SUPPORT_BRIEFS_ICON
+end
+
+# One entry: [icon (XML entity string), display name, duration string ('' for
+# postures/Hidden), prefix (plain-text string rendered just before the icon
+# on the same line, nil for everything except Wall of Thorns Poison),
+# category (:debuff or :buff -- used to group row2/col2, see
+# assign_grid_positions; :buff covers Hidden/posture/Effects::Buffs, since
+# none of them are timed Effects::Debuffs entries)]
+def EffectsBar.active_debuffs
+  entries = []
+  now = Time.now.to_f
+
+  Effects::Debuffs.to_h.each do |name, expires_at|
+    next unless name.is_a?(String)
+    next unless EffectsBar.tracking_enabled?(name)
+
+    remaining = expires_at.to_f - now
+    next if remaining <= 0 && expires_at.to_f != 0 # 0 means "no expiration", still active
+
+    icon = EffectsBar::DEBUFF_ICON_MAP[name]
+    prefix = nil
+    if icon.nil? && (m = EffectsBar::WALL_OF_THORNS_POISON.match(name))
+      icon = EffectsBar::WALL_OF_THORNS_POISON_ICON
+      prefix = EffectsBar.wall_of_thorns_prefix(m[1].to_i)
+    end
+    next unless icon
+
+    duration = expires_at.to_f == 0 ? "" : EffectsBar.format_duration(remaining)
+    entries << [icon, name, duration, prefix, :debuff]
+  end
+
+  entries
+rescue StandardError
+  []
+end
+
+# Effects::Buffs, not Effects::Debuffs -- e.g. Celerity. Timed like debuffs,
+# but grouped with the non-debuffs (Hidden/posture) for row2/col2.
+#
+# Also checks Effects::Spells (the "Active Spells" dialog), not just
+# Effects::Buffs -- some buffs (e.g. Spirit Strike, an offense-type spell
+# with a bolt-AS bonus per data/effect-list.xml) surface there instead of
+# in Buffs. Checking both means anything in BUFF_ICON_MAP gets picked up
+# regardless of which dialog Gemstone happens to report it through.
+def EffectsBar.active_buffs
+  entries = []
+  now = Time.now.to_f
+  seen = {}
+  armor_support_seen = false
+
+  (Effects::Buffs.to_h.to_a + Effects::Spells.to_h.to_a).each do |name, expires_at|
+    next unless name.is_a?(String)
+    next if seen[name]
+    next unless EffectsBar.tracking_enabled?(name)
+
+    is_armor_support = EffectsBar::ARMOR_SUPPORT_SPELLS.value?(name)
+    next if is_armor_support && armor_support_seen
+
+    icon = is_armor_support ? EffectsBar.armor_support_icon : EffectsBar::BUFF_ICON_MAP[name]
+    next unless icon
+
+    remaining = expires_at.to_f - now
+    next if remaining <= 0 && expires_at.to_f != 0
+
+    duration = expires_at.to_f == 0 ? "" : EffectsBar.format_duration(remaining)
+    entries << [icon, name, duration, nil, :buff]
+    seen[name] = true
+    armor_support_seen = true if is_armor_support
+  end
+
+  entries
+rescue StandardError
+  []
+end
+
+# NUMBERED_SPELL_ICON_MAP -- tracked by Spell[n] rather than name text.
+def EffectsBar.active_numbered_spells
+  entries = []
+  armor_support_seen = false
+  named_armor_support_active = (Effects::Buffs.to_h.to_a + Effects::Spells.to_h.to_a).any? do |name, expires_at|
+    EffectsBar::ARMOR_SUPPORT_SPELLS.value?(name) &&
+      EffectsBar.tracking_enabled?(name) &&
+      (expires_at.to_f.zero? || expires_at.to_f > Time.now.to_f)
+  end
+
+  EffectsBar::NUMBERED_SPELL_ICON_MAP.each do |num, icon|
+    spell = Spell[num]
+    next unless spell
+
+    is_armor_support = EffectsBar::ARMOR_SUPPORT_SPELLS.key?(num)
+    next if is_armor_support && armor_support_seen
+    next if is_armor_support && named_armor_support_active
+
+    name = spell.name
+    next unless EffectsBar.tracking_enabled?(name)
+
+    # Avoid showing a second icon when the frontend has also published this
+    # spell in one of the effect dialogs.
+    buff_expiry = Effects::Buffs.to_h[name]
+    spell_expiry = Effects::Spells.to_h[name]
+    named_effect_present = buff_expiry || spell_expiry
+    next if named_effect_present && EffectsBar::BUFF_ICON_MAP.key?(name) && (is_armor_support || spell.active?)
+
+    remaining = if spell.active?
+                  spell.secsleft.to_f
+                elsif buff_expiry || spell_expiry
+                  expiry = buff_expiry || spell_expiry
+                  expiry.to_f.zero? ? Float::INFINITY : expiry.to_f - Time.now.to_f
+                else
+                  0
+                end
+    next unless remaining.positive? || remaining.infinite?
+
+    duration = remaining.infinite? ? "" : EffectsBar.format_duration(remaining)
+    icon = EffectsBar.armor_support_icon if is_armor_support
+    entries << [icon, name, duration, nil, :buff]
+    armor_support_seen = true if is_armor_support
+  end
+
+  entries
+rescue StandardError
+  []
+end
+
+# Effects::Cooldowns -- cooldowns that have a named icon mapping, such as
+# Next Bounty. Cooldowns occupy the debuff side of row2/col2 with RT and other
+# timed debuffs.
+def EffectsBar.active_cooldowns
+  entries = []
+  now = Time.now.to_f
+
+  Effects::Cooldowns.to_h.each do |name, expires_at|
+    next unless name.is_a?(String)
+    next unless EffectsBar.tracking_enabled?(name)
+
+    icon = EffectsBar::COOLDOWN_ICON_MAP[name]
+    next unless icon
+
+    remaining = expires_at.to_f - now
+    next if remaining <= 0 && expires_at.to_f != 0
+
+    duration = expires_at.to_f == 0 ? "" : EffectsBar.format_duration(remaining)
+    entries << [icon, name, duration, nil, :debuff]
+  end
+
+  entries
+rescue StandardError
+  []
+end
+
+def EffectsBar.active_postures
+  entries = []
+  indicators = XMLData.indicator || {}
+
+  EffectsBar::POSTURE_INDICATOR_ORDER.each do |name, icon_id|
+    next unless indicators[icon_id] == 'y'
+    next unless EffectsBar.tracking_enabled?(name)
+
+    entries << [EffectsBar::POSTURE_ICON_MAP[name], name, '', nil, :buff]
+  end
+
+  entries
+rescue StandardError
+  []
+end
+
+# No duration, same as posture -- persists until the indicator clears.
+def EffectsBar.active_hidden
+  indicators = XMLData.indicator || {}
+  return [] unless indicators['IconHIDDEN'] == 'y'
+  return [] unless EffectsBar.tracking_enabled?("Hidden")
+
+  [[EffectsBar::HIDDEN_ICON, 'Hidden', '', nil, :buff]]
+rescue StandardError
+  []
+end
+
+# No duration, same as posture/Hidden -- persists until the group breaks.
+# Read straight from XMLData.indicator['IconJOINED'], same as posture/Hidden
+# -- no Lich::Gemstone::Group dependency (leader detection via Group.leader?
+# turned out unreliable, so this just tracks being in a group at all).
+def EffectsBar.active_group
+  indicators = XMLData.indicator || {}
+  return [] unless indicators['IconJOINED'] == 'y'
+  return [] unless EffectsBar.tracking_enabled?('Grouped')
+
+  [[EffectsBar::GROUP_ICON, 'Grouped', '', nil, :buff]]
+rescue StandardError
+  []
+end
+
+# Skips any name already present via active_debuffs (a timed Effects::Debuffs
+# entry for the same condition) so it doesn't render twice.
+def EffectsBar.active_indicator_debuffs(existing_names = [])
+  entries = []
+  indicators = XMLData.indicator || {}
+
+  EffectsBar::INDICATOR_DEBUFF_ORDER.each do |name, icon_id|
+    next unless indicators[icon_id] == 'y'
+    next if existing_names.include?(name)
+    next unless EffectsBar.tracking_enabled?(name)
+
+    entries << [EffectsBar::DEBUFF_ICON_MAP[name], name, '', nil, :debuff]
+  end
+
+  entries
+rescue StandardError
+  []
+end
+
+TEST_DURATION_SECONDS = 30
+
+def EffectsBar.start_test_mode!
+  @test_started_at = Time.now
+  EffectsBar.test_mode = true
+end
+
+# Every known icon at once, all counting down from the same 30-second start
+# (set by start_test_mode!) so they tick down and clear together, the same
+# way a real expiring debuff would drop off the bar -- not the real
+# active-effects feed. Used by *ebar test to visually confirm every emoji
+# actually renders (Saga's font coverage is inconsistent; see the codex
+# book-icon swap in treasurewindow.lic for a real example of one that didn't).
+def EffectsBar.test_entries
+  return [] unless @test_started_at
+
+  remaining = EffectsBar::TEST_DURATION_SECONDS - (Time.now - @test_started_at)
+  return [] if remaining <= 0
+
+  duration = EffectsBar.format_duration(remaining)
+  entries = []
+
+  EffectsBar::DEBUFF_ICON_MAP.each do |name, icon|
+    next unless EffectsBar.tracking_enabled?(name)
+    entries << [icon, name, duration, nil, :debuff]
+  end
+
+  (1..5).each do |tier|
+    next unless EffectsBar.tracking_enabled?("Wall of Thorns Poison #{tier}")
+    entries << [EffectsBar::WALL_OF_THORNS_POISON_ICON, "Wall of Thorns Poison #{tier}", duration, EffectsBar.wall_of_thorns_prefix(tier), :debuff]
+  end
+
+  EffectsBar::POSTURE_ICON_MAP.each do |name, icon|
+    next unless EffectsBar.tracking_enabled?(name)
+    entries << [icon, name, duration, nil, :buff]
+  end
+
+  entries << [EffectsBar::HIDDEN_ICON, 'Hidden', duration, nil, :buff] if EffectsBar.tracking_enabled?("Hidden")
+  entries << [EffectsBar::GROUP_ICON, 'Grouped', duration, nil, :buff] if EffectsBar.tracking_enabled?("Grouped")
+
+  EffectsBar::BUFF_ICON_MAP.each do |name, icon|
+    next unless EffectsBar.tracking_enabled?(name)
+    entries << [icon, name, duration, nil, :buff]
+  end
+
+  EffectsBar::NUMBERED_SPELL_ICON_MAP.each do |num, icon|
+    name = Spell[num].name
+    next unless EffectsBar.tracking_enabled?(name)
+    next if EffectsBar::BUFF_ICON_MAP.key?(name)
+
+    entries << [icon, name, duration, nil, :buff]
+  end
+
+  EffectsBar::COOLDOWN_ICON_MAP.each do |name, icon|
+    next unless EffectsBar.tracking_enabled?(name)
+
+    entries << [icon, name, duration, nil, :debuff]
+  end
+
+  # Alphabetical for the test view only -- live tracking (active_hidden/
+  # active_postures/active_buffs/active_debuffs) stays in the order the
+  # effects were actually applied/take priority, not sorted. Sorting doesn't
+  # break row2/col2 grouping either way -- assign_grid_positions groups by
+  # category, not by array order.
+  entries.sort_by { |_icon, name, _duration, _prefix, _category| name }
+end
+
+# Vitals/Stance always come first (see status_entries), live regardless of
+# test_mode. After that: Hidden always sorts first when active, posture
+# (dead/kneeling/prone/sitting) right after it, or first if Hidden isn't
+# active; buffs (e.g. Celerity) after that -- none of those three are timed
+# Effects::Debuffs entries, so they're prepended ahead of those. Indicator-
+# flag debuffs (Bleeding/Poisoned/Diseased) come next, skipping any name
+# active_debuffs already has a timed entry for, then the rest of the timed
+# debuffs in the order they were applied.
+def EffectsBar.entries
+  status = EffectsBar.status_entries
+  rt = EffectsBar.active_rt
+  return status + rt + EffectsBar.test_entries if EffectsBar.test_mode
+
+  debuffs = EffectsBar.active_debuffs
+  existing_names = debuffs.map { |_icon, name, *_rest| name }
+
+  status + EffectsBar.active_hidden + EffectsBar.active_postures + EffectsBar.active_group + EffectsBar.active_buffs +
+    EffectsBar.active_numbered_spells + EffectsBar.active_cooldowns + rt + EffectsBar.active_indicator_debuffs(existing_names) + debuffs
+end
+
+def EffectsBar.snapshot
+  EffectsBar.entries.map { |icon, name, duration, _prefix, category| "#{icon}|#{name}|#{duration}|#{category}" }
+rescue StandardError
+  []
+end
+
+def EffectsBar.build_dialog
+  entries = EffectsBar.entries
+  out = String.new("<dialogData id='EffectsBar' clear='t'>")
+
+  if entries.empty?
+    out << "<label id='eb_none' value='No active effects' justify='left' left='0' top='0' />"
+    out << "</dialogData>"
+    return out
+  end
+
+  # cmd routes the click through our own UpstreamHook (below) as
+  # "*ebar desc <key>", which toggles EffectsBar.selected_description and
+  # rebuilds the dialog to show that effect's full name in-panel, spelled
+  # out (see below, after both layout branches) -- the closest available
+  # substitute for a hover tooltip, since <label>/<link> have no hover
+  # attribute in Saga's dialog renderer at all.
+  #
+  # A <link>'s whole value renders as clickable link-blue text, so an entry
+  # with a prefix (Wall of Thorns Poison's "#<tier>") gets its own plain
+  # <label> placed immediately before the icon link, both at the same top so
+  # they read as one "#3<icon>" unit on the same line -- rather than baking
+  # the prefix into the link's value, which rendered the whole "#3" as a
+  # link instead of plain text next to the emoji.
+  prefix_width = ->(prefix) { prefix ? (prefix.length * EffectsBar.prefix_char_width) : 0 }
+  click_cmd = ->(name) { "*ebar desc #{EffectsBar.sanitize_xml(EffectsBar.effect_key(name))}" }
+  # &#160; (nbsp) repeated N times, not N plain spaces -- a literal leading
+  # space gets trimmed by Saga's label/link rendering (same reasoning as the
+  # nbsp_pad helper in professionresource_sagapanel.lic). *ebar espace/
+  # *ebar tspace, default 0 each (no leading space).
+  nbsp = ->(count) { "&#160;" * count }
+  icon_value = ->(icon) { "#{nbsp.call(EffectsBar.icon_space)}#{icon}" }
+  bottom_y = 0
+
+  if EffectsBar.test_mode || EffectsBar.layout != "vertical"
+    positions = EffectsBar.assign_grid_positions(entries)
+    entries.each_with_index do |(icon, name, duration, prefix), idx|
+      left, top = positions[idx]
+      icon_left = left + prefix_width.call(prefix)
+      if prefix
+        out << "<label id='eb_prefix_#{idx}' value='#{EffectsBar.sanitize_xml(prefix)}' justify='left' left='#{left}' top='#{top}' height='#{EffectsBar.row_height}' />"
+      end
+      out << "<link id='eb_icon_#{idx}' value='#{icon_value.call(icon)}' cmd='#{click_cmd.call(name)}' justify='left' left='#{icon_left}' top='#{top}' width='#{EffectsBar.icon_col_width - prefix_width.call(prefix)}' height='#{EffectsBar.row_height}' />"
+      # A <link>, not a <label> -- confirmed against creaturewindow.lic that
+      # <label> text NEVER tracks Saga's font override (its creature-count
+      # header is a font-less <label> and stays fixed size) while <link>
+      # text does (its creature-name <link>s scale), regardless of font=
+      # small/normal either way. This is the only way to get the duration
+      # text to actually grow/shrink with the override like the icon does,
+      # at the cost of it rendering in link-blue like every other link here.
+      # Same click-to-show-name cmd as the icon, so clicking the number does
+      # the same thing as clicking the emoji above it, including in minimal
+      # mode so every tracked status has a description target.
+      label_value = if EffectsBar.description_enabled
+                      duration.empty? ? name : "#{name} (#{duration})"
+                    else
+                      duration
+                    end
+      duration_value = label_value.empty? ? "" : "#{nbsp.call(EffectsBar.text_space)}#{EffectsBar.sanitize_xml(label_value)}"
+      dur_attrs = "justify='left' left='#{icon_left}' top='#{top + EffectsBar.row_height + EffectsBar.icon_text_gap}' width='#{EffectsBar.icon_col_width}' height='#{EffectsBar.row_height}' font='#{EffectsBar.text_font}'"
+      if EffectsBar.minimal_mode
+        out << "<link id='eb_dur_#{idx}' value='#{duration_value}' cmd='#{click_cmd.call(name)}' #{dur_attrs} />"
+      else
+        out << "<link id='eb_dur_#{idx}' value='#{duration_value}' cmd='#{click_cmd.call(name)}' #{dur_attrs} />"
+      end
+    end
+    bottom_y = (positions.map { |_left, top| top }.max || 0) + EffectsBar.icon_row_height
+  else
+    entries.each_with_index do |(icon, name, duration, prefix), idx|
+      top = idx * EffectsBar.row_height
+      icon_left = prefix_width.call(prefix)
+      label_left = EffectsBar.vertical_label_left + prefix_width.call(prefix)
+      if prefix
+        out << "<label id='eb_prefix_#{idx}' value='#{EffectsBar.sanitize_xml(prefix)}' justify='left' left='0' top='#{top}' height='#{EffectsBar.row_height}' />"
+      end
+      out << "<link id='eb_icon_#{idx}' value='#{icon_value.call(icon)}' cmd='#{click_cmd.call(name)}' justify='left' left='#{icon_left}' top='#{top}' width='#{EffectsBar.vertical_label_left}' height='#{EffectsBar.row_height}' />"
+      label_value = if EffectsBar.description_enabled
+                      duration.empty? ? name : "#{name} (#{duration})"
+                    else
+                      duration
+                    end
+      # <link>, not <label>, same reasoning as eb_dur_ above -- so this text
+      # actually scales with Saga's font override instead of staying fixed,
+      # and remains a clickable description target in minimal mode.
+      name_value = "#{nbsp.call(EffectsBar.text_space)}#{EffectsBar.sanitize_xml(label_value)}"
+      name_attrs = "justify='left' left='#{label_left}' top='#{top}' font='#{EffectsBar.text_font}'"
+      if EffectsBar.minimal_mode
+        out << "<link id='eb_name_#{idx}' value='#{name_value}' cmd='#{click_cmd.call(name)}' #{name_attrs} />"
+      else
+        out << "<link id='eb_name_#{idx}' value='#{name_value}' cmd='#{click_cmd.call(name)}' #{name_attrs} />"
+      end
+    end
+    bottom_y = entries.size * EffectsBar.row_height
+  end
+
+  EffectsBar.clear_expired_description!
+
+  if EffectsBar.selected_description
+    out << "<label id='eb_desc' value='#{EffectsBar.sanitize_xml(EffectsBar.selected_description)}' justify='left' left='0' top='#{bottom_y}' width='#{EffectsBar.description_width}' wrap='true' font='#{EffectsBar.text_font}' />"
+  end
+
+  out << "</dialogData>"
+  out
+end
+
+eb_upstream_hook_id = "#{Script.current.name}_upstream"
+UpstreamHook.remove(eb_upstream_hook_id) rescue nil
+UpstreamHook.add(eb_upstream_hook_id, proc do |command|
+  if command.strip =~ /\*ebar\s+dir\b/i
+    EffectsBar.set_layout!(EffectsBar.layout == "horizontal" ? "vertical" : "horizontal")
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar layout: #{EffectsBar.layout}"
+    nil
+  elsif command.strip =~ /\*ebar\s+col1\b/i
+    EffectsBar.set_layout!("vertical")
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar layout: col1 (single column, chronological)"
+    nil
+  elsif command.strip =~ /\*ebar\s+col2\b/i
+    EffectsBar.set_layout!("col2")
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar layout: col2 (2 columns)"
+    nil
+  elsif command.strip =~ /\*ebar\s+row1\b/i
+    EffectsBar.set_layout!("horizontal")
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar layout: row1 (single row, chronological)"
+    nil
+  elsif command.strip =~ /\*ebar\s+row2\b/i
+    EffectsBar.set_layout!("row2")
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar layout: row2 (2 rows)"
+    nil
+  elsif command.strip =~ /\*ebar\s+status\s*\z/i
+    respond "Effectsbar tracking status:"
+    EffectsBar.tracking_status_lines.each { |line| respond "  #{line}" }
+    nil
+  elsif command.strip =~ /\*ebar\s+test\b/i
+    if EffectsBar.test_mode
+      EffectsBar.test_mode = false
+      respond "Effectsbar test mode: OFF (live data)"
+    else
+      EffectsBar.start_test_mode!
+      respond "Effectsbar test mode: ON (every known icon, #{EffectsBar::TEST_DURATION_SECONDS}s countdown, alphabetical)"
+    end
+    _respond(EffectsBar.build_dialog)
+    nil
+  elsif command.strip =~ /\*ebar\s+vitals\b/i
+    state = EffectsBar.cycle_all_vitals!
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar vitals: #{EffectsBar::VITAL_STATE_LABELS[state]}"
+    nil
+  elsif command.strip =~ /\*ebar\s+(#{EffectsBar::VITAL_SHORTCUTS.keys.join('|')})\b/i
+    name = EffectsBar::VITAL_SHORTCUTS[Regexp.last_match(1).downcase]
+    state = EffectsBar.cycle_vital!(name)
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar #{name}: #{EffectsBar::VITAL_STATE_LABELS[state]}"
+    nil
+  elsif command.strip =~ /\*ebar\s+stance\b/i
+    enabled = EffectsBar.toggle_stance!
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar stance: #{enabled ? 'ON' : 'OFF'}"
+    nil
+  elsif command.strip =~ /\*ebar\s+encum\b/i
+    enabled = EffectsBar.toggle_encum!
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar encumbrance: #{enabled ? 'ON' : 'OFF'}"
+    nil
+  elsif command.strip =~ /\*ebar\s+essence\b/i
+    enabled = EffectsBar.toggle_essence!
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar Shadow Essence: #{enabled ? 'ON' : 'OFF'} (Sorcerer only, requires the RESOURCE command or Helianthas status line to have shown it at least once)"
+    nil
+  elsif command.strip =~ /\*ebar\s+rt\b/i
+    enabled = EffectsBar.toggle_rt!
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar roundtime: #{enabled ? 'ON' : 'OFF'}"
+    nil
+  elsif command.strip =~ /\*ebar\s+desc\s*\z/i
+    enabled = EffectsBar.toggle_description!
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar descriptions: #{enabled ? 'ON' : 'OFF'}"
+    nil
+  elsif command.strip =~ /\*ebar\s+font(\d+)\b/i
+    requested = Regexp.last_match(1).to_i
+    if EffectsBar.set_font_size!(requested)
+      _respond(EffectsBar.build_dialog)
+      respond "Effectsbar font size: #{requested}"
+    else
+      respond "Effectsbar font size must be one of: #{EffectsBar::FONT_SIZES.join(', ')}"
+    end
+    nil
+  elsif command.strip =~ /\*ebar\s+espace\s+(\d+)\b/i
+    requested = Regexp.last_match(1).to_i
+    EffectsBar.set_icon_space!(requested)
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar icon leading space: #{requested}"
+    nil
+  elsif command.strip =~ /\*ebar\s+tspace\s+(\d+)\b/i
+    requested = Regexp.last_match(1).to_i
+    EffectsBar.set_text_space!(requested)
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar text leading space: #{requested}"
+    nil
+  elsif command.strip =~ /\*ebar\s+min\b/i
+    enabled = EffectsBar.toggle_minimal_mode!
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar minimal mode: #{enabled ? 'ON (original unscaled layout)' : 'OFF'}"
+    nil
+  elsif command.strip =~ /\*ebar\s+ri\b/i
+    scale = EffectsBar.adjust_row_scale!(:increase)
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar row scale: #{scale}"
+    nil
+  elsif command.strip =~ /\*ebar\s+rd\b/i
+    scale = EffectsBar.adjust_row_scale!(:decrease)
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar row scale: #{scale}"
+    nil
+  elsif command.strip =~ /\*ebar\s+ci\b/i
+    scale = EffectsBar.adjust_col_scale!(:increase)
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar column scale: #{scale}"
+    nil
+  elsif command.strip =~ /\*ebar\s+cd\b/i
+    scale = EffectsBar.adjust_col_scale!(:decrease)
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar column scale: #{scale}"
+    nil
+  elsif command.strip =~ /\*ebar\s+si\b/i
+    gap = EffectsBar.adjust_icon_text_gap!(:increase)
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar icon-to-text gap: #{gap}px"
+    nil
+  elsif command.strip =~ /\*ebar\s+sd\b/i
+    gap = EffectsBar.adjust_icon_text_gap!(:decrease)
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar icon-to-text gap: #{gap}px"
+    nil
+  elsif command.strip =~ /\*ebar\s+number\b/i
+    EffectsBar.set_vitals_display!("number")
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar vitals display: current"
+    nil
+  elsif command.strip =~ /\*ebar\s+%\s*\z/i
+    EffectsBar.set_vitals_display!("percent")
+    _respond(EffectsBar.build_dialog)
+    respond "Effectsbar vitals display: percent"
+    nil
+  elsif command.strip =~ /\*ebar\s+desc\s+(.+?)\s*\z/i
+    requested = Regexp.last_match(1)
+    resolved = EffectsBar.resolve_effect_name(requested) || EffectsBar.resolve_status_name(requested)
+    if resolved
+      if EffectsBar.selected_description == resolved
+        EffectsBar.selected_description = nil
+        EffectsBar.selected_description_at = nil
+      else
+        EffectsBar.selected_description = resolved
+        EffectsBar.selected_description_at = Time.now
+      end
+      _respond(EffectsBar.build_dialog)
+    end
+    nil
+  elsif command.strip =~ /\*ebar\s+(.+?)\s*\z/i
+    result = EffectsBar.set_tracking!(Regexp.last_match(1))
+    if result
+      name, enabled = result
+      respond "Effectsbar #{name}: #{enabled ? 'OFF' : 'ON'}"
+      _respond(EffectsBar.build_dialog)
+      nil
+    else
+      command
+    end
+  else
+    command
+  end
+end)
+
+_respond("<closeDialog id='EffectsBar'/><openDialog type='dynamic' id='EffectsBar' title='Effects' target='EffectsBar' scroll='manual' location='main' resident='true'><dialogData id='EffectsBar'></dialogData></openDialog>")
+_respond(EffectsBar.build_dialog)
+
+before_dying do
+  UpstreamHook.remove(eb_upstream_hook_id) rescue nil
+  _respond("<closeDialog id='EffectsBar'/>")
+end
+
+echo "Effectsbar is active."
+
+@eb_last_snapshot = EffectsBar.snapshot
+@eb_last_refresh_at = Time.now
+
+loop do
+  description_expired = EffectsBar.clear_expired_description!
+  snapshot = EffectsBar.snapshot
+  if description_expired || snapshot != @eb_last_snapshot || (Time.now - @eb_last_refresh_at) > 5.0
+    @eb_last_snapshot = snapshot
+    @eb_last_refresh_at = Time.now
+    _respond(EffectsBar.build_dialog)
+  end
+  sleep 0.5
+end

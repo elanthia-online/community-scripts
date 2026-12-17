@@ -71,15 +71,15 @@ the repository and opens the pull request for you.
 Imported scripts have no owner yet. To claim one you wrote on the old server, open a
 [claim issue](../../issues/new?template=claim-script.yml); the team verifies and adds you to `owners.yaml`.
 
-## Where the scripts will come from
+## Where the scripts came from
 
-The scripts published on the old server will be imported from its complete mirror
-([FarFigNewGut/lich_repo_mirror](https://github.com/FarFigNewGut/lich_repo_mirror)) with `bin/import`,
-minus scripts the curated repositories already ship, once the import has been announced and authors
-have had the chance to opt out ([lich-5#1678 §2.3](https://github.com/elanthia-online/lich-5/issues/1678)).
-Each script's header author is recorded as its `legacy_author`. [docs/import-report.md](docs/import-report.md)
-has what a trial run of the import found. Authors who do not want a script published here can ask for
-it to be moved to `archive/` or removed; see CONTRIBUTING.md.
+The scripts published on the old server were imported on 2026-12-17 from its complete mirror
+([FarFigNewGut/lich_repo_mirror](https://github.com/FarFigNewGut/lich_repo_mirror)) at the commit
+recorded in `owners.yaml`, minus scripts the curated repositories already ship. Each script's header
+author is recorded as its `legacy_author`. [docs/import-report.md](docs/import-report.md) has what the
+import found. Authors who do not want a script published here can ask for it to be moved to
+`archive/` or removed with the [removal issue template](../../issues/new?template=remove-script.yml);
+see CONTRIBUTING.md.
 
 ## Automation
 

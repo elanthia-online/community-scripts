@@ -1,0 +1,218 @@
+=begin
+        # Name: getspells
+        # Discription: Get spells bars for current active spells. For thouse not using Stormfront using terminal type interface like ProfanityFE. To change style edit file and set newstyle = true. For dots set new style = "dots"
+        # Author: Kris
+        # Email: krisrmgua@gmail.com
+        # Categories: Utility, spells, bar, scripts, profanity, profanityfe
+        # Tags: utility, spells, bar, profanity, profanityfe
+        # Version: 0.01
+=end
+$newstyle = "zeros";  ## set to true to change bar style to new false to use old or = "dots" for dots or set to "zeros" if your terminal does not accept these fonts
+
+print_bar = proc{|mypercent, mytime, myname|
+    if $newstyle
+        bar = "□□□□□□□□□□"
+        bar = "⚪⚪⚪⚪⚪⚪⚪⚪⚪⚪" if $newstyle == "dots"
+        bar = "[0000000000]" if $newstyle == "zeros"
+        bar = "[__________]" if $newstyle == "zeros"
+    else
+        bar = "░░░░░░░░░░"
+    end
+    
+    if mypercent >= 10
+        if $newstyle
+            bar = "■□□□□□□□□□"
+            bar = "⚫⚪⚪⚪⚪⚪⚪⚪⚪⚪" if $newstyle == "dots"
+            bar = "[-_________]" if $newstyle == "zeros"
+        else
+            bar = "█░░░░░░░░░"
+        end
+        if mypercent >= 20
+            if $newstyle
+                bar = "■■□□□□□□□□"
+                bar = "⚫⚫⚪⚪⚪⚪⚪⚪⚪⚪" if $newstyle == "dots"
+                bar = "[--________]" if $newstyle == "zeros"
+            else
+                bar = "██░░░░░░░░"
+            end
+            if mypercent >= 30
+                if $newstyle
+                    bar = "■■■□□□□□□□"
+                    bar = "⚫⚫⚫⚪⚪⚪⚪⚪⚪⚪" if $newstyle == "dots"
+                    bar = "[---_______]" if $newstyle == "zeros"
+                else
+                    bar = "███░░░░░░░"
+                end
+                if mypercent >= 40
+                    if $newstyle
+                        bar = "■■■■□□□□□□"
+                        bar = "⚫⚫⚫⚫⚪⚪⚪⚪⚪⚪" if $newstyle == "dots"
+                        bar = "[----______]" if $newstyle == "zeros"
+                    else
+                        bar = "████░░░░░░"
+                    end
+                    if mypercent >= 50
+                        if $newstyle
+                            bar = "■■■■■□□□□□"
+                            bar = "⚫⚫⚫⚫⚫⚪⚪⚪⚪⚪" if $newstyle == "dots"
+                            bar = "[-----_____]" if $newstyle == "zeros"
+                        else
+                            bar = "█████░░░░░"
+                        end
+                        if mypercent >= 60
+                            if $newstyle
+                                bar = "■■■■■■□□□□"
+                                bar = "⚫⚫⚫⚫⚫⚫⚪⚪⚪⚪" if $newstyle == "dots"
+                                bar = "[------____]" if $newstyle == "zeros"
+                            else
+                                bar = "██████░░░░"
+                            end
+                            if mypercent >= 70
+                                if $newstyle
+                                    bar = "■■■■■■■□□□"
+                                    bar = "⚫⚫⚫⚫⚫⚫⚫⚪⚪⚪" if $newstyle == "dots"
+                                    bar = "[-------___]" if $newstyle == "zeros"
+                                else
+                                    bar = "███████░░░"
+                                end
+                                if mypercent >= 80
+                                    if $newstyle
+                                        bar = "■■■■■■■■□□"
+                                        bar = "⚫⚫⚫⚫⚫⚫⚫⚫⚪⚪" if $newstyle == "dots"
+                                        bar = "[--------__]" if $newstyle == "zeros"
+                                    else
+                                        bar = "████████░░"
+                                    end
+                                    if mypercent >= 90
+                                        if $newstyle
+                                            bar = "■■■■■■■■■□"
+                                            bar = "⚫⚫⚫⚫⚫⚫⚫⚫⚫⚪" if $newstyle == "dots"
+                                            bar = "[---------_]" if $newstyle == "zeros"
+                                        else
+                                            bar = "█████████░"
+                                        end
+                                        if mypercent >= 100
+                                            if $newstyle
+                                                bar = "■■■■■■■■■■"
+                                                bar = "⚫⚫⚫⚫⚫⚫⚫⚫⚫⚫" if $newstyle == "dots"
+                                                bar = "[----------]" if $newstyle == "zeros"
+                                            else
+                                                bar = "██████████"
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    respond "#{bar} #{mytime} #{myname}"
+    #respond "#{mytime} #{myname}"
+}
+
+squelch_who = proc{
+        started = false
+        hook_proc = proc { |s|
+                if started
+                        if s =~ /<prompt/
+                                DownstreamHook.remove('squelch-who')
+                                nil
+                        elsif s =~ /<output/
+                                s
+                        else
+                                nil
+                        end
+                elsif s =~ /^You currently have the following/
+                        started = true
+                        nil
+                else
+                        s
+                end
+        }
+        DownstreamHook.add('squelch-who', hook_proc)
+}
+
+print_array = proc { |darray|
+        darray.each { |name|
+            if name =~ /(.*)\s\.+\s(\d+\:\d+:\d+)/
+                spell_name = $1
+                spell_time = $2
+                if spell_time =~ /(\d+)\:(\d+)\:\d+/
+                   hour = Integer($1)
+                   hour = hour * 60
+                   min = $2
+                   min = min.to_i
+                   total = hour + min
+                   max = 240
+                   mypercent = Integer(((total) / max.to_f) * 100)
+                   print_bar.call(mypercent,spell_time,spell_name)
+                end
+            end
+        }
+
+}
+scan_spells = proc { |lookfor|
+        number_of_players_added = 0
+        squelch_who.call
+        silence_me
+        fput "spell active"
+        silence_me
+        all_list = nil
+        all_list2 = nil
+        arry = Array.new
+        while (line = get)
+                if (line =~ /No effects found/)
+		  echo "No Spells"
+                  break
+		end
+                if lookfor =~ /Spells:/
+                  if line =~ /Spells:/
+                        while (line = get)
+                                arry.push("#{line}") if (line =~ /\d+\:\d+:\d+/)
+                                break if (line !~ /\d+\:\d+:\d+/)
+                        end
+                        break
+                  end
+                end
+                if lookfor =~ /Buffs:/
+                  if line =~ /Buffs:/
+                        while (line = get)
+                                arry.push("#{line}") if (line =~ /\d+\:\d+:\d+/)
+                                break if (line !~ /\d+\:\d+:\d+/)
+                        end
+                        break
+                  end
+                end
+               if lookfor =~ /Cooldowns:/
+                  if line =~ /Cooldowns:/
+                        while (line = get)
+                                arry.push("#{line}") if (line =~ /\d+\:\d+:\d+/)
+                                break if (line !~ /\d+\:\d+:\d+/)
+                        end
+                        break
+                  end
+                end
+               if lookfor =~ /Debuffs:/
+                  if line =~ /Debuffs:/
+                        while (line = get)
+                                arry.push("#{line}") if (line =~ /\d+\:\d+:\d+/)
+                                break if (line !~ /\d+\:\d+:\d+/)
+                        end
+                        break
+                  end
+                end
+        end
+        if arry.count > 0
+          respond "------------------- #{lookfor} --------------------"
+          print_array.call(arry)
+          respond "---------------------------------------------------"
+        end
+}
+
+scan_spells.call("Spells:")
+scan_spells.call("Buffs:")
+scan_spells.call("Cooldowns:")
+scan_spells.call("Debuffs:")

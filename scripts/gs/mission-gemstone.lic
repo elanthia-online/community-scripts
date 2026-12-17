@@ -1,0 +1,714 @@
+=begin
+
+	This script will run you through all of the Mission Gemstone quests. Well all missions other than missions that require you to kill things.
+	
+	It creates a window and keeps you updated on what the script is currently doing and what your current mission is.
+
+	########################################################
+	Ways to contact me:
+	In game: Dreaven
+	Player's Corner: Tgo01
+	Discord: dreaven.
+	Email: LordDreaven@gmail.com
+	If you like my scripts feel free to send me a tip via Paypal at: LordDreaven@gmail.com
+	########################################################
+	
+	Author: Dreaven
+	Version: 8
+
+=end
+
+class MissionMain
+	@grids = {}
+	@labels = {}
+	@mission_details = {}
+	@buttons = {}
+	@zul_logoth_rooms = [ "995", "9437", "9438", "9439", "994", "996", "997", "9432", "9433", "9434", "9435", "9436", "998", "9430", "999", "9429", "1000", "1001", "1002", "1003", "9414", "9410", "9411", "1004", "9413", "9415", "9420", "9419", "9421", "9422", "9418", "9509", "9510", "9511", "9512", "9513", "9417", "9416", "9412", "1005", "9407", "1006", "1007", "5748", "5749", "5750", "9406", "5751", "1008", "9405", "1009", "5823", "1010", "9404", "1011", "9403", "1012" ]
+	
+	@hound_rooms = [ "1842", "12504", "12505", "12506" ]
+	
+	@mission_steps = {
+		#Step 1
+		"You have not yet begun your quest to attain a gemstone.  You have heard rumors of an ancient power in the Hinterwilds that may be to your benefit." => {
+			"Name" => "Kill Wyrm",
+			"Description 1" => "You need to kill the Wyrm.",
+			"Description 2" => "",
+		},
+		
+		#Step 2
+		/^After slaying the wyrm, gigas from Eldurhaart were seen watching you.  Travel to the Shrine of Offerings in Eldurhaart and retrieve the offering from the chest./ => {
+			"Name" => "Get gemstone",
+			"Description 1" => "Meet with Ulvrig in Hinterwilds to get your gemstone",
+			"Description 2" => "Ulvrig is in Lich room #35450",
+		},
+		
+		#Step 3
+		/^You have retrieved an offering from the gigas.  Glean what information you can from the note and seek someone who can help investigate the Gemstone's origins./ => {
+			"Name" => "Speak with Ilyra",
+			"Description 1" => "You need to speak with Ilyra in Sylvarraend: Lich room #35451.",
+			"Description 2" => "You need to bring both 'tattered parchment note' and 'ancient crumbling gemstone.'",
+		},
+		
+		#Step 4
+		/^Ilyra has an idea of how to restore the crumbling Gemstone you retrieved from the Hinterwilds.  She has shared knowledge of a dwarf named Beylin Bittersteel, a master lapidary and bard whose powers might restore the Gemstone's integrity.  His last known whereabouts were somewhere in Zul Logoth./ => {
+			"Name" => "Find troubadour in Zul Logoth",
+			"Description 1" => "You need to find a troubadour in Zul Logoth.",
+			"Description 2" => "You need to bring the 'ancient crumbling gemstone.",
+		},
+		
+		#Step 5 - 0 stitchings found
+		/^Reston wants you to harvest three stitchings from monstrosities at the Sanctum of Scales before he'll tell you where Beylin is.  You haven't collected any stitchings yet./ => {
+			"Name" => "Bring 3 stitchings to troubadour - 0 found",
+			"Description 1" => "Loot patchwork flesh monstrosities in Sanctum of Scales.",
+			"Description 2" => "The stitchings aren't physical objects, they are just game messages.",
+		},
+		
+		#Step 5 - 1 stitching found
+		/^Reston wants three stitchings from monstrosities.  You've collected one stitching.  Return them to Reston when you have all three./ => {
+			"Name" => "Bring 3 stitchings to troubadour - 1 found",
+			"Description 1" => "Loot patchwork flesh monstrosities in Sanctum of Scales.",
+			"Description 2" => "The stitchings aren't physical objects, they are just game messages.",
+		},
+		
+		#Step 5 - 2 stitching found
+		/^Reston wants three stitchings from monstrosities.  You've collected two stitchings.  Return them to Reston when you have all three./ => {
+			"Name" => "Bring 3 stitchings to troubadour - 2 found",
+			"Description 1" => "Loot patchwork flesh monstrosities in Sanctum of Scales.",
+			"Description 2" => "The stitchings aren't physical objects, they are just game messages.",
+		},
+		
+		#Step 6
+		/^You've collected three stitchings.  Return them to Reston in Zul Logoth./ => {
+			"Name" => "Talk to the troubadour in Zul Logoth",
+			"Description 1" => "You need to find the troubadour in Zul Logoth.",
+			"Description 2" => "",
+		},
+		
+		#Step 7
+		/^Reston has told you that his former teacher Beylin Bittersteel is on Teras Isle at an inn called the Yellow Hat \(or something like that\).  Find the inn and ask anyone who might have seen him.  You need the dwarven lapidary's help to restore the crystalline structure of your Gemstone./ => {
+			"Name" => "Talk to Beylin on Teras Isle",
+			"Description 1" => "This mission requires 250k silver and your gemstone.",
+			"Description 2" => "A round trip to Teras Isle is 10k.",
+		},
+
+		#Step 8
+		/^The Gemstone is purified!  Ilyra asked you to return to her cottage in Sylvarraend if you were able to repair the Gemstone's damaged structure.  You should probably visit with her to find out what you can do to restore its potency./ => {
+			"Name" => "Speak with Ilyra again",
+			"Description 1" => "Go to Lich room #35451, then SHOW your gemstone to researcher",
+			"Description 2" => "You need to bring your 'tear-shaped iridescent gemstone.'",
+		},
+		
+		#Step 9
+		/^Ilyra believes that the gigas nearly destroyed the Gemstone by trying to empower it using the might of an ancient being entombed beneath Angargreft.  If you are to be successful in empowering the Gemstone, she believes you'll need a special setting made from kroderine.  Ilyra has asked that you travel to the ruined city of Moonsedge and scour the ruins to see if you can find any kroderine smelted by their once-renowned metallurgists./ => {
+			"Name" => "Speak with whitesmith in Moonsedge Castle",
+			"Description 1" => "You need to travel to Moonsedge Castle: Lich room #35452.",
+			"Description 2" => "You need to bring your 'tear-shaped iridescent gemstone.'",
+		},
+		
+		#Step 10
+		/^The phantasmal whitesmith, Jires, has agreed to craft a setting of kroderine for your Gemstone.  He only has one condition: the kroderine must come from a stickpin worn by one of Barlan Kane's nobles in Moonsedge.  You'll need to kill patrician vampires in Moonsedge Castle until you find the stickpin on one of them./ => {
+			"Name" => "Kill patrician vampires in Moonsedge Castle",
+			"Description 1" => "whitesmith says you're looking for an item but you just",
+			"Description 2" => "have to kill vampires until you get a message about wasting your time.",
+		},
+		
+		#Step 11
+		/^You are beginning to think that Jires sent you on a wild goose chase.  Perhaps you should return to him./ => {
+			"Name" => "Return to whitesmith in Moonsedge Castle",
+			"Description 1" => "You need to travel to Moonsedge Castle: Lich room #35452.",
+			"Description 2" => "You need to bring your 'tear-shaped iridescent gemstone.'",
+		},
+		
+		#Step 12
+		/^Well, that was different.  Growing impatient with your fumbling, Jires briefly possessed your body.  It was uncomfortable, but using your form, he successfuly placed your Gemstone in its kroderine setting.  It's time to return to Ilyra in Sylvarraend to ask her how to empower your Gemstone.  The end of the road is near./ => {
+			"Name" => "Speak with Ilyra one last time",
+			"Description 1" => "You need to speak with Ilyra in Sylvarraend: Lich room #35451.",
+			"Description 2" => "You need to bring your 'tear-shaped iridescent gemstone.'",
+		},
+		
+		#Step 13
+		/^Ilyra has revealed that you must vanquish the ancient power in the Dead Pits beneath Angargreft.  Once the mysterious fiend has been defeated, you will claim its raw power!/ => {
+			"Name" => "Defeat the sybil!",
+			"Description 1" => "Congratuatlions! All you have to do now is kill the sybil and you're done!",
+			"Description 2" => "It is a boss critter found in Hinterwilds and requires a group to kill.",
+		},
+	}
+	
+	Thread.new{
+		loop{
+			wait_until{ @mission_details["Update Mission"] }
+			mission_updated
+			sleep 1
+		}
+	}
+	
+	Thread.new{
+		loop{
+			wait_until{ @mission_details["Destination"] }
+			wait_for_ship(@mission_details["Room Number"], @mission_details["Destination"])
+			@mission_details["Room Number"] = nil
+			@mission_details["Destination"] = nil
+			sleep 1
+		}
+	}
+	
+	Thread.new{
+		wait_until{ @mission_details["Mission Name"] == "Kill patrician vampires in Moonsedge Castle" }
+		loop{
+			break if @mission_details["Mission Name"] != "Kill patrician vampires in Moonsedge Castle"
+			sleep 15
+			check_mission
+		}
+	}
+	
+	def self.create_grid(name)
+		@grids[name] = Gtk::Grid.new
+	end
+	
+	def self.get_item(item_name)
+		until checkright
+			sleep 0.2
+			waitrt?
+			fput "get my #{item_name}" unless checkright
+		end
+	end
+	
+	def self.find_the_troubadour
+		@zul_logoth_rooms.each{ |room_number|
+			Script.run("go2", room_number)
+			break if GameObj.npcs.find{ |npc| npc.name =~ /troubadour/ }
+		}
+		if !GameObj.npcs.find{ |npc| npc.name =~ /troubadour/ }
+			if @mission_details["Mission Name"] == "Find troubadour in Zul Logoth"
+				text = "You need to find him, then ;go2 16836, order 6, buy\nGo back to him, then give him the drink."
+			elsif @mission_details["Mission Name"] == "Talk to the troubadour in Zul Logoth"
+				text = "You need to find him then ask him about Beylin two times."
+			end
+			@labels["More Info"].set_text("\nI couldn't find the troubadour.\nHe is probably in a room that is not in my list of rooms to look in.\n#{text}\nRestart the script once finished.\n\nAfter you find him please send the Lich room # you found him in\nto Dreaven either via an ESP thought, LNet message, or via Discord.")
+			sleep
+		end
+	end
+	
+	def self.find_the_hound
+		@hound_rooms.each{ |room_number|
+			Script.run("go2", room_number)
+			break if GameObj.npcs.find{ |npc| npc.name =~ /hound/ }
+			sleep 5
+		}
+	end
+	
+	def self.item_check
+		note = GameObj.containers.values.flatten.find{ |item| item.name =~ /tattered parchment note/}
+		gemstone = GameObj.containers.values.flatten.find{ |item| item.name =~ /ancient crumbling gemstone|tear-shaped iridescent gemstone/}
+		if ((note.nil?) || (gemstone.nil?)) && (@mission_details["Mission Name"] == "Speak with Ilyra")
+			text = "\nYou need both 'tattered parchment note' and 'ancient crumbling gemstone' to do this mission.\nI could not find both of these items in your containers.\nOnce you have verified you have these items on your character click the 'Go' button."
+		elsif (gemstone.nil?) && (@mission_details["Mission Name"] =~ /Talk to Beylin on Teras Isle|Speak with Ilyra again|Speak with whitesmith in Moonsedge Castle|Speak with Ilyra one last time/)
+			text = "\nYou need the 'ancient crumbling gemstone' to do this mission.\nI could not find it in your containers.\nOnce you have verified you have it on your character click the 'Go' button."
+		else
+			@mission_details["Ready"] = true
+		end
+		@labels["More Info"].set_text(text) if text
+		if @mission_details["Ready"].nil?
+			@buttons["Go"].show
+			@buttons["Go"].signal_connect("clicked"){ @mission_details["Ready"] = true }
+		end
+	end
+	
+	def self.format_time(time)
+		"#{@mission_details["#{time} Time"]} (#{format("%02d:%02d", @mission_details["#{time} minutes"], @mission_details["#{time} seconds"])})"
+	end
+	
+	def self.time_to_wait(phase)
+		if @mission_details["Destination"] == "Landing"
+			@mission_details["Leaves Add Seconds"] = 1800
+		elsif @mission_details["Destination"] == "Teras Isle"
+			@mission_details["Leaves Add Seconds"] = 3600
+		end
+		now = Time.now
+		
+		@mission_details["Boards Add Seconds"] = @mission_details["Leaves Add Seconds"] - 900
+		@mission_details["Arrives Add Seconds"] = @mission_details["Leaves Add Seconds"] + 600
+		
+		@mission_details["Arrives Add Seconds"] = 600 if (@mission_details["Destination"] == "Teras Isle") && (phase == "On ship")
+	
+		all_times = [ "Boards", "Leaves", "Arrives" ]
+		all_times.each{ |name|
+			@mission_details["#{name} Next Ship Time"] = Time.new(now.year, now.month, now.day, now.hour) + @mission_details["#{name} Add Seconds"]
+			@mission_details["#{name} Time"] = @mission_details["#{name} Next Ship Time"].strftime("%-I:%M%p")
+			@mission_details["#{name} Seconds Remaining"] = (@mission_details["#{name} Next Ship Time"] - now).to_i
+			@mission_details["#{name} minutes"] = @mission_details["#{name} Seconds Remaining"] / 60
+			@mission_details["#{name} seconds"] = @mission_details["#{name} Seconds Remaining"] % 60
+		}
+
+		if phase == "Waiting for ship"
+			first = format_time("Boards")
+			second = format_time("Leaves")
+			@labels["More Info"].set_text("\nWaiting for ship to take you to #{@mission_details["Destination"]}.\n\nNext ship boards: #{first}\nNext ship leaves: #{second}")
+		elsif phase == "Waiting for ship to leave port"
+			first = format_time("Leaves")
+			second = format_time("Arrives")
+			@labels["More Info"].set_text("\nOn ship. Waiting for ship to leave port.\n\nLeaving port: #{first}\nArriving in #{@mission_details["Destination"]}: #{second}")
+		elsif phase == "On ship"
+			first = format_time("Arrives")
+			@labels["More Info"].set_text("\nOn ship. Sailing on the ocean.\n\nArriving in #{@mission_details["Destination"]}: #{first}")
+		end
+	end
+	
+	def self.wait_for_ship(room_number, destination)
+		number = 1
+		until Room.current.id != room_number
+			time_to_wait("Waiting for ship")
+
+			fput "get my ticket" if checkright != "ticket"
+			fput "go gangplank" if (GameObj.loot.find{ |item| item.name =~ /gangplank/ }) && (number % 20 == 0)
+			sleep 1
+			number += 1
+			fput "look" if number % 300 == 0
+		end
+
+		until !GameObj.loot.find{ |item| item.name =~ /gangplank/ }
+			time_to_wait("Waiting for ship to leave port")
+			sleep 1
+			number += 1
+			fput "look" if number % 300 == 0
+		end
+		
+		until GameObj.loot.find{ |item| item.name =~ /gangplank/ }
+			time_to_wait("On ship")
+			sleep 1
+			number += 1
+			fput "look" if number % 300 == 0
+		end
+		
+		fput "go gangplank"
+		fput "go gangplank" if @mission_details["Destination"] == "Landing"
+		@mission_details["Ready"] = true
+	end
+	
+	def self.hide_buttons
+		@buttons["First"].hide
+		@buttons["Go"].hide
+	end
+	
+	def self.mission_updated
+		@mission_details["Update Mission"] = nil
+		@mission_details["Ready"] = nil
+		@labels["More Info"].set_text("")
+		dashes = [@mission_details["Mission Name"].length, @mission_details["Mission Description 1"].length, @mission_details["Mission Description 2"].length].max
+		text = ""
+		dashes.times{ text += "-" }
+		@labels["Current Mission"].text = "Current Mission: #{@mission_details["Mission Name"]}\n#{@mission_details["Mission Description 1"]}\n#{@mission_details["Mission Description 2"]}\n#{text}"
+
+		if @mission_details["Mission Name"] =~ /Speak with Ilyra|Find troubadour in Zul Logoth|Talk to the troubadour in Zul Logoth/
+			empty_hands
+
+			if @mission_details["Mission Name"] == "Speak with Ilyra"
+				destination_name = "Sylvarraend"
+				item_check
+			elsif @mission_details["Mission Name"] == "Speak with Ilyra one last time"
+				destination_name = "Sylvarraend"
+				@mission_details["Ready"] = true
+			elsif @mission_details["Mission Name"] == "Speak with Ilyra again"
+				destination_name = "Sylvarraend"
+				@labels["More Info"].set_text("If you are still on Teras Isle click 'Go Landing' to go back to Landing.\nIf you are already on the mainland click 'Go' to proceed to next step.\nNote: The ship to Landing leaves every 30 minutes past the hour.")
+				@buttons["First"].label = "Go Landing"
+				@buttons["First"].show
+				@buttons["Go"].show
+				
+				@buttons["First"].signal_connect("clicked"){ @mission_details["Ready"] = "Landing first" }
+				@buttons["Go"].signal_connect("clicked"){ @mission_details["Ready"] = "Next step" }
+				
+				wait_until{ @mission_details["Ready"] }
+				hide_buttons
+				
+				if @mission_details["Ready"] == "Landing first"
+					@mission_details["Ready"] = nil
+					empty_hands
+					Script.run("go2", "1871")
+					put "go partition"
+					Script.run("go2", "1870")
+					@mission_details["Room Number"] = 1870
+					@mission_details["Destination"] = "Landing"
+					wait_until{ @mission_details["Ready"] }
+				end
+
+				@mission_details["Ready"] = nil
+				
+				item_check
+			elsif @mission_details["Mission Name"] =~ /Find troubadour in Zul Logoth|Talk to the troubadour in Zul Logoth/
+				destination_name = "Zul Logoth"
+				@mission_details["Ready"] = true
+			end
+
+			fill_hands
+			wait_until{ @mission_details["Ready"] }
+			@mission_details["Ready"] = nil
+			
+			@mission_details["Current Silver"] = nil
+			fput "wealth quiet"
+			watching
+			wait_until{ @mission_details["Current Silver"] }
+			if @mission_details["Current Silver"] < 6000
+				if @mission_details["Mission Name"] =~ /Speak with Ilyra|Talk to the troubadour in Zul Logoth/
+					text = "\nRecommended to bring 6,000 silver, unless you're already near #{destination_name}."
+				elsif @mission_details["Mission Name"] == "Find troubadour in Zul Logoth"
+					text = "\nRecommended to bring 6,000 silver (10 silver required), unless you're already near #{destination_name}."
+				end
+				text += "\n\nClick 'Get Silver' below to go to nearest bank to get 6,000 silver then go to #{destination_name}.\nClick 'Go' below to skip the silver and go directly to #{destination_name}."
+				@labels["More Info"].set_text(text)
+				@buttons["First"].label = "Get Silver"
+				@buttons["First"].show
+				@buttons["Go"].show
+			else
+				@labels["More Info"].set_text("\nRecommended to bring 6,000 silver for this mission, which you have!\n\nClick 'Go' below to go to #{destination_name}.")
+				@buttons["Go"].show
+			end
+
+			@buttons["First"].signal_connect("clicked"){ @mission_details["Ready"] = "Get Silver" }
+			@buttons["Go"].signal_connect("clicked"){ @mission_details["Ready"] = "Next Step" }
+
+			wait_until{ @mission_details["Ready"] }
+			hide_buttons
+			
+			if @mission_details["Ready"] == "Get Silver"
+				Script.kill("go2")
+				Script.run("go2", "bank")
+				put "depo all"
+				put "withdraw 6000 silver"
+			end
+			
+			if destination_name == "Sylvarraend"
+				@labels["More Info"].set_text("\nGoing to Lich room #35451 in Sylvarraend to meet Ilyra.")
+			elsif destination_name == "Zul Logoth"
+				@labels["More Info"].set_text("\nGoing to Zul Logoth to find the troubadour.")
+			end
+			
+			if destination_name == "Sylvarraend"
+				Script.run("go2", "35451")
+				if @mission_details["Mission Name"] == "Speak with Ilyra"
+					@labels["More Info"].set_text("\nGiving 'tattered parchment note' and 'ancient crumbling gemstone' to Ilyra.")
+					items = [ "parchment note", "crumbling gemstone" ]
+				elsif @mission_details["Mission Name"] == "Speak with Ilyra again"
+					@labels["More Info"].set_text("\Showing 'tear-shaped iridescent gemstone' to Ilyra.")
+					items = [ "iridescent gemstone" ]
+				end
+				if @mission_details["Mission Name"] == "Speak with Ilyra one last time"
+					#Do Nothing.
+				else
+					empty_hands
+
+					items.each{ |item|
+						get_item(item)
+						if @mission_details["Mission Name"] == "Speak with Ilyra"
+							fput "give my #{item} to researcher"
+						elsif @mission_details["Mission Name"] == "Speak with Ilyra again"
+							fput "show my gemstone to researcher"
+						end
+					}
+					waitrt?
+					fput "stow my gemstone"
+					fill_hands
+				end
+			elsif destination_name == "Zul Logoth"
+				Script.run("go2", "995")
+				empty_hands
+				@labels["More Info"].set_text("\nFinding the troubadour.")
+				find_the_troubadour if !GameObj.npcs.find{ |npc| npc.name =~ /troubadour/ }
+				if @mission_details["Mission Name"] == "Find troubadour in Zul Logoth"
+					@labels["More Info"].set_text("\nFound the troubadour.")
+					@labels["More Info"].set_text("\nBuying the troubadour a drink.")
+					Script.run("go2", "16836")
+					fput "order 6"
+					fput "buy"
+					@labels["More Info"].set_text("\nGoing back to the troubadour to give him his drink.")
+					Script.run("go2", "goback")
+					find_the_troubadour if !GameObj.npcs.find{ |npc| npc.name =~ /troubadour/ }
+					fput("give bock to troubadour")
+				elsif @mission_details["Mission Name"] == "Talk to the troubadour in Zul Logoth"
+					@labels["More Info"].set_text("\nFound the troubadour.")
+				end
+				fill_hands
+			end
+			check_mission
+		elsif @mission_details["Mission Name"] == "Bring 3 stitchings to troubadour - 0 found"
+			@labels["More Info"].set_text("\nI can't hunt or loot critters for you. You're on your own for that!\n\nEither close the script and restart after you have the stitchings\nor leave the script open and I can tell you when you have all 3.\n\nYou can take a caravan to the Sanctum in Lich room #25185.\nThe cost is 3000 silvers.")
+			watching
+		elsif @mission_details["Mission Name"] == "Bring 3 stitchings to troubadour - 1 found"
+			@labels["More Info"].set_text("\nYou have collected 1 stitching so far.")
+			watching
+		elsif @mission_details["Mission Name"] == "Bring 3 stitchings to troubadour - 2 found"
+			@labels["More Info"].set_text("\nYou have collected 2 stitchings so far.")
+			watching
+		elsif @mission_details["Mission Name"] == "Bring 3 stitchings to troubadour - 3 found"
+			@labels["More Info"].set_text("\nYou have collected 3 stitchings so far.")
+			watching
+		elsif @mission_details["Mission Name"] == "Talk to Beylin on Teras Isle"
+			empty_hands
+
+			item_check
+			wait_until{ @mission_details["Ready"] }
+			@mission_details["Ready"] = nil
+	
+			@mission_details["Current Silver"] = nil
+			fput "wealth quiet"
+			watching
+			wait_until{ @mission_details["Current Silver"] }
+			if @mission_details["Current Silver"] < 260000
+				@labels["More Info"].set_text("\nMission requires 250k silver. Travel cost is 10k silver.\nNote: The ship to Teras leaves from Landing at the top of every hour.\nIf you prefer to make your own way to Teras then\nrestart the script once you arrive on Teras and have 250k silver on you.\n\nClick 'Get Silver' to go to nearest bank to get 260k silver then go to Teras Isle.\nIf you have 250k silver and are on Teras click 'Go' to go directly to Beylin.")
+				@buttons["First"].label = "Get Silver"
+			else
+				@labels["More Info"].set_text("\nRecommended to bring 260k silver for this mission, which you have!\n\nClick 'Go Teras' to go to Teras Isle.\nIf you have 250k silver and are on Teras click 'Go' to go directly to Beylin.")
+				@buttons["First"].label = "Go Teras"
+			end
+			fill_hands
+			
+			@buttons["First"].show
+			@buttons["Go"].show
+
+			@buttons["First"].signal_connect("clicked"){
+				if @buttons["First"].label == "Get Silver"
+					@mission_details["Ready"] = "Get Silver"
+				elsif @buttons["First"].label == "Go Teras"
+					@mission_details["Ready"] = "Go to Teras"
+				end
+			}
+			@buttons["Go"].signal_connect("clicked"){ @mission_details["Ready"] = "On Teras" }
+
+			wait_until{ @mission_details["Ready"] }
+			hide_buttons
+			
+			if @mission_details["Ready"] == "Get Silver"
+				Script.kill("go2")
+				Script.run("go2", "bank")
+				put "depo all"
+				put "withdraw #{260000} silver"
+				@mission_details["Ready"] = "Go to Teras"
+			end
+			
+			if @mission_details["Ready"] == "Go to Teras"
+				@mission_details["Ready"] = nil
+				@labels["More Info"].set_text("\nGoing to Landing to buy ticket for Teras Isle.")
+				Script.run("go2", "8899")
+				@labels["More Info"].set_text("\nBuying ticket to Teras Isle.")
+				empty_hands
+				2.times{ fput "buy ticket" }
+				Script.run("go2", "8898")
+				@mission_details["Room Number"] = 8898
+				@mission_details["Destination"] = "Teras Isle"
+				wait_until{ @mission_details["Ready"] }
+			end
+			@labels["More Info"].set_text("\nFinding the hound to ask about Beylin.")
+			Script.run("go2", "1842")
+			empty_hands
+
+			if !GameObj.npcs.find{ |i| i.name =~ /hound/ }
+				@labels["More Info"].set_text("\nThe spotted hound isn't here. Searching for him. This might take a while.")
+				until GameObj.npcs.find{ |i| i.name =~ /hound/ }
+					find_the_hound
+					sleep 1
+				end
+			end
+			@labels["More Info"].set_text("\nSpotted hound here! Finishing this mission.")
+			
+			fput "ask hound about Beylin"
+			wait_until{ GameObj.npcs.find{ |i| i.name =~ /lapidary/ } }
+			fput "QUEST CONTINUE"
+			fput "QUEST CONTINUE PAY BEYLIN 250,000 SILVERS"
+			fput "get my crumbling gemstone"
+			fput "give gemstone to lapidary"
+			fput "stow my gemstone"
+			
+			fill_hands
+			
+			check_mission
+		elsif @mission_details["Mission Name"] =~ /Speak with whitesmith in Moonsedge Castle|Return to whitesmith in Moonsedge Castle/
+			empty_hands
+			item_check
+			fill_hands
+			@mission_details["Ready"] = nil
+			
+			@labels["More Info"].set_text("\nClick 'Go' to travel to Moonsedge Castle to speak with whitesmith.\nNote you will be traveling through an ascension hunting area\nso make sure you are ready before clicking 'Go'")
+			
+			@buttons["Go"].show
+			@buttons["Go"].signal_connect("clicked"){ @mission_details["Ready"] = true }
+
+			wait_until{ @mission_details["Ready"] }
+			hide_buttons
+			@labels["More Info"].set_text("\nTraveling to Moonsedge Castle to speak with whitesmith.")
+			Script.kill("go2")
+			Script.run("go2", "35452")
+			if @mission_details["Mission Name"] == "Speak with whitesmith in Moonsedge Castle"
+				fput "QUEST CONTINUE"
+			elsif @mission_details["Mission Name"] == "Return to whitesmith in Moonsedge Castle"
+				empty_hands
+				waitrt?
+				fput "QUEST CONTINUE"
+				fput "get my iridescent gemstone"
+				2.times{
+					fput "light furnace"
+					sleep 15
+					waitrt?
+				}
+				fput "stow my gemstone"
+				fill_hands
+			end
+
+			check_mission
+		elsif @mission_details["Mission Name"] == "Get gemstone"
+			@mission_details["Ready"] = nil
+			@labels["More Info"].set_text("\nClick 'Go' to travel to Ulvrig to acquire your gemstone.\nYou need to be in Hinterwilds before clicking 'Go'\nNote you will be traveling through an ascension hunting area\nso make sure you are ready before clicking 'Go'\n\nOnce finished you need to head back to the mainland before starting next mission.")
+			
+			@buttons["Go"].show
+			@buttons["Go"].signal_connect("clicked"){ @mission_details["Ready"] = true }
+			
+			wait_until{ @mission_details["Ready"] }
+			hide_buttons
+			
+			@labels["More Info"].set_text("\nTraveling to Ulvrig to acquire your gemstone.")
+			Script.kill("go2")
+			Script.run("go2", "30026")
+			empty_hands
+			fput "get offering from chest"
+			fput "get note from my bundle"
+			fput "stow my note"
+			fput "get gemstone from my bundle"
+			fput "stow gemstone"
+			fput "drop my bundle"
+			fill_hands
+			check_mission
+		elsif @mission_details["Mission Name"] == "Kill patrician vampires in Moonsedge Castle"
+			@labels["More Info"].set_text("\nI can't hunt for you. You're on your own for that!\n\nEither close the script and restart after you have finished\nor leave the script open and I can tell you when you are finished.\nNote when this script was written the messaging for this mission was bugged.\nThe game line doesn't always show up.\nSo the script will automatically do QUEST INFO every 15 seconds to see if you are finished.")
+		end
+	end
+	
+	def self.check_mission
+		waitrt?
+		if $mission_gemstone_quest_number.nil?
+			put "quest info"
+			while line = get
+				if line =~ /(\d+)\) A Sparkling Ascent/
+					$mission_gemstone_quest_number = $1
+					break
+				elsif line =~ /QUEST ABANDON \<\#\> to abandon an active quest./
+					echo "###########################################################################"
+					echo "###########################################################################"
+					echo "###########################################################################"
+					echo "The gemstone quest isn't available to you. Or you have already finished it."
+					echo "Either way this script can't help you."
+					echo "###########################################################################"
+					echo "###########################################################################"
+					echo "###########################################################################"
+					exit
+				end
+			end
+		end
+		put "quest info #{$mission_gemstone_quest_number}"
+		watching
+	end
+	
+	def self.create_main_window
+		@main_window = Gtk::Window.new(:toplevel)
+		@main_window.set_keep_above(true)
+		@main_window.set_title("Mission: #{checkname}")
+		@main_window.resize(250, 250)
+		@main_window.set_border_width(10)
+		@main_window.set_position(Gtk::Window::Position::CENTER)
+		
+		@main_window.signal_connect("destroy"){
+			@main_window.close
+			@main_window = nil
+			kill_script "mission" if running? "mission"
+		}
+		
+		grid_names = [ "Main", "One", "Two", "Buttons" ]
+		grid_names.each{ |name| create_grid(name) }
+		
+		@labels["Current Mission"] = Gtk::Label.new("Current Mission:\n")
+		@labels["More Info"] = Gtk::Label.new("")
+		
+		@labels.each{ |_,label|
+			provider = Gtk::CssProvider.new
+			css = <<~CSS
+				label {
+				  font-family: "Courier New";
+				  font-size: 10pt;
+				}
+			CSS
+			provider.load_from_data(css)	
+			context = label.style_context
+			context.add_provider(provider, Gtk::StyleProvider::PRIORITY_APPLICATION)
+		}
+		
+		row = -1
+		@grids["Main"].attach(@grids["One"], 0, row += 1, 1, 1)
+		@grids["Main"].attach(@grids["Two"], 0, row += 1, 1, 1)
+		@grids["Main"].attach(@grids["Buttons"], 0, row += 1, 1, 1)
+		
+		@grids["One"].attach(@labels["Current Mission"], 0, 0, 1, 1)
+		@grids["Two"].attach(@labels["More Info"], 0, 0, 1, 1)
+
+		@main_window.add(@grids["Main"])
+		@main_window.show_all
+		
+		column = -1
+		all_buttons = [ "First", "Go" ]
+		all_buttons.each{ |button_name|
+			@buttons[button_name] = Gtk::Button.new(:label => button_name)
+			@grids["Buttons"].attach(@buttons[button_name], column += 1, 0, 1, 1)
+		}
+	end
+	
+	def self.watching
+		while line = get
+			sline = strip_xml(line)
+			if found_match = @mission_steps.keys.find { |match| sline =~ /#{match}/ }
+				@mission_details["Mission Name"] = @mission_steps[found_match]["Name"]
+				@mission_details["Mission Description 1"] = @mission_steps[found_match]["Description 1"]
+				@mission_details["Mission Description 2"] = @mission_steps[found_match]["Description 2"]
+				@mission_details["Update Mission"] = true
+				if @mission_details["Mission Name"] == "Kill patrician vampires in Moonsedge Castle"
+					result = dothistimeout "quest info #{$mission_gemstone_quest_number}", 2, /You are beginning to think that Jires sent you on a wild goose chase.  Perhaps you should return to him./i
+					if result =~ /You are beginning to think that Jires sent you on a wild goose chase.  Perhaps you should return to him./
+						@mission_details["Mission Name"] = "Return to whitesmith in Moonsedge Castle"
+						@mission_details["Mission Description 1"] = "You need to travel to Moonsedge Castle: Lich room #35452."
+						@mission_details["Mission Description 2"] = "You need to bring your 'tear-shaped iridescent gemstone.'"
+						@mission_details["Update Mission"] = true
+					end
+				end
+				break
+			elsif sline =~ /^You have (.*) silver with you./
+				if $1 == "no"
+					@mission_details["Current Silver"] = 0
+				elsif $1 == "but one"
+					@mission_details["Current Silver"] = 1
+				else
+					@mission_details["Current Silver"] = $1.delete(",").to_i
+				end
+				break
+			elsif sline =~ /You've collected one stitching.|Boy, is it gooey.  At least you only have two to go./
+				@mission_details["Stitchings Collected"] = "1"
+				@labels["More Info"].set_text("\nYou have collected #{@mission_details["Stitchings Collected"]} stitchings so far.")
+			elsif sline =~ /You've collected two stitchings.|You still need one more before you can return to Reston./
+				@mission_details["Stitchings Collected"] = "2"
+				@labels["More Info"].set_text("\nYou have collected #{@mission_details["Stitchings Collected"]} stitchings so far.")
+			elsif sline =~ /The gory deed is done, and now you can return to Reston in Zul Logoth to get more information about Beylin Bittersteel./
+				@mission_details["Stitchings Collected"] = "3"
+				@labels["More Info"].set_text("\nYou have collected all 3 stitchings!\n\nClose this window and restart this script to continue on.")
+				break
+			end
+		end
+	end
+	before_dying{ @main_window.close if @main_window }
+end
+
+Gtk.queue { MissionMain.create_main_window }
+
+until Char.stance == "guarded"
+	fput "stance guarded"
+	sleep 0.1
+	waitrt?
+end
+
+$mission_gemstone_quest_number = nil
+MissionMain.check_mission
+sleep

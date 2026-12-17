@@ -1,0 +1,114 @@
+=begin
+  Become an Origami Master!
+  - created by Wolenthor
+
+  Automate your origami craft without paper cuts.
+  -- Usage: ;origami_master <shape> <origami kit name>
+  
+  The origami kit is STOWed back after it is retreived. Make sure you have the 
+  correct stow container set.
+
+  By default, the script will wait 7s at certain intervals to prevent papercuts.
+  You can add the parameter "nosleep" to the end of your command to make it ignore
+  the pauses, however you will experience paper cuts that need to be healed.
+  -- Nosleep example: ;origami_master <shape> <origami kit name> nosleep
+
+  v. 1.0.0
+  v  1.1.0
+    -- updated fold intervals after update (30 -> 150 folds before papercut) 
+  v. 1.2.0
+    -- added shape counter to keep track of progress during a single run
+  v. 1.3.0
+    -- added HELP command to show usage and examples for origami system and festivals
+    -- usage: ;origami_master help
+=end
+
+def help()
+  _respond "#{monsterbold_start}Origami Master Help#{monsterbold_end}\n"
+  _respond "Usage: ;origami_master banana <origami kit name> [optional: nosleep]\n"
+  _respond "Example: ;origami_master banana humidor\n"
+  _respond "Example: ;origami_master banana humidor nosleep\n"
+  _respond "#{monsterbold_start}#{monsterbold_end}\n"
+  _respond "#{monsterbold_start}Festival Master Examples:#{monsterbold_end}\n"
+  _respond "Begin Origami - ASK MASTER ABOUT LEARN\n"
+  _respond "Advance to next level - ASK MASTER ABOUT ADVANCE\n"
+  _respond "Review available patterns - ASK MASTER ABOUT PATTERN SKILL ADEPT\n"
+  _respond "Review specific pattern - ASK MASTER ABOUT PATTERN NAME BANANA\n"
+  _respond "Learn pattern at master - ASK MASTER ABOUT BUY PATTERN BANANA\n"
+  _respond "Buy instructions parchment to learn at later date - ASK MASTER ABOUT BUY INSTRUCTIONS TEACHER\n"
+  _respond "Buy instructions to learn pattern at later date - ASK MASTER ABOUT BUY PATTERN BANANA\n"
+end
+
+
+def origami_start()
+  _respond "#{monsterbold_start}Usage: #{monsterbold_end}\n"
+  params = Script.current.vars
+
+  if params[0].downcase == 'help'
+    help()
+    return
+  end
+
+  pattern = params[1].downcase
+  origami_kit = params[2].downcase
+  nosleep = params[3].downcase
+  sleep_time = nosleep.nil? || nosleep.empty? ? 7 : 1
+  tally = 0
+
+  fput "get my #{origami_kit}"
+  fput "pluck my #{origami_kit}"
+  fput "stow my #{origami_kit}"
+  fput "origami fold #{pattern}"
+  tally += 1
+
+  while line = get        
+      if line =~ /Tucking a final fold into place/
+          fput "origami unfold"
+		  tally += 1
+          _respond "#{monsterbold_start}Shapes created this run: #{tally}#{monsterbold_end}\n"
+          _respond "#{monsterbold_start}Waiting #{sleep_time}s#{monsterbold_end}\n"
+          sleep sleep_time
+      end
+      if line =~ /You gently unfold/ or line =~ /You put a/
+          fput "origami fold #{pattern}"
+          _respond "#{monsterbold_start}Waiting #{sleep_time}s#{monsterbold_end}\n"
+          sleep sleep_time
+      end
+      if line =~ /You surreptitiously smooth out the paper, hoping no one noticed/
+          fput "origami fold #{pattern}"
+          _respond "#{monsterbold_start}Waiting #{sleep_time}s#{monsterbold_end}\n"
+          sleep sleep_time
+      end
+      if line =~ /You can TOSS it or throw it away/
+          fput "toss my paper"
+          fput "toss my paper"
+      end
+      if line =~ /You toss a/
+          fput "get my #{origami_kit}"
+          fput "pluck my #{origami_kit}"
+          fput "stow my #{origami_kit}"
+        end
+        if line =~ /is already folded.  ORIGAMI UNFOLD will remove/
+          fput "origami unfold"
+        end
+        if line =~ /You are about to unfold a/
+          fput "origami unfold"
+        end
+        if line =~ /You must hold a piece of paper/
+          _respond "#{monsterbold_start}------ PAPER MISSING OR NO ORIGAMI KIT ------#{monsterbold_end}\n"
+          break
+        end
+        if line =~ /Your mind feels overloaded with creativity,/
+          _respond "#{monsterbold_start}------ NO MORE ORIGAMI TODAY! ------#{monsterbold_end}\n"
+          break
+        end
+        if line =~ /It looks like you may need a little more healing time/ or  line =~ /At first glance, your finger appears unscathed, but then it begins to burn and bleed!/
+          _respond "#{monsterbold_start}-------------- WOUNDED ---------------#{monsterbold_end}\n"
+          break
+        end
+  end
+  _respond "#{monsterbold_start}Final tally this run: #{tally}#{monsterbold_end}\n"
+  _respond "#{monsterbold_start}-------------- ENDING ---------------#{monsterbold_end}\n"
+end
+
+origami_start

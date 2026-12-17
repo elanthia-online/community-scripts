@@ -1,0 +1,102 @@
+=begin
+
+Handy little script to tell you how close to being capped, or to the next tuple of being capped you are.  Useful for anyone, just run it add it to autostart.
+Information should auto display when you type "exp" in game, along with the rest of your normal exp info.
+
+Updated for Ascension by Tysong!
+
+Added more Tuple's beyond 10!
+https://en.wikipedia.org/wiki/Tuple
+
+Version 1.1
+Author: Claudaro
+Tags: exp, experience cap, calc, level
+Date: 01/20/2021
+
+
+Version: 1.0
+Author: Claudaro
+Tags: exp, experience cap, calc, level
+Date: 06/01/2018
+
+
+
+=end
+
+
+
+loop do
+	request = nil
+	request2 = nil
+	request=matchwait("Total Exp:")
+	if request =~ /Total Exp: ([0-9,]+)/
+		xp = $1.gsub(',','').to_i
+		request2=matchtimeout 1, ("Your mind")
+		if request2 =! /Your mind/
+			pcap = xp.fdiv(7572500)
+			pcap = pcap*100
+			if (pcap < 100)
+				respond "You are #{pcap.round(2)}% to being capped!"
+			elsif (pcap >=100 and pcap < 200)
+				pcap = pcap-100
+				respond "You are #{pcap.round(2)}% to being double capped!"
+			elsif (pcap >= 200 and pcap < 300)
+				pcap = pcap -200
+				respond "You are #{pcap.round(2)}% to being triple capped!"
+			elsif (pcap >= 300 and pcap < 400)
+				pcap = pcap -300
+				respond "You are #{pcap.round(2)}% to being quadruple capped!"
+			elsif (pcap >= 400 and pcap < 500)
+				pcap = pcap -400
+				respond "You are #{pcap.round(2)}% to being quintuple capped!"
+			elsif (pcap >= 500 and pcap < 600)
+				pcap = pcap -500
+				respond "You are #{pcap.round(2)}% to being sextuple capped!"
+			elsif (pcap >= 600 and pcap < 700)
+				pcap = pcap -600
+				respond "You are #{pcap.round(2)}% to being septuple capped!"
+			elsif (pcap >= 700 and pcap < 800)
+				pcap = pcap -700
+				respond "You are #{pcap.round(2)}% to being octuple capped!"
+			elsif (pcap >= 800 and pcap < 900)
+				pcap = pcap -800
+				respond "You are #{pcap.round(2)}% to being nonuple capped!"
+			elsif (pcap >= 900 and pcap < 1000)
+				pcap = pcap -900
+				respond "You are #{pcap.round(2)}% to being decuple capped!"
+			elsif (pcap >= 1000 and pcap < 1100)
+				pcap = pcap -1000
+				respond "You are #{pcap.round(2)}% to being undecuple capped!"
+			elsif (pcap >= 1100 and pcap < 1200)
+				pcap = pcap -1100
+				respond "You are #{pcap.round(2)}% to being duodecuple capped!"
+			elsif (pcap >= 1200 and pcap < 1300)
+				pcap = pcap -1200
+				respond "You are #{pcap.round(2)}% to being tredecuple capped!"
+			elsif (pcap >= 1300 and pcap < 1400)
+				pcap = pcap -1300
+				respond "You are #{pcap.round(2)}% to being quattuordecuple capped!"
+			elsif (pcap >= 1400 and pcap < 1500)
+				pcap = pcap -1400
+				respond "You are #{pcap.round(2)}% to being quindecuple capped!"
+			elsif (pcap >= 1500 and pcap < 1600)
+				pcap = pcap -1500
+				respond "You are #{pcap.round(2)}% to being sexdecuple capped!"
+			elsif (pcap >= 1600 and pcap < 1700)
+				pcap = pcap -1600
+				respond "You are #{pcap.round(2)}% to being septendecuple capped!"
+			elsif (pcap >= 1700 and pcap < 1800)
+				pcap = pcap -1700
+				respond "You are #{pcap.round(2)}% to being octodecuple capped!"
+			elsif (pcap >= 1800 and pcap < 1900)
+				pcap = pcap -1800
+				respond "You are #{pcap.round(2)}% to being novemdecuple capped!"
+			elsif (pcap >= 1900 and pcap < 2000)
+				pcap = pcap -1900
+				respond "You are #{pcap.round(2)}% to being vigintuple capped!"
+			elsif (pcap > 2000)
+				respond "You are insane!"
+			end
+		end
+	end
+end

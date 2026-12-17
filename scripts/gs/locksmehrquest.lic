@@ -1,0 +1,106 @@
+=begin
+
+  Script doing the Locksmehr Larceny quest
+
+  Ensure that you have the following:
+      1. Bigshot script: You will need to set up the Bigshot Quick options in order to deal with the bandits
+      2. Step2 script
+      3. Go2 script
+      4. setup your STOW SET - required to store away the crate
+ 
+  Instructions:
+      1. accept the quest
+      2. ready your weapons
+      3. run the script
+      4. ????
+      5. profit!
+
+      I leave the QUEST COMPLETE command up to you to claim the rewards manually.
+    
+      author: Drafix
+        game: Gemstone
+        tags: quests
+     version: 1.0.4
+
+  changelog:
+    1.0.4 (2026-10-05):
+      * Add yet another regex match at the beginning of the search.
+    1.0.3 (2026-09-28):
+      * Fix a minor regex match at beginning of search
+    1.0.2 (2026-09-13):
+      * refactor the search command
+    1.0.1 (2026-09-08):
+      * added a delay to fix the search/nosearch logic
+    1.0.0 (2026-08-24):
+      * refactored crate store logic
+      * removed the debug pause
+    0.0.2 (2026-08-24):
+      * add weapon storing / make it work squares (boo)
+    0.0.1 (2026-08-24):
+      * initial public release test
+=end
+
+def dealWithCrate
+    if GameObj.right_hand.name =~ /crate/ || GameObj.left_hand.name =~ /crate/
+        fput "stow crate"
+        return
+    elsif GameObj.inv.find{|i| i.name =~ /sturdy mithril-banded crate/}
+        empty_hand
+        fput "stow crate"
+        fill_hand
+        return
+    end
+end
+
+def search
+    put "search"
+    while line = get
+        if line =~ /A sturdy mithril-banded crate is now in your/
+            dealWithCrate
+            return :found
+        elsif line =~ /a deep rut (?:in|along) the trail|You search the area for a moment|You have already searched this room\.|You find some deep footprints along the trail\.|You search the area|You don't find anything of interest here/
+            return nil
+        elsif line =~ /\.\.\.wait/
+            put "search"
+        end
+    end
+end
+
+def searchAttackAndMove(targetRoom)
+    while Room.current.id != targetRoom
+        room_count = XMLData.room_count
+        Script.run('step2', targetRoom)
+        wait_until{XMLData.room_count > room_count}
+        put "help lag-check"
+        noSearch = false
+        while line = get
+            if line =~ /The area looks well suited to a search\./
+                break
+            elsif line =~ /No help files matching that entry were found\./
+                noSearch = true
+                break
+            end
+        end
+        next if noSearch
+        break if search == :found
+        sleep 1
+        Script.run('bigshot', 'quick') until GameObj.npcs.find_all{|i| i.type =~ /aggressive/}.to_a.length == 0
+        break if search == :found
+    end
+end
+
+Script.run('go2', '36718')
+fput 'quest continue'
+fput 'quest continue'
+Script.run('go2', '9620')
+fput 'quest continue'
+fput 'quest continue'
+Script.run('go2', '1185')
+Script.run('bigshot', 'quick')
+searchAttackAndMove('1157')
+Script.run('go2', '8626')
+empty_hands
+fput "get crate"
+fput "raise crate"
+# fput 'quest complete'
+Script.run('go2', 'town')

@@ -1,0 +1,48 @@
+=begin
+  This is a simple script to prevent you from handing ANYTHING but a GEM or a NOTE to another player such as when you are attempting to tip an empath or cleric with a GEM or a NOTE.
+
+  How It Works:
+  1. Listens for the offer message format:  
+     `"You offer your <item> to <player>, who has 30 seconds to accept the offer."`
+  2. Checks if the right-hand item** is a gem or a note.
+  3. If the item is not a gem or a note, it issues the **CANCEL** command.
+  4. If the item is a gem or a note, the offer continues normally.
+
+  author: Phocosoen, ChatGPT
+  tags: offer, tip
+  
+=end
+
+hide_me
+
+  loop do
+    line = get
+
+    # Check for the offer message
+    if line =~ /You offer your (.*?) to (.*?), who has 30 seconds to accept the offer\./
+      item_name = $1
+      target = $2
+
+      # Get the item in the right hand
+      item = GameObj.right_hand
+
+      if item.nil?
+        echo "Error: No item detected in your right hand. Cancelling offer."
+        fput "cancel"
+        next
+      end
+
+      # Verify the item is a gem OR a valid note (mining chit, kraken chit, promissory note, bond note)
+      is_valid_gem = item.type =~ /gem/
+      is_valid_note = item.name =~ /mining chit|kraken chit|promissory note|bond note/i
+
+      unless is_valid_gem || is_valid_note
+        echo "The offered item (#{item.name}) is NOT a gem or valid note! Cancelling offer."
+        fput "cancel"
+        next
+      end
+
+      echo "Offer verified: You are offering a valid item (#{item.name}) to #{target}."
+    end
+	sleep 0.25
+  end
