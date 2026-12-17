@@ -39,6 +39,7 @@ mirror_sha = `git -C #{mirror} rev-parse HEAD`.strip
     source = File.binread(path)
     meta = Community::Header.parse(source)
     dest = "scripts/#{game}/#{name}"
+    FileUtils.mkdir_p(File.dirname(dest))
     FileUtils.cp(path, dest)
     entry = { "owners" => [] }
     entry["legacy_author"] = meta.author if meta.author

@@ -1,3 +1,6 @@
+# Tooling, docs and config: LF everywhere.
+* text=auto eol=lf
+
 # scripts and data keep their authors' line endings and bytes exactly
 scripts/** -text
 archive/** -text
