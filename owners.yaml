@@ -1,0 +1,11 @@
+# Who may publish which script. Source of truth for auto-merge and CODEOWNERS.
+#
+#   scripts:
+#     gs/bigshot.lic:
+#       owners: [github-login]        # may update this file; their PRs auto-merge
+#       legacy_author: SomeName        # author name on the old repository, if any
+#       claimed: 2026-11-02            # when the team verified the claim
+#
+# Imported scripts start with no owners. Claim one with the "Claim a script"
+# issue template; the team verifies and edits this file.
+scripts: {}

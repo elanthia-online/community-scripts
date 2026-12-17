@@ -1,0 +1,98 @@
+# On every push to main: build the per-game jinx manifests and index.json, deploy
+# them to GitHub Pages, and tell script-registry to rebuild its combined index.
+#
+# Pages layout (scripts are served, never copied: dist/<game>/assets is a
+# symlink that upload-pages-artifact dereferences):
+#   /gs/manifest.json  /gs/headers/  /gs/assets/<name>.lic    ;jinx repo add community-gs <url>/gs
+#   /dr/manifest.json  /dr/headers/  /dr/assets/<name>.lic    ;jinx repo add community-dr <url>/dr
+#   /index.json                                              ;depot and the registry
+name: publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REVIEW_BOT_CLIENT_ID: "" # eo-review-bot's (public) Client ID; keep in step with automerge.yml
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      scripts: ${{ steps.any.outputs.scripts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # last_commit per script comes from git log
+          persist-credentials: false
+      # Nothing to publish until the first scripts land. bin/manifest refuses
+      # an empty index on purpose, so a broken tree never replaces a good one.
+      - name: Any scripts yet?
+        id: any
+        run: |
+          n=$(git ls-files 'scripts/gs/*.lic' 'scripts/dr/*.lic' | wc -l)
+          echo "scripts=$n" >> "$GITHUB_OUTPUT"
+          echo "$n scripts"
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        if: steps.any.outputs.scripts != '0'
+        with:
+          ruby-version: "4.0.10"
+      - name: Build manifests and index
+        if: steps.any.outputs.scripts != '0'
+        run: |
+          ruby bin/manifest dist
+          for game in gs dr; do
+            mkdir -p "dist/$game" "scripts/$game"
+            ln -s "../../scripts/$game" "dist/$game/assets"
+          done
+          test -s dist/index.json
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.any.outputs.scripts != '0'
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.scripts != '0'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Ask script-registry to rebuild index.json now instead of at its next
+  # hourly run. eo-review-bot mints a token for script-registry alone, with
+  # Actions: write and nothing else, so this job can start the aggregator but
+  # can't change registry.yaml. No personal access token anywhere. Skipped on
+  # forks and until REVIEW_BOT_CLIENT_ID is set.
+  notify-registry:
+    needs: deploy
+    if: github.repository_owner == 'elanthia-online'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        if: env.REVIEW_BOT_CLIENT_ID != ''
+        with:
+          client-id: ${{ env.REVIEW_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          repositories: script-registry
+          permission-actions: write
+      - name: Start the registry's aggregator
+        if: steps.app-token.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh workflow run aggregate.yml -R elanthia-online/script-registry

@@ -1,0 +1,27 @@
+name: Remove or archive my script
+description: You are the author of an imported script and do not want it published here.
+title: "remove: <game>/<name>.lic"
+labels: [removal]
+body:
+  - type: input
+    id: script
+    attributes:
+      label: Script
+      placeholder: gs/bigshot.lic
+    validations:
+      required: true
+  - type: dropdown
+    id: action
+    attributes:
+      label: What should happen
+      options:
+        - Move it to archive/ (kept, not published)
+        - Remove it from the repository
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: How the team can verify you are the author
+    validations:
+      required: true

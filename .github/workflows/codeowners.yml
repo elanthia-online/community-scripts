@@ -1,0 +1,66 @@
+# Keeps .github/CODEOWNERS in step with owners.yaml, so GitHub requests review
+# from a script's owners when someone else changes it. Opens a PR rather than
+# pushing, because changes under .github/ need the team's approval.
+#
+# The PR is opened by eo-review-bot, not the built-in token: a PR opened with
+# GITHUB_TOKEN starts no workflows, so `validate` (a required check) would
+# never run on it. Skipped until REVIEW_BOT_CLIENT_ID below is filled in.
+name: codeowners
+
+on:
+  push:
+    branches: [main]
+    paths: [owners.yaml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REVIEW_BOT_CLIENT_ID: "" # eo-review-bot's (public) Client ID; keep in step with automerge.yml
+
+jobs:
+  regenerate:
+    if: github.repository_owner == 'elanthia-online'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        if: env.REVIEW_BOT_CLIENT_ID != ''
+        with:
+          client-id: ${{ env.REVIEW_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # Keeps the bot token so the step below can push bot/codeowners. The job
+      # runs only main's code and uploads no artifacts.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.app-token.outputs.token != ''
+        with:
+          token: ${{ steps.app-token.outputs.token }} # zizmor: ignore[artipacked]
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        if: steps.app-token.outputs.token != ''
+        with:
+          ruby-version: "4.0.10"
+      - name: Open or update the CODEOWNERS pull request
+        if: steps.app-token.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          ruby bin/codeowners
+          if git diff --quiet -- .github/CODEOWNERS; then
+            echo "CODEOWNERS is already up to date."
+            exit 0
+          fi
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch -C bot/codeowners
+          git commit -q -m "chore: regenerate CODEOWNERS from owners.yaml" -- .github/CODEOWNERS
+          git push -f origin bot/codeowners
+          if [ -z "$(gh pr list --head bot/codeowners --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head bot/codeowners --base main \
+              --title "chore: regenerate CODEOWNERS from owners.yaml" \
+              --body "Automated: owners.yaml changed on main, and this brings CODEOWNERS in step."
+          fi

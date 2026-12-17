@@ -1,0 +1,4 @@
+# scripts and data keep their authors' line endings and bytes exactly
+scripts/** -text
+archive/** -text
+data/** -text

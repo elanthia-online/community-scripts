@@ -1,0 +1,76 @@
+# Checks the files a pull request changes (lich-5#1678 §5.1.2).
+#
+# Runs on pull_request with the PR's code, a read-only token and no secrets,
+# so nothing a PR adds can reach anything that matters. Its findings go to an
+# artifact; automerge.yml (workflow_run, trusted) reads them from there.
+name: validate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      # The merge commit plus its first parent, so base and head are both here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # The Ruby Lich ships (Ruby4Lich5). `ruby -c` runs under this version.
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: "4.0.10"
+
+      # The checks run from the base branch's copy of bin/ and lib/, so a pull
+      # request that edits the rules is still judged by the rules on main.
+      # (Such a PR also touches the repository's own files, which keeps it out
+      # of auto-merge.) Only the very first PR, before main has a copy, uses
+      # its own.
+      - name: Run the checks
+        id: checks
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          echo "$PR_NUMBER" > "$RUNNER_TEMP/out/pr-number"
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1 > /dev/null
+          tool="$RUNNER_TEMP/base/bin/validate"
+          [ -f "$tool" ] || tool=bin/validate
+          # bash -e is on; capture the status instead of stopping here.
+          ruby "$tool" --base HEAD^1 --head HEAD --json "$RUNNER_TEMP/out/results.json" --flags "$RUNNER_TEMP/out/flags" || echo "status=$?" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: validation
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+
+      - name: Fail on blocking findings
+        if: steps.checks.outputs.status != ''
+        run: |
+          echo "::error::Blocking findings; see the step above."
+          exit 1
+
+  # The tooling's own tests, with the PR's code (they test what the PR changes).
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: "4.0.10"
+      - name: Tests
+        run: for t in test/test_*.rb; do ruby -Ilib "$t" || exit 1; done

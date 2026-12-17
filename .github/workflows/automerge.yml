@@ -1,0 +1,73 @@
+# Decides whether a pull request may merge on its own (lich-5#1678 §5.1.1).
+#
+# Runs on workflow_run after validate, so this file comes from main and the job
+# has a write token, but it never checks out or runs anything from the PR. It
+# reads only API metadata (author, changed files, labels) plus owners.yaml from
+# main, and the validation artifact as untrusted text.
+#
+# Phase 1: labels the PR `auto-merge-eligible` or `needs-review` and explains
+# why in a comment. Phase 2: once REVIEW_BOT_CLIENT_ID below is filled in and
+# the APP_PRIVATE_KEY secret holds eo-review-bot's private key, the bot approves
+# eligible PRs and turns on GitHub's auto-merge (squash); the ruleset on main
+# then merges once the required checks pass. A PR that stops being eligible
+# (a later push) has auto-merge turned off again.
+name: automerge
+
+on:
+  # The trusted half of the pull_request/workflow_run split: this job never
+  # checks out or runs PR code (see the top of this file).
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [validate]
+    types: [completed]
+
+permissions:
+  contents: read
+
+env:
+  # eo-review-bot's Client ID. It is public, so it lives here rather than in a
+  # secret; only the private key (APP_PRIVATE_KEY) is secret. Empty until the
+  # App exists, which keeps this workflow in phase 1.
+  REVIEW_BOT_CLIENT_ID: ""
+
+jobs:
+  decide:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/scripts
+            owners.yaml
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: validation
+          path: ${{ runner.temp }}/validation
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        if: github.repository_owner == 'elanthia-online' && env.REVIEW_BOT_CLIENT_ID != ''
+        continue-on-error: true
+        with:
+          client-id: ${{ env.REVIEW_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # With the App token the step acts as eo-review-bot (labels, comment,
+      # approval, auto-merge); without it, as github-actions with labels and
+      # the comment only.
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          RESULTS_DIR: ${{ runner.temp }}/validation
+          PHASE2: ${{ steps.app-token.outputs.token != '' }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token || github.token }}
+          script: |
+            const run = context.payload.workflow_run
+            await require('./.github/scripts/automerge.cjs')({ github, context, core, run, dir: process.env.RESULTS_DIR, phase2: process.env.PHASE2 === 'true' })

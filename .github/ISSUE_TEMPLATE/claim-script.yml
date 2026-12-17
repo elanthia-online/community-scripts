@@ -1,0 +1,31 @@
+name: Claim a script
+description: You wrote a script that was imported from the old repository and want to own it here.
+title: "claim: <game>/<name>.lic"
+labels: [claim]
+body:
+  - type: input
+    id: script
+    attributes:
+      label: Script
+      description: Path in this repository, e.g. gs/bigshot.lic. One issue per script, or list several below if they share an author.
+      placeholder: gs/bigshot.lic
+    validations:
+      required: true
+  - type: input
+    id: legacy
+    attributes:
+      label: Author name on the old repository
+      description: The name you uploaded under (the header's author line, if it has one).
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: How the team can verify it
+      description: Anything that ties your GitHub account to that author name, e.g. a character or Discord name you have used publicly with the script, a copy you host elsewhere, a changelog entry only you could know. The team will say what else it needs.
+    validations:
+      required: true
+  - type: input
+    id: others
+    attributes:
+      label: Other GitHub accounts that should also own it (optional)

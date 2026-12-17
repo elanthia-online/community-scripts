@@ -1,0 +1,75 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# One-off import from a clone of the repository mirror
+# (FarFigNewGut/lich_repo_mirror, or an EO copy of it):
+#
+#   bin/import <mirror clone> [--commit]
+#
+# Copies lib/*.lic to scripts/gs/ and dragonrealms/lib/*.lic to scripts/dr/,
+# skips the mirror's skip_list and anything a curated source already ships
+# (names from ref/curated/*.txt, one basename per line), and writes owners.yaml
+# with every imported script unowned and its header author recorded as
+# legacy_author. Prints a report; nothing is committed unless --commit.
+require "fileutils"
+require "yaml"
+require_relative "../lib/community/header"
+
+mirror = ARGV[0] or abort "usage: bin/import <mirror clone> [--commit]"
+root   = File.expand_path("..", __dir__)
+Dir.chdir(root)
+
+skip = File.exist?("#{mirror}/skip_list") ? File.readlines("#{mirror}/skip_list", chomp: true).grep(/\.lic\z/) : []
+# A new community script may not take a curated name for its game: GS and
+# game-agnostic scripts clash with elanthia-online/scripts, DR scripts with
+# that and dr-scripts. The lists are basenames, one per line.
+names = ->(f) { File.exist?(f) ? File.readlines(f, chomp: true).map(&:downcase) : [] }
+curated = { "gs" => names["ref/curated/scripts.txt"].to_set,
+            "dr" => (names["ref/curated/scripts.txt"] + names["ref/curated/dr-scripts.txt"]).to_set }
+report = Hash.new { |h, k| h[k] = [] }
+owners = { "scripts" => {} }
+mirror_sha = `git -C #{mirror} rev-parse HEAD`.strip
+
+{ "gs" => "lib", "dr" => "dragonrealms/lib" }.each do |game, dir|
+  Dir["#{mirror}/#{dir}/*.lic"].sort.each do |path|
+    name = File.basename(path)
+    next report[:skipped_by_skip_list] << name if skip.include?(name)
+    next report[:skipped_curated] << "#{game}/#{name}" if curated[game].include?(name.downcase)
+
+    source = File.binread(path)
+    meta = Community::Header.parse(source)
+    dest = "scripts/#{game}/#{name}"
+    FileUtils.cp(path, dest)
+    entry = { "owners" => [] }
+    entry["legacy_author"] = meta.author if meta.author
+    owners["scripts"]["#{game}/#{name}"] = entry
+    report[:imported] << dest
+    report[:no_header] << dest unless meta.present?
+    report[:mixed_case] << dest unless name =~ /\A[a-z0-9][a-z0-9_.-]*\.lic\z/
+  end
+end
+
+owners["imported_from"] = { "repo" => "FarFigNewGut/lich_repo_mirror", "commit" => mirror_sha, "date" => Time.now.utc.strftime("%Y-%m-%d") }
+File.write("owners.yaml", <<~Y + owners.to_yaml.sub(/\A---\n/, ""))
+  # Who may publish which script. Source of truth for auto-merge and CODEOWNERS.
+  #
+  #   scripts:
+  #     gs/bigshot.lic:
+  #       owners: [github-login]        # may update this file; their PRs auto-merge
+  #       legacy_author: SomeName        # author name on the old repository, if any
+  #       claimed: 2026-11-02            # when the team verified the claim
+  #
+  # Imported scripts start with no owners. Claim one with the "Claim a script"
+  # issue template; the team verifies and edits this file.
+Y
+
+puts "imported: #{report[:imported].size} (gs #{report[:imported].count { |p| p.start_with?('scripts/gs') }}, dr #{report[:imported].count { |p| p.start_with?('scripts/dr') }})"
+puts "skipped, skip_list: #{report[:skipped_by_skip_list].size} #{report[:skipped_by_skip_list].inspect}"
+puts "skipped, curated:   #{report[:skipped_curated].size} #{report[:skipped_curated].first(10).inspect}#{'...' if report[:skipped_curated].size > 10}"
+puts "no header:          #{report[:no_header].size}"
+puts "mixed-case names:   #{report[:mixed_case].size}"
+puts "owners.yaml:        #{owners['scripts'].size} entries, #{owners['scripts'].count { |_, e| e['legacy_author'] }} with legacy_author"
+if ARGV.include?("--commit")
+  system("git", "add", "scripts", "owners.yaml") || abort("git add failed")
+  system("git", "commit", "-q", "-m", "chore: import #{report[:imported].size} scripts from the repository mirror (#{mirror_sha[0, 7]})") || abort("commit failed")
+end

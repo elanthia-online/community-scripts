@@ -1,0 +1,95 @@
+# Community scripts
+
+The community script repository for [Lich](https://github.com/elanthia-online/lich-5): the scripts
+that used to be published only on Tillmen's repository server (`;repository`), now published through
+pull requests. Design: [lich-5#1678](https://github.com/elanthia-online/lich-5/issues/1678).
+
+`elanthia-online/scripts` and `elanthia-online/dr-scripts` stay the curated repositories with their own
+review standards. This one is for everyone else's scripts: an owner's updates to their own script merge
+on their own once the checks pass; new scripts and changes to someone else's script get a review.
+
+## Layout
+
+```
+scripts/gs/<name>.lic     GemStone IV and game-agnostic scripts
+scripts/dr/<name>.lic     DragonRealms scripts
+data/<game>/<name>/...    files a script ships with (optional)
+archive/<game>/<name>.lic retired scripts; nothing is deleted
+owners.yaml               who may publish which script (source of truth)
+```
+
+The old server kept one namespace per game, and 32 names exist in both (`forge`, `pick`, `burst`,
+`healme` ...), so the games have separate directories here as well. Lich picks the directory for the
+game you are logged in to.
+
+## Installing scripts
+
+The site this repository publishes is a [jinx](https://github.com/elanthia-online/scripts/blob/master/scripts/jinx.lic)
+repository per game, in the same format as EO's curated repositories, so it works with the client you already have:
+
+```
+;jinx repo add community-gs https://elanthia-online.github.io/community-scripts/gs
+;jinx repo add community-dr https://elanthia-online.github.io/community-scripts/dr
+;jinx script install --repo=community-gs bigshot
+```
+
+`index.json` at the site root is the listing `;depot` and [script-registry](https://github.com/elanthia-online/script-registry) read.
+
+## Publishing a script
+
+1. Fork, branch, add or change `scripts/<game>/<name>.lic` (and `data/<game>/<name>/` if needed).
+2. Give the script a header. The fields the checks read, in a `=begin ... =end` block or leading `#` lines:
+
+   ```
+   =begin
+     What the script does, in a sentence or two.
+     author: YourName
+     game: gs | dr | any
+     tags: hunting, utility
+     version: 1.2.3
+     required: Lich >= 5.12   (optional)
+   =end
+   ```
+
+3. Open a pull request with a [Conventional Commits](https://www.conventionalcommits.org/) title that
+   carries the version, e.g. `feat(bigshot): v2.4.0 add --flee` or `fix(herbhunt): v1.4.1 wait for hands`.
+
+What the checks require is in [CONTRIBUTING.md](CONTRIBUTING.md). Until uploading from inside Lich
+exists, GitHub's web editor works: open `scripts/gs/`, **Add file → Upload files**, and GitHub forks
+the repository and opens the pull request for you.
+
+### Who may merge what
+
+| Change | Opened by | Result |
+|---|---|---|
+| Update to a script | one of its owners in `owners.yaml` | merges on its own once the checks pass and nothing is flagged |
+| Update to a script | anyone else | needs approval from an owner or the team |
+| New script | anyone | review by `@elanthia-online/community-scripts-reviewers`, who add the author to `owners.yaml` |
+| Retire a script (move to `archive/`) | an owner | merges on its own |
+| `owners.yaml`, `.github/`, tooling | anyone | team review, never automatic |
+
+Imported scripts have no owner yet. To claim one you wrote on the old server, open a
+[claim issue](../../issues/new?template=claim-script.yml); the team verifies and adds you to `owners.yaml`.
+
+## Where the scripts will come from
+
+The scripts published on the old server will be imported from its complete mirror
+([FarFigNewGut/lich_repo_mirror](https://github.com/FarFigNewGut/lich_repo_mirror)) with `bin/import`,
+minus scripts the curated repositories already ship, once the import has been announced and authors
+have had the chance to opt out ([lich-5#1678 §2.3](https://github.com/elanthia-online/lich-5/issues/1678)).
+Each script's header author is recorded as its `legacy_author`. [docs/import-report.md](docs/import-report.md)
+has what a trial run of the import found. Authors who do not want a script published here can ask for
+it to be moved to `archive/` or removed; see CONTRIBUTING.md.
+
+## Automation
+
+`eo-review-bot`, an Elanthia Online GitHub App, approves eligible pull requests, opens the CODEOWNERS
+pull request, and asks script-registry to rebuild. Its Client ID is public and written in
+`automerge.yml`, `codeowners.yml` and `publish.yml` (`REVIEW_BOT_CLIENT_ID`); only its private key is a
+secret (`APP_PRIVATE_KEY`). No personal access tokens are used. Until the Client ID is filled in, pull
+requests are labelled and explained, but a maintainer merges them.
+
+## License
+
+The tooling in `bin/`, `lib/` and `.github/` is BSD 3-Clause ([LICENSE](LICENSE)). Each script remains
+under its author's terms; the header is the place to state them.
