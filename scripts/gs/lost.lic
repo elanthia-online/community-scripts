@@ -1,0 +1,10 @@
+#Lost
+
+	loop{
+	line = get
+	if line =~ /[go2: Oh crap.. I'm lost..]/
+	fput "go stair"
+	pause
+	sleep(10) until Room.current.id == 12678
+	end
+	}

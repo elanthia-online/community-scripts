@@ -1,0 +1,22 @@
+=begin
+
+	infuse 1625 with 1603 or whatever spell you want
+
+	author: Hailye
+
+=end
+
+	wait_until("Waiting until 30 mana or more!") { checkmana(30) }
+	if Char.mana > 30
+	fput "gird"
+	fput "prep 110"
+	fput "infuse my #{checkright}"
+		sleep 0.2
+		waitrt?
+		waitcastrt?
+		sleep 0.2
+	fput "beseech my #{checkright} conserve"
+	fput "store all"
+end
+
+

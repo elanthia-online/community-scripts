@@ -1,0 +1,20 @@
+#Author Snoogle
+#Monitors for Stunned or Calmed people - Unstuns and Uncalms (Monks Only)
+#
+loop{
+  if(!checkcalmed|checkstunned && !checkdead && players = GameObj.pcs)
+    players.each do |p|
+      waitcastrt?   
+      if p.status =~ /calm/i && Spell[1201].known? && Spell[1201].affordable?        
+        Spell[1201].cast("at #{p}")    
+        sleep 0.5
+        waitcastrt?       
+      elsif p.status =~ /stun/i && Spell[108].known? && Spell[108].affordable?
+        Spell[108].cast("at #{p}")    
+        sleep 0.5
+        waitcastrt? 
+      end
+    end
+  end
+  sleep 0.5
+}

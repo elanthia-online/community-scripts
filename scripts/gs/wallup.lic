@@ -1,0 +1,14 @@
+=begin
+	# version: 1
+	# tags: wall of force,spells
+	# keeps wall of force active as long as you have 60+ mana 
+	# Author: Zegres
+	# Modified to work with Divergence 2 by Deddalus
+=end
+
+loop{
+if !Effects::Cooldowns.active?("Wall of Force") && Spell[140].known?
+    Spell[140].cast if (checkmana >= (Spell[140].cost.to_i + Spell[140].cost.to_i))
+end
+sleep 1
+}

@@ -1,0 +1,23 @@
+=begin
+	# version: 2
+	when you finish your task, this turns it in, heals you up, sells your junk with sloot and then rests before
+	starting KFbandit
+=end
+
+do_client ";idle"
+
+loop {
+		person = matchfind "You have completed this portion of your Adventurer's Guild task."
+		kill_script "bigshot"	
+		waitrt?
+		Script.run('go2', '28978 --disable-confirm')
+       		fput "ask luthrek for bounty"
+		Script.run('go2', '28927 --disable-confirm')
+		fput "ask lucr for bou"
+		Script.run('go2', '28813 --disable-confirm')
+		Script.run('useherbs')
+		Script.run('sloot', 'sell') 
+		Script.run('go2', '28813')
+		pause 1100
+		do_client ";kfbandit"
+}

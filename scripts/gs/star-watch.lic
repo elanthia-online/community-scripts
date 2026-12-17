@@ -1,0 +1,72 @@
+=begin
+  Companion for ;star-alt. Annotates "Also here:" lines so alts show as:
+  Also here: Tatterclaws (Starsworn).
+  Called by ;star-alt; no need to run manually.
+=end
+
+def build_alt_map_lc_once
+  if defined?($STAR_ALT_MAP_LC) && $STAR_ALT_MAP_LC.is_a?(Hash) && !$STAR_ALT_MAP_LC.empty?
+    return $STAR_ALT_MAP_LC.dup
+  end
+
+  map = {}
+  begin
+    alts = CharSettings['main_alts'] || {}
+    alts.each do |main, list|
+      Array(list).each do |alt|
+        a = alt.to_s.strip
+        next if a.empty?
+        map[a.downcase] = main
+      end
+    end
+  rescue => e
+    echo "star-watch: couldn't read CharSettings['main_alts']: #{e}"
+  end
+  map
+end
+
+ALT_MAP_LC = build_alt_map_lc_once
+
+annotator = proc do |server_string|
+  begin
+    had_nl = server_string.end_with?("\n")
+
+    if server_string.include?("Also here:") && server_string =~ /^(.*?Also here:\s*)(.*)$/m
+      prefix, rest = $1, $2
+      parts = rest.split(/,\s+/)
+
+      new_parts = parts.map do |pc|
+        if pc =~ /(.*?)(<a [^>]*noun=['"]([^'"]+)['"][^>]*>.*?<\/a>)(.*)/i
+          pre, anchor, noun, post = $1, $2, $3, $4
+          main = ALT_MAP_LC[noun.strip.downcase]
+          main ? "#{pre}#{anchor} (#{main})#{post}" : pc
+        else
+          altered = pc.dup
+          ALT_MAP_LC.each do |alt_key, main|
+            if altered.sub!(/\b(#{Regexp.escape(alt_key)})\b(?!\s*\()/i) { |m| "#{m} (#{main})" }
+              break
+            end
+          end
+          altered
+        end
+      end
+
+      out = prefix + new_parts.join(', ')
+      out << "\n" if had_nl && !out.end_with?("\n")
+      out
+    else
+      server_string
+    end
+  rescue
+    server_string
+  end
+end
+
+HOOK_ID = 'star_watch_alt_annotator'
+DownstreamHook.remove(HOOK_ID) rescue nil
+DownstreamHook.add(HOOK_ID, annotator)
+before_dying { DownstreamHook.remove(HOOK_ID) rescue nil }
+
+echo "star-watch: running. Alts will show as 'Alt (Main)' in 'Also here:' lines. Use ;kill star-watch to stop."
+
+loop { wait }

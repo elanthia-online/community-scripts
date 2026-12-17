@@ -1,0 +1,146 @@
+=begin
+	This is a companion to osacommander. It is ran by those who do not wish to do any roles on the ship. 
+It will simply get OSA tasks and deposit coins in the bank to keep encumbrance down.  
+Simply start the script with your commanders name e.g: ;osastowaway Peggyanne
+Enjoy
+
+~Peggyanne
+PS: feel free to send me any bugs via discord Bait#4376 and I'll try my best to fix them.
+10/06/2021 Initial Release, Supports All Ship Types
+=end
+
+spellup = proc{
+	if Stats.prof == "Empath"
+		if running? "cure"
+			stop_script "cure"
+		end
+		Script.run("cure","room")
+		wait_while { running?("cure") }
+	end
+	start_script "#{Vars.spellupscript}"
+	wait_while { running?("#{Vars.spellupscript}") }
+	do_client ";chat to #{Vars.commander} Task Complete"
+	if !running? 'sharetest'
+		start_script 'sharetest'
+	end
+	waitfor /This spell up party is finished/
+	pause 0.5
+	Script.kill "sharetest"
+}
+
+bless = proc{
+	if Vars.needbless.downcase != "yes"
+		next
+	end
+	if @blessed == false
+		do_client ";chat to #{variable[1]} I Need Blessed Please Captain!"
+		result = dothistimeout "", 3, /#{variable[1]} says, "#{checkname}."/
+			if result =~ /#{variable[1]} says, "#{checkname}."/
+				@blessed = true
+				multifput "get #{Vars.blessweapon.downcase} from my #{Vars.blessweaponsheath.downcase}", "give #{Vars.blessweapon.downcase} to #{variable[1]}"
+				waitfor /Click ACCEPT to accept the offer or DECLINE to decline it.  The offer will expire in 30 seconds./
+				multifput "accept", "put my #{Vars.blessweapon.downcase} in my #{Vars.blessweaponsheath.downcase}"
+			else
+				next
+			end
+	else
+		next
+	end
+}
+
+give_coins = proc{
+	wealth_line = dothistimeout "wealth quiet", 1, /coins? with you.$/
+	@coins = wealth_line.match(/([0-9,]+)/)[1].sub(/[^0-9]/, '').to_i
+	if  @coins == 0
+	respond "Your Pockets Are Empty!"
+	else
+	fput "give #{variable[1]} #{@coins} coins"
+	end
+}
+
+statuscheck = proc{
+	do_client ";chat on #{variable[1]} Health: #{health}/#{maxhealth}     Mana: #{mana}/#{maxmana}     Stamina: #{stamina}/#{maxstamina}     Spirit: #{spirit}/#{maxspirit}"
+	next
+}
+
+expcheck = proc{
+@exptnl = XMLData.next_level_text.to_i
+@nextlevel = (Stats.level.to_i + 1)
+do_client ";chat on #{variable[1]} Exp Till Level #{@nextlevel} Is: #{@exptnl}"
+}
+
+checkexp = proc{
+result = dothistimeout "osa task", 1, /You do not currently have a task from the Sea Hag's Roost|You should return to the Sea Hag's Roost to report your success|Abandons your current task/
+    if result =~ /You do not currently have a task from the Sea Hag's Roost/
+		fput "take board"
+		pause 0.5
+		do_client ";chat to #{variable[1]} Task Complete"
+	elsif result =~ /You should return to the Sea Hag's Roost to report your success/
+		if saturated?
+			wait_until {!saturated?}
+				end
+		fput "turn board"
+		pause 0.5
+		fput "take board"
+		pause 0.5
+		do_client ";chat to #{variable[1]} Task Complete"
+	elsif result =~ /Abandons your current task/
+		do_client ";chat to #{variable[1]} Task Complete"
+	else
+		do_client ";chat to #{variable[1]} Task Complete"
+    end
+}
+
+if variable[1].downcase =~ /help/
+	echo "
+	
+	This is a companion to osacommander. It is ran by those who do not wish to do any roles on the ship. 
+It will simply get OSA tasks and deposit coins in the bank to keep encumbrance down.  
+Simply start the script with your commanders name e.g: ;osastowaway Peggyanne
+Enjoy
+
+~Peggyanne
+PS: feel free to send me any bugs via discord Bait#4376 and I'll try my best to fix them.
+10/06/2021 Initial Release, Supports All Ship Types"
+exit
+end
+if variable[1].downcase =~ /call/
+(eval variable[2]).call
+else
+respond "Your Current Sailing Settings Are As Follows:
+
+Commander: #{variable[1]}
+Crew Channel: #{variable[1]}
+Bless: #{Vars.needbless.downcase}
+Bless Weapon: #{Vars.blessweapon.downcase}
+Bless Weapon Sheath: #{Vars.blessweaponsheath.downcase}
+
+To Change Any Of The Settings: ;vars set <needbless|blessweapon|blessweaponsheath> = <value>
+
+Example: ;vars set commander = Blackbeard
+
+"
+@blessed = false
+while line = get
+case line
+when /^\[#{variable[1]}]-GSIV:#{variable[1]}\: \"Does Anyone (Need|Else Need) A Bless\?\"$/
+	bless.call
+when /^\[#{variable[1]}]-GSIV:#{variable[1]}\: \"Undead Mode!\"$/
+	@blessed = false
+when /^\[#{variable[1]}]-GSIV:#{variable[1]}\: \"Silvers\"$/
+give_coins.call
+when /^\[#{variable[1]}]-GSIV:#{variable[1]}\: \"Status\"$/
+statuscheck.call
+when /^\[#{variable[1]}]-GSIV:#{variable[1]}\: \"Spells\"$/
+spellup.call
+when /^\[#{variable[1]}]-GSIV:#{variable[1]}\: \"Exp\"$/
+expcheck.call
+when /^\[#{variable[1]}]-GSIV:#{variable[1]}\: \"Task Time!\"$/
+checkexp.call
+when /^\[#{variable[1]}]-GSIV:#{variable[1]}\: \"Deposit\"$/
+fput "depo all"
+when /^\[#{variable[1]}]-GSIV:#{variable[1]}\: \"Quarters! All Hands To Quarters For Muster, Instruction and Inspection!\"$/
+		do_client ";chat to #{variable[1]} Passenger #{checkname} Present Captain!"
+end
+end
+end

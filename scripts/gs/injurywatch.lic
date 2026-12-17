@@ -1,0 +1,1647 @@
+# encoding: utf-8
+=begin
+
+  InjuryWatch watches the people in your room and shows who needs healing.
+
+  It is mainly for empaths who want a small triage list while they are helping
+  a room. It quietly checks people as they arrive, updates when people leave
+  or change, and shows simple labels like OK, Bleeding, Scarred, and Dead.
+
+  Dead people stay at the top and show what still needs healing, such as
+  "Dead - Bleeding". Likely empaths are marked with [E] because they can
+  usually heal themselves.
+
+  The display can be a StormFront, Wrayth, Warlock, or Saga dock window. It can
+  also use a GTK popup window or simple story-window text. Saga uses its own
+  panel window and does not need GTK for dock mode. In Saga, right-click the
+  window and choose Promote to Panel if you want it docked.
+
+       author: Mystienne
+         game: gs
+         tags: heal, empath, triage, injury, window, hud, saga
+      version: 0.4.3
+     required: Lich >= 5.11.0
+        email: Mystienne@mystienne.com
+      discord: Mystienne
+
+=end
+
+no_kill_all
+no_pause_all
+hide_me
+silence_me
+
+require 'set'
+
+# Watches the room and keeps the InjuryWatch triage display updated.
+#
+# Keeps script state, display helpers, command text, and appraise handling out
+# of the global namespace.
+module InjuryWatch
+
+  VERSION = '0.4.3'
+
+  CHECK_EVERY = 1.0
+  POPUP_WIDTH = 260
+  POPUP_MIN_HEIGHT = 96
+  POPUP_MAX_HEIGHT = 420
+  POPUP_HEADER_HEIGHT = 86
+  POPUP_ROW_HEIGHT = 24
+  POPUP_NOTICE_HEIGHT = 24
+  POPUP_POSITION_X_VAR = :injurywatch_popup_x
+  POPUP_POSITION_Y_VAR = :injurywatch_popup_y
+  DOCK_ID = 'InjuryWatch'
+
+  HELP_TEXT = <<~HELP
+    InjuryWatch #{VERSION}
+
+    Watches the room and shows who needs healing.
+
+    Commands:
+      ;injurywatch
+          Start watching the room.
+
+      ;injurywatch help
+          Show this help.
+
+      ;injurywatch setup
+          Open the display setup window.
+
+      ;injurywatch debug
+          Start with debug messages turned on.
+
+      ;injurywatch display=dock
+          Use the dock window (StormFront, Wrayth, Warlock, or Saga) for this
+          run. Saga uses its own panel window for dock mode.
+
+      ;injurywatch display=popup
+          Use the GTK popup window for this run.
+
+      ;injurywatch display=text
+          Print triage changes in the story window for this run.
+
+      ;injurywatch version
+          Show the script version.
+
+      ;injurywatch changelog
+          Show recent changes by day.
+
+      ;send injurywatch refresh
+          Re-check injured people.
+
+      ;send injurywatch refresh room
+          Re-check everyone in the room.
+
+    Display settings:
+      ;vars set injurywatch_display=dock
+      ;vars set injurywatch_display=popup
+      ;vars set injurywatch_display=text
+      ;vars delete injurywatch_display
+
+    Notes:
+      Dock mode works in StormFront, Wrayth, Warlock, and Saga. Avalon users
+      should use popup or text.
+
+      Saga dock mode does not need GTK.
+      In Saga, right-click the Injury Watch window and choose Promote to Panel
+      if you want it docked.
+
+      FLAG DIALOGS OFF hides appraise popup windows from silent appraisals.
+      FLAG DIALOGS ON turns them back on.
+  HELP
+
+  CHANGELOG_TEXT = <<~CHANGELOG
+    InjuryWatch Changelog
+
+    10-16-2026
+      - fix(display): Update each person's status and the totals as appraisals
+        finish during startup, arrivals, and room or injured-person refreshes.
+
+    09-08-2026
+      - fix(appraise): Keep manual appraise details visible when the target is
+        already marked dead.
+
+    08-20-2026
+      - docs(header): Clarified that Saga dock mode works without GTK.
+      - docs(help): Clarified that Saga uses its own panel window for dock mode.
+      - docs(help): Added Saga's Promote to Panel step for docking the window.
+
+    08-20-2026
+      - feat(saga): Added Saga dock support using Saga's dialog panel method.
+      - docs(help): Updated dock help and setup text to include Saga.
+
+    08-12-2026
+      - fix(popup): Save GTK popup movement before close so restored positions
+        do not fall back to the top-left corner.
+
+    08-12-2026
+      - feat(popup): Remember the GTK popup position after it closes and reopen
+        it in the same spot next time.
+
+    08-12-2026
+      - fix(popup): Made the GTK popup slightly wider so the window header fits.
+
+    08-12-2026
+      - fix(popup): Increased GTK popup auto-size padding so all visible people
+        fit without manual resizing.
+
+    08-12-2026
+      - fix(saga): Use the GTK popup by default in Saga because dock windows
+        are not supported there yet.
+      - docs(help): Clarified that Saga should use popup or story-window text.
+      - fix(room): Removed the untested too-many-PCs warning until crowded-room
+        behavior can be confirmed.
+      - fix(dock): Let an empty room list clear the display instead of keeping
+        stale people on screen.
+      - fix(look): Stop hiding injury lines from normal LOOK output while
+        InjuryWatch is running.
+      - fix(appraise): Only hide lines that come from InjuryWatch's own quiet
+        appraises.
+
+    08-11-2026
+      - fix(appraise): Handle missing character names safely during appraise
+        retries.
+      - fix(debug): Show appraise errors in debug mode before returning an
+        unknown status.
+      - fix(room): Treat a nil GameObj.pcs value as an empty room instead of an
+        unavailable room list when no previously tracked PCs are present.
+      - fix(display): Do not show "No one here" beneath a room-list warning.
+
+    08-10-2026
+      - docs(header): Restored upload metadata for author, game, tags, version,
+        required Lich version, email, and Discord.
+      - fix(room): Show a notice instead of clearing the display when the room
+        list is unavailable, such as when too many people are present.
+      - fix(dock): Keep the frontend detection changes and document this patch.
+
+    06-29-2026
+      - feat(commands): Added dedicated help, changelog, and version output.
+      - fix(appraise): Protected script-run appraises from being handled like
+        manual appraises in every display mode.
+      - docs(help): Clarified dock, popup, and text display choices.
+      - docs(changelog): Moved change history out of the script header.
+
+    06-25-2026
+      - fix(mac): Removed special characters that could break startup on some
+        Ruby installs.
+
+    05-31-2026
+      - feat(display): Added the room triage display.
+      - feat(healing): Added automatic updates when people are healed.
+      - feat(empaths): Marked likely empaths with [E].
+  CHANGELOG
+
+  # ---------------------------------------------------------------------------
+  # Optional namehighlights empath database integration
+  #
+  # If the user has namehighlights.lic installed, load its character data YAML
+  # to get a fast Set of known empath nouns. Used to reduce false positives in
+  # healing detection (e.g. don't treat a Warrior's herb-heal as empath TRAN).
+  #
+  # Gracefully returns an empty Set if the script isn't installed or the file
+  # doesn't exist - all detection logic falls back to "assume could be empath".
+  # ---------------------------------------------------------------------------
+  # Loads known empath names from namehighlights data when available.
+  #
+  # @return [Set<String>] Lowercase character names known or believed to be empaths.
+  def self.load_empath_db
+    require 'yaml'
+    require 'set'
+
+    nh_script = defined?(SCRIPT_DIR) ? File.join(SCRIPT_DIR, 'namehighlights.lic') : nil
+    return Set.new unless nh_script && File.exist?(nh_script)
+
+    windows    = ENV['OS'].to_s =~ /windows/i || File::ALT_SEPARATOR == '\\'
+    export_dir = windows ? 'C:/Gemstone IV Highlights' : File.join(Dir.home, 'GemStone IV Highlights')
+    data_path  = File.join(export_dir, 'namehighlights-characterdata.yml')
+    return Set.new unless File.exist?(data_path)
+
+    data   = YAML.safe_load(File.read(data_path)) || {}
+    names  = data.is_a?(Hash) ? (data['names'] || {}) : {}
+    result = Set.new
+    names.each do |key, record|
+      next unless record.is_a?(Hash)
+      result << key.downcase if record['profession'].to_s.strip == 'Empath'
+    end
+    result
+  rescue StandardError => e
+    respond "[InjuryWatch] empath DB load failed: #{e.message}" if @debug
+    Set.new
+  end
+
+  # ---------------------------------------------------------------------------
+  # WHO PROFESSION EMPATH scan
+  #
+  # Runs once at startup in a background thread. Parses the columnar name list
+  # and adds every result to the session_empaths Set.
+  # Output format:
+  #   Brave Adventurers Questing:
+  #   Serevyn           Mystienne         Channell          ...
+  #   Total: 37
+  # ---------------------------------------------------------------------------
+  # Runs a quiet WHO check and adds online empaths to the session set.
+  #
+  # Sends a quiet game command.
+  #
+  # @param session_empaths [Set<String>] Set to update with lowercase names.
+  # @return [Integer] Number of names parsed from the WHO result.
+  def self.who_empath_scan(session_empaths)
+    require 'set'
+
+    # Mirror namehighlights' proven quiet WHO approach exactly.
+    lines = Lich::Util.quiet_command_xml(
+      "who profession empath",
+      /Brave Adventurers Questing:|Total:\s*\d+|There are no adventurers/i,
+      /<prompt/i,
+      true,
+      8,
+      true
+    )
+
+    count    = 0
+    in_list  = false
+    lines.each do |raw|
+      plain = raw.gsub(/<[^>]+>/, '').strip
+      next if plain.empty?
+      if plain =~ /Brave Adventurers Questing:/i
+        in_list = true
+        next
+      end
+      break if plain =~ /^Total:\s*\d+/i
+      next unless in_list
+      plain.scan(/\b[A-Z][A-Za-z'-]{1,29}\b/) do |name|
+        session_empaths << name.downcase
+        count += 1
+      end
+    end
+    count
+  rescue StandardError => e
+    respond "[InjuryWatch] WHO scan failed: #{e.message}" if @debug
+    0
+  end
+
+  # True if noun is in the unified empath Set, or if the Set is empty
+  # (can't rule anyone out - safe fallback preserves detection coverage).
+  # Checks whether a person could be an empath for healing-message handling.
+  #
+  # @param noun [String] Character noun to check.
+  # @param session_empaths [Set<String>] Known empath names for this run.
+  # @return [Boolean] True when the person is known or cannot be ruled out.
+  def self.empath_candidate?(noun, session_empaths)
+    session_empaths.empty? || session_empaths.include?(noun.downcase)
+  end
+
+  WOUND_SCAN = /a (?:black-and-blue|severe bruises and swelling around|missing|blinded|swollen|bruised) (?:left|right) eye|old battle scars on (?:his|her) (?:left|right) (?:hand|arm|leg)|mangled (?:left|right) (?:hand|arm|leg)|missing (?:left|right) (?:hand|arm|leg)|deep lacerations across (?:his|her) \w+|deep gashes and serious bleeding (?:on|from|across) (?:his|her) \w+|minor cuts and bruises on (?:his|her) (?:left|right) (?:hand|arm|leg)|a (?:fractured and bleeding|completely severed) (?:left|right) (?:hand|arm|leg)|moderate bleeding from (?:his|her) neck|snapped bones and serious bleeding from the neck|minor bruises on (?:his|her) neck|scar across (?:his|her) neck|some old neck wounds|terrible scars from some serious neck injury|minor (?:bruises|lacerations) about the head|minor cuts and bruises on (?:his|her) (?:chest|back|abdominal(?: area)?)|severe head trauma and bleeding from the ears|strange case of muscle twitching|case of (?:sporadic|uncontrollable) convulsions|scar across (?:his|her) face|several facial scars|old mutilation wounds about (?:his|her) head|old battle scar across (?:his|her) (?:chest|back|abdominal(?: area)?)|several painful-looking scars across (?:his|her) (?:chest|back|abdominal(?: area)?)|terrible, permanent mutilation of (?:his|her) (?:chest|back|abdominal(?: area)?) muscles|developed slurred speech|constant muscle spasms|a very difficult time with muscle control|overexerted/i
+
+  SCAR_WORDS  = /scar|old battle|old mutilation|mutilat|painful-looking|permanent mutilation/i
+  BLEED_WORDS = /bleeding|lacerations|deep gashes/i
+  NERVE_WORDS = /muscle twitching|convulsions|slurred speech|muscle spasms|muscle control/i
+  WOUND_WORDS = /fractured|severed|mangled|missing|crushed|broken|bruise|bruises|trauma/i
+
+  # Matches the "all blood restored" bystander message across all known custom themes:
+  #   Default:        "X appears entirely restored."
+  #   Pain (#232):    "X takes on a much healthier tint, leaving Empath waxen and dizzy."
+  #   Clinical (#233):"X appears entirely refreshed under Empath's care."
+  #   Light Touch:    "Empath pales slightly, but X takes on the flush of full health."
+  #   Mental (#235):  "X appears fully revitalized under Empath's gentle minstrations."
+  #   Spiritual (#236):"Nebulous wisps drift around X, entirely revitalizing her..."
+  #   Blood Magic:    "A faint crimson haze...restoring her to full vigor."
+  # Used with a name-anchored scan so we check for a known PC noun in the same line.
+  HEALED_FULLY = /
+    (?:entirely|fully)\s+(?:restored|refreshed|revitalized) |
+    flush\s+of\s+full\s+health                              |
+    entirely\s+revitalizing                                 |
+    full\s+vigor                                            |
+    healthier\s+tint
+  /xi
+
+  @debug           = false
+  @bulk_appraising = false
+  @warned_mode     = false
+  @session_empaths = Set.new
+  @saga_dock_open  = false
+
+  def self.debug?;            @debug;            end
+  def self.debug=(v);         @debug = v;        end
+  def self.dbg(msg);          respond "[IW] #{msg}" if @debug; end
+  def self.bulk_appraising?;  @bulk_appraising;  end
+  def self.bulk_appraising=(v); @bulk_appraising = v; end
+  def self.session_empaths;     @session_empaths;   end
+  def self.session_empaths=(v); @session_empaths = v; end
+
+  # Runs script-started appraise work while telling the downstream hook to
+  # ignore those appraise lines. Restores the old flag even if appraise fails.
+  #
+  # @yield Runs the appraise work that should be hidden from manual handling.
+  # @return [Object] The block return value.
+  def self.with_bulk_appraising
+    previous = @bulk_appraising
+    @bulk_appraising = true
+    yield
+  ensure
+    @bulk_appraising = previous
+  end
+
+  # Returns the display label for a person, prefixing known empaths with [E].
+  # Cross-platform text marker - no Unicode, no color, works on Mac/Win/Linux
+  # in all display modes (dock, popup, text).
+  #
+  # @param noun [String] Character noun to display.
+  # @param status [String] Triage status to display.
+  # @return [String] Display-ready label.
+  def self.person_label(noun, status)
+    prefix = @session_empaths.include?(noun.downcase) ? '[E] ' : ''
+    "#{prefix}#{noun}: #{status}"
+  end
+
+  # Triage priority - lower means shown first.
+  #
+  # @param status [String] Triage status.
+  # @return [Integer] Sort priority.
+  def self.status_priority(status)
+    case status
+    when /^Dead/             then 0
+    when /Poisoned|Diseased/ then 1
+    when /Bleeding/          then 2
+    when /Injured/           then 3
+    when /Nerve dmg/         then 4
+    when /Scarred/           then 5
+    else                          6
+    end
+  end
+
+  # Sorts the room list into triage order.
+  #
+  # @param people_status [Hash] Person status hash keyed by game object id.
+  # @return [Array<Hash>] Sorted person records.
+  def self.sort_people(people_status)
+    people_status.values.sort_by { |p|
+      # Dead empaths stay at top - they can't self-raise.
+      # All other empaths sort after non-empaths of the same status (they can self-heal).
+      dead      = p[:status] =~ /^Dead/ ? true : false
+      is_empath = !dead && @session_empaths.include?(p[:noun].downcase)
+      [status_priority(p[:status]), is_empath ? 1 : 0, p[:noun].downcase]
+    }
+  end
+
+  # Counts people needing healing.
+  #
+  # @param rows [Array<Hash>] Person records to count.
+  # @return [Integer] Count of people not OK, pending, or unknown.
+  def self.needs_healing(rows)
+    rows.count { |p| p[:status] !~ /^OK$|^\.\.\.$|\?/ }
+  end
+
+  # ---------------------------------------------------------------------------
+  # Display mode detection
+  # ---------------------------------------------------------------------------
+
+  # Returns the current frontend name, normalized to a lowercase string.
+  # Prefers Frontend.client when available (newer Lich builds), falls back to
+  # $frontend. Mirrors the detection pattern used by Highlight Manager.
+  def self.current_frontend
+    raw = if defined?(Frontend) && Frontend.respond_to?(:client)
+      Frontend.client.to_s
+    elsif defined?($frontend)
+      $frontend.to_s
+    else
+      ''
+    end
+    case raw.downcase.strip
+    when 'sf', 'stormfront' then 'stormfront'
+    when 'wrayth'           then 'wrayth'
+    when 'warlock'          then 'warlock'
+    when 'saga'             then 'saga'
+    when 'wizard'           then 'wizard'
+    when 'avalon'           then 'avalon'
+    else raw.downcase.strip
+    end
+  end
+
+  # True when the active frontend supports the XML dock window system.
+  def self.dock_frontend?
+    ['stormfront', 'wrayth', 'warlock', 'saga'].include?(current_frontend)
+  end
+
+  # True when the active frontend is Saga.
+  #
+  # @return [Boolean] True when the current frontend is Saga.
+  def self.saga_frontend?
+    current_frontend == 'saga'
+  end
+
+  # Chooses the display mode for this run.
+  #
+  # Reads saved Lich vars and may warn if the requested mode cannot run.
+  #
+  # @return [Symbol] One of :dock, :popup, or :text.
+  def self.display_mode
+    saved = Vars[:injurywatch_display].to_s.strip
+    mode = if saved.empty?
+      if dock_frontend?   then :dock
+      elsif defined?(Gtk) then :popup
+      else                     :text
+      end
+    else
+      saved.to_sym
+    end
+
+    if mode == :popup && !defined?(Gtk)
+      unless @warned_mode
+        respond "[InjuryWatch] GTK not available - using text mode."
+        @warned_mode = true
+      end
+      :text
+    elsif mode == :dock && !dock_frontend?
+      unless @warned_mode
+        fallback = defined?(Gtk) ? "popup" : "text"
+        respond "[InjuryWatch] Dock requires StormFront, Wrayth, Warlock, or Saga - using #{fallback} mode."
+        @warned_mode = true
+      end
+      defined?(Gtk) ? :popup : :text
+    else
+      mode
+    end
+  end
+
+  # Saves the requested display mode.
+  #
+  # Changes the injurywatch_display Lich var.
+  #
+  # @param mode [String, Symbol] Display mode to save.
+  # @return [String] Saved mode text.
+  def self.display_mode=(mode)
+    Vars[:injurywatch_display] = mode.to_s
+  end
+
+  # ---------------------------------------------------------------------------
+  # GTK popup display - scrollable, capped height
+  # ---------------------------------------------------------------------------
+  # Handles the optional GTK popup display.
+  #
+  # Keeps GTK window state inside InjuryWatch.
+  module PopupDisplay
+    @window   = nil
+    @vbox     = nil
+    @scrolled = nil
+    @running  = false
+    @last_position = nil
+
+    def self.running?;        @running;        end
+
+    @exit_requested = false
+    def self.exit_requested?; @exit_requested; end
+
+    # Opens the GTK popup window.
+    #
+    # Changes GTK window state and may request script exit if opening fails.
+    #
+    # @return [void]
+    def self.open
+      return if @running
+      unless defined?(Gtk)
+        respond "[InjuryWatch] GTK is not available. Use display=dock instead."
+        return
+      end
+      @running = true
+      Gtk.queue do
+        begin
+          @window = Gtk::Window.new
+          @window.title = 'Injury Watch'
+          @window.keep_above = true if @window.respond_to?(:keep_above=)
+          @window.set_default_size(POPUP_WIDTH, POPUP_MIN_HEIGHT) if @window.respond_to?(:set_default_size)
+          @window.signal_connect('delete_event') {
+            save_position
+            @window         = nil
+            @running        = false
+            @exit_requested = true
+            false
+          }
+
+          @vbox = Gtk::Box.new(:vertical, 2)
+          @vbox.border_width = 4 if @vbox.respond_to?(:border_width=)
+
+          @scrolled = Gtk::ScrolledWindow.new
+          @scrolled.set_policy(:never, :automatic) if @scrolled.respond_to?(:set_policy)
+          @scrolled.set_min_content_height(POPUP_MIN_HEIGHT - 20) if @scrolled.respond_to?(:set_min_content_height)
+          @scrolled.set_max_content_height(POPUP_MAX_HEIGHT - 20) if @scrolled.respond_to?(:set_max_content_height)
+          @scrolled.add(@vbox)
+
+          @window.add(@scrolled)
+          @window.show_all
+          restore_position
+          watch_position
+        rescue StandardError => e
+          respond "[InjuryWatch] popup open failed: #{e.message}"
+          @window         = nil
+          @running        = false
+          @exit_requested = true
+        end
+      end
+    end
+
+    # Closes the GTK popup window if it is running.
+    #
+    # Changes GTK window state.
+    #
+    # @return [void]
+    def self.close
+      return unless @running
+      @running = false
+      return unless @window
+      Gtk.queue do
+        save_position
+        @window&.destroy rescue nil
+        @window   = nil
+        @scrolled = nil
+      end
+    end
+
+    # Restores the saved GTK popup position.
+    #
+    # Reads Lich vars and moves the popup window when GTK supports it. Does not
+    # send game commands.
+    #
+    # @return [void]
+    def self.restore_position
+      return unless @window && @window.respond_to?(:move)
+      x = Vars[POPUP_POSITION_X_VAR].to_s
+      y = Vars[POPUP_POSITION_Y_VAR].to_s
+      return unless x =~ /\A-?\d+\z/ && y =~ /\A-?\d+\z/
+      @window.move(x.to_i, y.to_i)
+      @last_position = [x.to_i, y.to_i]
+    rescue StandardError => e
+      respond "[InjuryWatch] popup position restore failed: #{e.message}" if InjuryWatch.debug?
+    end
+
+    # Tracks GTK move events while the popup is open.
+    #
+    # Caches the most recent window position because some GTK/frontends return
+    # 0,0 from get_position during close. Does not send game commands.
+    #
+    # @return [void]
+    def self.watch_position
+      return unless @window && @window.respond_to?(:signal_connect)
+      @window.signal_connect('configure_event') do |_window, event|
+        remember_position_from_event(event)
+        false
+      end
+    rescue StandardError => e
+      respond "[InjuryWatch] popup position watch failed: #{e.message}" if InjuryWatch.debug?
+    end
+
+    # Caches and saves a GTK configure event position.
+    #
+    # @param event [Object] GTK configure event.
+    # @return [void]
+    def self.remember_position_from_event(event)
+      return unless event.respond_to?(:x) && event.respond_to?(:y)
+      x = event.x.to_i
+      y = event.y.to_i
+      return if x == 0 && y == 0 && Vars[POPUP_POSITION_X_VAR].to_s =~ /\A-?\d+\z/
+      @last_position = [x, y]
+      Vars[POPUP_POSITION_X_VAR] = x.to_s
+      Vars[POPUP_POSITION_Y_VAR] = y.to_s
+    rescue StandardError => e
+      respond "[InjuryWatch] popup position event failed: #{e.message}" if InjuryWatch.debug?
+    end
+
+    # Saves the current GTK popup position.
+    #
+    # Writes Lich vars so the popup can reopen in the same place after the
+    # script restarts. Does not send game commands.
+    #
+    # @return [void]
+    def self.save_position
+      if @last_position
+        x, y = @last_position
+      elsif @window && @window.respond_to?(:get_position)
+        x, y = @window.get_position
+      else
+        return
+      end
+      Vars[POPUP_POSITION_X_VAR] = x.to_i.to_s
+      Vars[POPUP_POSITION_Y_VAR] = y.to_i.to_s
+    rescue StandardError => e
+      respond "[InjuryWatch] popup position save failed: #{e.message}" if InjuryWatch.debug?
+    end
+
+    # Redraws the GTK popup contents.
+    #
+    # Changes GTK labels and layout for the current triage list.
+    #
+    # @param people_status [Hash] Person status hash keyed by game object id.
+    # @param notice [String, nil] Optional warning to show above the list.
+    # @return [void]
+    def self.update(people_status, notice = nil)
+      return unless @running
+      rows     = InjuryWatch.sort_people(people_status)
+      total    = rows.length
+      needs    = InjuryWatch.needs_healing(rows)
+      ok_count = rows.count { |p| p[:status] == "OK" }
+
+      Gtk.queue do
+        @vbox.children.each { |c| @vbox.remove(c) } if @vbox.respond_to?(:children)
+
+        # Triage summary header
+        title_lbl = Gtk::Label.new("~ Triage Summary ~")
+        title_lbl.set_alignment(0.5, 0.5)
+        @vbox.pack_start(title_lbl, expand: false, fill: false, padding: 2)
+
+        hdr_box = Gtk::Box.new(:horizontal, 0)
+        hdr_box.border_width = 2
+        [["Here:", total], ["Need:", needs], ["OK:", ok_count]].each do |label, val|
+          col = Gtk::Box.new(:vertical, 0)
+          l1 = Gtk::Label.new(label); l1.set_alignment(0.0, 0.5)
+          l2 = Gtk::Label.new(val.to_s); l2.set_alignment(0.0, 0.5)
+          col.pack_start(l1, expand: false, fill: false, padding: 0)
+          col.pack_start(l2, expand: false, fill: false, padding: 0)
+          hdr_box.pack_start(col, expand: true, fill: true, padding: 4)
+        end
+        @vbox.pack_start(hdr_box, expand: false, fill: false, padding: 2)
+
+        sep = Gtk::Separator.new(:horizontal)
+        @vbox.pack_start(sep, expand: false, fill: true, padding: 1)
+
+        if notice
+          warning = Gtk::Label.new(notice)
+          warning.set_alignment(0.0, 0.5)
+          @vbox.pack_start(warning, expand: false, fill: false, padding: 1)
+        end
+
+        if rows.empty? && !notice
+          lbl = Gtk::Label.new('No one here.')
+          lbl.set_alignment(0.0, 0.5)
+          @vbox.pack_start(lbl, expand: false, fill: false, padding: 1)
+        elsif !rows.empty?
+          rows.each do |person|
+            lbl = Gtk::Label.new(InjuryWatch.person_label(person[:noun], person[:status]))
+            lbl.set_alignment(0.0, 0.5)
+            @vbox.pack_start(lbl, expand: false, fill: false, padding: 1)
+          end
+        end
+
+        line_count = [total, 1].max
+        content_height = POPUP_HEADER_HEIGHT + (line_count * POPUP_ROW_HEIGHT)
+        content_height += POPUP_NOTICE_HEIGHT if notice
+        if Vars[:injurywatch_autosize].to_s != 'false' && @window.respond_to?(:resize)
+          @window.resize(POPUP_WIDTH, content_height.clamp(POPUP_MIN_HEIGHT, POPUP_MAX_HEIGHT))
+        end
+        @window.show_all if @window.respond_to?(:show_all)
+      end
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Helpers
+  # ---------------------------------------------------------------------------
+  def self.strip_xml(str)
+    str.to_s.gsub(/<[^>]+>/, '').gsub(/\s+/, ' ').strip
+  end
+
+  def self.xml_escape(text)
+    text.to_s
+        .gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')
+        .gsub("'", '&apos;').gsub('"', '&quot;')
+  end
+
+  # Classify wound/scar text into a triage status string
+  # Converts appraise text into a short triage status.
+  #
+  # @param wound_text [String, nil] Main injury text from appraise.
+  # @param scar_text [String, nil] Follow-up scar or nerve text.
+  # @return [String] Triage status such as OK, Bleeding, or Scarred.
+  def self.classify(wound_text, scar_text = nil)
+    all = [wound_text, scar_text].compact.join(' ')
+    if    all =~ /\bpoison/i                                        then "Poisoned"
+    elsif all =~ /\bdisease/i                                       then "Diseased"
+    elsif all =~ BLEED_WORDS                                        then "Bleeding"
+    elsif all =~ WOUND_WORDS || wound_text.to_s.scan(WOUND_SCAN).any? then "Injured"
+    elsif all =~ NERVE_WORDS                                        then "Nerve dmg"
+    elsif all =~ SCAR_WORDS                                         then "Scarred"
+    else "OK"
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Silent appraise
+  # ---------------------------------------------------------------------------
+  # Quietly appraises a person and returns their triage status.
+  #
+  # Sends a quiet appraise command and waits for roundtime first.
+  #
+  # @param pc_noun [String] Character noun to appraise.
+  # @return [String] Triage status for the person.
+  def self.appraise(pc_noun)
+    wound_text = nil
+    scar_text  = nil
+    target_noun = pc_noun.to_s.downcase
+
+    3.times do |attempt|
+      waitrt?
+      lines = Lich::Util.issue_command(
+        "appraise #{pc_noun}",
+        /You take a quick|You glance at|Appraise what\?|^Usage:/,
+        usexml: true, quiet: true, silent: true
+      )
+
+      is_dead = false
+      lines.each do |line|
+        plain = line.gsub(/<[^>]+>/, ' ').gsub(/\s+/, ' ').strip
+        is_dead = true if plain =~ /quite dead/i
+
+        # When the target is gone the game sends <output class="mono"/> before
+        # Usage: -- issue_command consumes Usage: onward but the open mono tag
+        # leaks to the frontend and locks it in mono. Close it here.
+        if plain =~ /^Usage:/i
+          _respond '<output class=""/>'
+          break
+        end
+
+        # Empath appraise format
+        if line =~ /You take a quick appraisal of <a [^>]*>([^<]+)<\/a> and find that [^<]*<[^>]+>[^<]*<\/[^>]+> has (.*?)\./i
+          wound_text = strip_xml(Regexp.last_match(2))
+          dbg "appraise #{pc_noun} -> wound: #{wound_text[0,60]}"
+        end
+
+        # Non-empath glance format: "You also notice that he/she has X."
+        if line =~ /You also notice that <a [^>]*>(?:he|she)<\/a> has (.*?)\./i
+          wound_text = strip_xml(Regexp.last_match(1))
+          dbg "appraise #{pc_noun} -> glance wound: #{wound_text[0,60]}"
+        elsif plain =~ /You also notice that (?:he|she) has (.*?)\./i
+          wound_text = Regexp.last_match(1).strip
+          dbg "appraise #{pc_noun} -> glance wound (plain): #{wound_text[0,60]}"
+        end
+
+        # Scar follow-up line
+        if line !~ /You take a quick appraisal/i && line !~ /You also notice/i && line =~ /<a [^>]*>(?:He|She)<\/a> has (.*?)\./i
+          candidate = strip_xml(Regexp.last_match(1))
+          if candidate =~ SCAR_WORDS
+            scar_text = candidate
+            dbg "appraise #{pc_noun} -> scar: #{scar_text[0,60]}"
+          end
+        elsif plain =~ /^(?:He|She) has (.*?)\./i && plain !~ /You also notice/i
+          candidate = Regexp.last_match(1).strip
+          if candidate =~ SCAR_WORDS
+            scar_text = candidate
+            dbg "appraise #{pc_noun} -> scar (plain): #{scar_text[0,60]}"
+          end
+        end
+      end
+
+      if is_dead
+        injury = if wound_text.nil? || wound_text =~ /no apparent injuries|no apparent wounds/i
+          "OK"
+        else
+          classify(wound_text, scar_text)
+        end
+        dbg "appraise #{pc_noun} -> dead with injury: #{injury}"
+        return "Dead - #{injury}"
+      end
+
+      break if wound_text || scar_text
+      pcs = GameObj.pcs
+      break if pcs && !pcs.any? { |pc| pc.noun.to_s.downcase == target_noun }
+      dbg "appraise #{pc_noun} -> no lines (attempt #{attempt + 1}/3), retrying..."
+      sleep 0.5
+    end
+
+    dbg "appraise #{pc_noun} -> no lines captured (returning ?)" if wound_text.nil? && scar_text.nil?
+    return "?"  if wound_text.nil? && scar_text.nil?
+    return "OK" if wound_text =~ /no apparent injuries|no apparent wounds/i && scar_text.nil?
+
+    classify(wound_text, scar_text)
+  rescue StandardError => e
+    dbg "appraise #{pc_noun} failed: #{e.class}: #{e.message}"
+    "?"
+  end
+
+  # ---------------------------------------------------------------------------
+  # Room people
+  # ---------------------------------------------------------------------------
+  # Reads the current room's player characters.
+  #
+  # @return [Hash] Person records keyed by game object id. An empty hash means
+  #   Lich currently reports no player characters in the room.
+  def self.current_people
+    pcs = GameObj.pcs
+    return {} if pcs.nil?
+    pcs.each_with_object({}) do |pc, hash|
+      noun = pc.noun.to_s.strip
+      id   = pc.id.to_s.strip
+      next if noun.empty? || id.empty?
+      dead = pc.status =~ /\bdead\b/ ? true : false
+      hash[id] = { noun: noun, dead: dead }
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Dock XML builder
+  # ---------------------------------------------------------------------------
+  # Builds the XML dock window update (StormFront, Wrayth, Warlock).
+  #
+  # @param people_status [Hash] Person status hash keyed by game object id.
+  # @param notice [String, nil] Optional warning to show above the list.
+  # @return [String] XML sent to the frontend.
+  def self.build_dock_xml(people_status, notice = nil)
+    rows       = sort_people(people_status)
+    row_height = 18
+    top_pad    = 52
+    notice_rows = notice ? 2 : 0
+    height     = [top_pad + ((rows.length + notice_rows) * row_height) + 14, 80].max
+    total      = rows.length
+    needs      = needs_healing(rows)
+    ok_count   = rows.count { |p| p[:status] == "OK" }
+
+    xml  = "<closeDialog id='InjuryWatch'/>"
+    xml += "<openDialog type='dynamic' id='InjuryWatch' title='Injury Watch' "
+    xml += "target='InjuryWatch' location='main' height='#{height}' width='220' resident='true'>"
+    xml += "<dialogData id='InjuryWatch' clear='t'>"
+    xml += "<label id='iw_title' value='~ Triage Summary ~' justify='4' top='2' left='20' height='14' width='190'/>"
+    xml += "<label id='iw_h1a' value='Here:' justify='4' top='20' left='5'   height='14' width='45'/>"
+    xml += "<label id='iw_h1b' value='Need:' justify='4' top='20' left='75'  height='14' width='45'/>"
+    xml += "<label id='iw_h1c' value='OK:'   justify='4' top='20' left='145' height='14' width='40'/>"
+    xml += "<label id='iw_h2a' value='#{total}'    justify='4' top='34' left='5'   height='14' width='45'/>"
+    xml += "<label id='iw_h2b' value='#{needs}'    justify='4' top='34' left='75'  height='14' width='45'/>"
+    xml += "<label id='iw_h2c' value='#{ok_count}' justify='4' top='34' left='145' height='14' width='40'/>"
+
+    row_index = 0
+    if notice
+      xml += "<label id='iw_notice' value='#{xml_escape(notice)}' justify='4' "
+      xml += "top='#{top_pad}' left='5' height='#{row_height}' width='210'/>"
+      row_index = 1
+    end
+
+    if rows.empty? && !notice
+      top = top_pad + (row_index * row_height)
+      xml += "<label id='iw0' value='No one here.' justify='4' "
+      xml += "top='#{top}' left='5' height='#{row_height}' width='195'/>"
+    else
+      rows.each_with_index do |person, i|
+        top   = top_pad + ((i + row_index) * row_height)
+        label = InjuryWatch.person_label(person[:noun], person[:status])
+        xml += "<label id='iw#{i}' value='#{xml_escape(label)}' justify='4' "
+        xml += "top='#{top}' left='5' height='#{row_height}' width='200'/>"
+      end
+    end
+
+    xml += "</dialogData></openDialog>"
+    xml
+  end
+
+  # Builds a Saga dialogData update for the dock panel.
+  #
+  # Saga uses a lighter dialog panel format than StormFront/Wrayth/Warlock.
+  # This returns only dialogData so updates can redraw without reopening the
+  # panel. Does not send game commands.
+  #
+  # @param people_status [Hash] Person status hash keyed by game object id.
+  # @param notice [String, nil] Optional warning to show above the list.
+  # @return [String] XML dialogData sent to Saga.
+  def self.build_saga_dock_data(people_status, notice = nil)
+    rows     = sort_people(people_status)
+    total    = rows.length
+    needs    = needs_healing(rows)
+    ok_count = rows.count { |p| p[:status] == "OK" }
+    top      = 0
+
+    xml  = "<dialogData id='#{DOCK_ID}' clear='t'>"
+    xml += "<label id='iw_title' value='~ Triage Summary ~' justify='left' left='0' top='#{top}' />"
+    top += 18
+    xml += "<label id='iw_summary' value='Here: #{total}  Need: #{needs}  OK: #{ok_count}' justify='left' left='0' top='#{top}' />"
+    top += 22
+
+    if notice
+      xml += "<label id='iw_notice' value='#{xml_escape(notice)}' justify='left' left='0' top='#{top}' />"
+      top += 20
+    end
+
+    if rows.empty? && !notice
+      xml += "<label id='iw0' value='No one here.' justify='left' left='0' top='#{top}' />"
+    else
+      rows.each_with_index do |person, index|
+        label = InjuryWatch.person_label(person[:noun], person[:status])
+        xml += "<label id='iw#{index}' value='#{xml_escape(label)}' justify='left' left='0' top='#{top}' />"
+        top += 18
+      end
+    end
+
+    xml += "</dialogData>"
+    xml
+  end
+
+  # Sends a Saga dock panel update.
+  #
+  # Opens the Saga panel once, then sends dialogData updates after that.
+  #
+  # @param people_status [Hash] Person status hash keyed by game object id.
+  # @param notice [String, nil] Optional warning to show above the list.
+  # @return [void]
+  def self.display_saga_dock(people_status, notice = nil)
+    data = build_saga_dock_data(people_status, notice)
+    if @saga_dock_open
+      _respond(data)
+    else
+      _respond("<closeDialog id='#{DOCK_ID}'/><openDialog id='#{DOCK_ID}' title='Injury Watch' target='#{DOCK_ID}'>#{data}</openDialog>")
+      @saga_dock_open = true
+    end
+  end
+
+  # Closes or marks the dock display as not running.
+  #
+  # Saga closes its panel. StormFront, Wrayth, and Warlock get a small
+  # not-running dock update.
+  #
+  # @return [void]
+  def self.close_dock
+    if saga_frontend?
+      _respond("<closeDialog id='#{DOCK_ID}'/>")
+      @saga_dock_open = false
+    elsif dock_frontend?
+      puts(
+        "<closeDialog id='#{DOCK_ID}'/>" \
+        "<openDialog type='dynamic' id='#{DOCK_ID}' title='Injury Watch' " \
+        "target='#{DOCK_ID}' location='main' height='44' width='220' resident='true'>" \
+        "<dialogData id='#{DOCK_ID}' clear='t'>" \
+        "<label id='iw0' value='-- not running --' justify='4' " \
+        "top='10' left='5' height='18' width='195'/>" \
+        "</dialogData></openDialog>"
+      )
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Display dispatcher
+  # ---------------------------------------------------------------------------
+  # Updates the selected display mode.
+  #
+  # Sends dock XML, redraws GTK, or prints story-window text.
+  #
+  # @param people_status [Hash] Person status hash keyed by game object id.
+  # @param notice [String, nil] Optional warning to show above the list.
+  # @return [void]
+  def self.display(people_status, notice = nil)
+    case display_mode
+    when :dock
+      saga_frontend? ? display_saga_dock(people_status, notice) : puts(build_dock_xml(people_status, notice))
+    when :popup then PopupDisplay.update(people_status, notice)
+    when :text
+      rows     = sort_people(people_status)
+      snapshot = "#{notice}|#{rows.map { |p| "#{p[:noun]}:#{p[:status]}" }.join(",")}"
+      if snapshot != @last_text_snapshot
+        @last_text_snapshot = snapshot
+        total    = rows.length
+        needs    = needs_healing(rows)
+        ok_count = rows.count { |p| p[:status] == "OK" }
+        respond "--- Injury Watch ---"
+        respond "~ Triage Summary ~"
+        respond "Here: #{total}  Need: #{needs}  OK: #{ok_count}"
+        respond "--------------------"
+        if notice
+          respond "  #{notice}"
+          respond "--------------------"
+        end
+        if rows.empty?
+          respond("  No one here.") unless notice
+        else
+          rows.each { |p| respond "  #{InjuryWatch.person_label(p[:noun], p[:status])}" }
+        end
+        respond "--------------------"
+      end
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Main
+  # ---------------------------------------------------------------------------
+  # Starts the room watcher loop.
+  #
+  # Adds downstream hooks, sends quiet appraise commands, updates displays, and
+  # keeps running until the script exits.
+  #
+  # @return [void]
+  def self.main
+    before_dying do
+      DownstreamHook.remove("iw_manual_appraise")
+      DownstreamHook.remove("iw_combat_watch")
+      PopupDisplay.close if display_mode == :popup
+    end
+
+    PopupDisplay.open if display_mode == :popup
+
+    checked       = {}
+    people_status = {}
+    refresh_queue = []
+    heal_pending  = {}  # noun.downcase => Time deadline for debounced re-appraise
+
+    # Single unified empath Set: YAML history + WHO online scan + live observations.
+    # All three layers write to the same Set so empath_candidate? has one place to check.
+    # Assigning to the module attribute lets display methods reach it without extra params.
+    session_empaths = InjuryWatch.load_empath_db  # seed with YAML history
+    InjuryWatch.session_empaths = session_empaths  # same object - mutations shared
+    yaml_count      = session_empaths.size
+
+    if @debug
+      if session_empaths.empty?
+        dbg "empath DB not available (namehighlights not installed or no data yet)"
+      else
+        dbg "empath DB loaded: #{yaml_count} known empaths"
+      end
+    end
+
+    # WHO scan runs in background and merges into the same Set.
+    Thread.new do
+      sleep 3
+      before = session_empaths.size
+      count  = InjuryWatch.who_empath_scan(session_empaths)
+      added  = session_empaths.size - before
+      dbg "WHO scan complete: #{count} online (#{added} new), #{session_empaths.size} total known empaths"
+    end
+
+    # get is called in main loop each tick to check for refresh commands
+
+    # ---------------------------------------------------------------------------
+    # Combat watch: injury detection + activity-based healing detection
+    #
+    # Healing strategy: we can't enumerate all 400+ custom transfer message
+    # variants, so we use two complementary signals:
+    #
+    #   1. HEALED_FULLY keyword scan (name-anchored) - covers the default message
+    #      and all 6 known Rumor Woods custom themes by vocabulary. When a known
+    #      PC's noun appears in a line with a full-heal keyword, set OK immediately.
+    #
+    #   2. "X's [body part] looks better." - a fixed engine message (not part of
+    #      the customizable TRAN messaging system). Fires when:
+    #        a) An empath uses a direct heal spell on a patient (patient's name)
+    #        b) An empath heals their own transferred wounds (empath's name)
+    #      In case (a) we debounce a re-appraise for that person.
+    #      In case (b) the name isn't injured/not in our window - we debounce
+    #      re-appraises for everyone currently injured in the room.
+    #
+    #   3. Default wound-transfer text - supplemental, fires early so the display
+    #      shows "..." while healing is in progress even before it completes.
+    # ---------------------------------------------------------------------------
+    DownstreamHook.add("iw_combat_watch", proc { |line|
+      plain = line.gsub(/<[^>]+>/, ' ').gsub(/\s+/, ' ').strip
+      noun  = nil
+
+      # --- Full-heal detection: name-anchored keyword scan ---
+      # Covers default + all known Rumor Woods custom themes via shared vocabulary.
+      # Any future custom that uses similar language is caught automatically.
+      if plain =~ HEALED_FULLY
+        matched = false
+        people_status.each do |id, p|
+          next if p[:status] =~ /^Dead/
+          next unless plain =~ /\b#{Regexp.escape(p[:noun])}\b/i
+          dbg "full-heal keyword -> #{p[:noun]} = OK"
+          people_status[id][:status] = "OK"
+          heal_pending.delete(p[:noun].downcase)
+          display(people_status)
+          matched = true
+          break
+        end
+        next line if matched
+      end
+
+      # --- "X's [body part] looks better." ---
+      # Fixed engine message - not part of the customizable TRAN system.
+      if plain =~ /^(\w+)'s .+ looks better\.?$/i
+        noun  = Regexp.last_match(1)
+        entry = people_status.find { |_id, p| p[:noun].downcase == noun.downcase }
+
+        if entry && entry[1][:status] !~ /^OK$|^Dead/
+          # Tracked injured person - direct heal in progress on them
+          dbg "looks better (patient) -> #{noun}, debouncing re-appraise"
+          entry[1][:status] = "..."
+          heal_pending[noun.downcase] = Time.now + 4
+          display(people_status)
+        elsif entry.nil? || entry[1][:status] =~ /^OK$/
+          # Name not injured / not in our window - could be empath healing
+          # their own transferred wounds. Only trigger if they're a known empath
+          # (or we have no DB, in which case we can't rule it out).
+          if InjuryWatch.empath_candidate?(noun, session_empaths)
+            injured = people_status.select { |id, p|
+              (entry.nil? || id != entry[0]) &&
+              p[:status] !~ /^OK$|^\.\.\.$|\?|^Dead/
+            }
+            unless injured.empty?
+              dbg "looks better (empath self-heal #{noun}) -> #{injured.length} injured, debouncing"
+              injured.each do |id, p|
+                people_status[id][:status] = "..."
+                heal_pending[p[:noun].downcase] = Time.now + 5
+              end
+              display(people_status)
+            end
+          else
+            dbg "looks better (#{noun}) -> not a known empath, ignoring"
+          end
+        end
+        next line
+      end
+
+      # --- Empath initial focus detection ---
+      # Default TRAN start: "Serevyn focuses on Whispergrass with intense concentration."
+      # Customizable, so we only act on it when we can confirm the actor is an empath.
+      # Pre-sets the patient to "..." so the display shows activity immediately,
+      # and arms a longer debounce in case the full-heal keyword never fires.
+      if plain =~ /^(\w+) focuses on (\w+) with/i
+        actor   = Regexp.last_match(1)
+        patient = Regexp.last_match(2)
+        if InjuryWatch.empath_candidate?(actor, session_empaths)
+          # Live confirmation - tag actor as empath for this session
+          unless session_empaths.include?(actor.downcase)
+            session_empaths << actor.downcase
+            dbg "empath confirmed (TRAN focus): #{actor} added to session cache"
+          end
+          patient_entry = people_status.find { |_id, p| p[:noun].downcase == patient.downcase }
+          if patient_entry && patient_entry[1][:status] !~ /^Dead|\.\.\./
+            dbg "empath focus -> #{actor} targeting #{patient}, setting ..."
+            patient_entry[1][:status] = "..."
+            heal_pending[patient.downcase] = Time.now + 10
+            display(people_status)
+          end
+        end
+        next line
+      end
+
+      # --- Default wound-transfer text (supplemental signal) ---
+      # Customizable, so not reliable - but catches the majority who use defaults
+      # and gives early "..." feedback before the heal completes.
+      if plain =~ /^(\w+)'s \w+(?:\s+\w+)? wound gradually fades/i
+        noun  = Regexp.last_match(1)
+        entry = people_status.find { |_id, p| p[:noun].downcase == noun.downcase }
+        if entry && entry[1][:status] !~ /^OK$|^Dead/
+          dbg "wound fades (default text) -> #{noun} healing in progress"
+          entry[1][:status] = "..."
+          heal_pending[noun.downcase] ||= Time.now + 6
+          display(people_status)
+        end
+        next line
+      end
+
+      # --- Combat injury detection ---
+      # Only promotes someone from OK to "..." - never overwrites a worse status.
+      if plain =~ /^(\w+)'s? (?:left |right )?(?:arm|leg|hand|eye|chest|neck|back|head|abdomen)/i
+        noun = Regexp.last_match(1)
+      elsif plain =~ /^(\w+) is (?:stunned|bleeding|knocked|struck|hit|burned|frozen|electrified)/i
+        noun = Regexp.last_match(1)
+      elsif plain =~ /^(\w+) takes \d+ points? of damage/i
+        noun = Regexp.last_match(1)
+      end
+
+      if noun
+        entry = people_status.find { |_id, p| p[:noun].downcase == noun.downcase }
+        if entry && entry[1][:status] == "OK"
+          dbg "combat watch -> #{noun} may be injured, queuing re-appraise"
+          entry[1][:status] = "..."
+          refresh_queue << "refresh #{noun}"
+          display(people_status)
+        end
+      end
+      line
+    })
+
+    # Manual appraise hook
+    last_appraised_id   = nil
+    last_appraised_noun = nil
+    heal_refused        = []  # track names who refused healing
+    DownstreamHook.add("iw_manual_appraise", proc { |line|
+      noun       = nil
+      wound_text = nil
+      plain      = line.gsub(/<[^>]+>/, ' ').gsub(/\s+/, ' ').strip
+
+      # Suppress appraise usage error lines only during script appraises.
+      if plain =~ /^APPRAISE \[|^APPRAISE GROUP|^APPRAISE TARGET/
+        next nil if InjuryWatch.bulk_appraising?
+      end
+
+      # Track heal refusals so we don't re-appraise on failed heals
+      # "Fidelity doesn't look like she wants to be healed."
+      if plain =~ /^(\w+) doesn't? (?:look like (?:he|she|they) wants?|want) to be healed/i
+        heal_refused << Regexp.last_match(1).downcase
+        dbg "heal refused -> #{Regexp.last_match(1)}"
+      end
+
+      # Detect ecure/mcure heal completion and queue re-appraise
+      # "You healed Aurinda of some minor cuts..."
+      if plain =~ /^You healed (\w+) of /i
+        noun  = Regexp.last_match(1)
+        if heal_refused.include?(noun.downcase)
+          dbg "heal detected -> #{noun} but was refused, skipping"
+          heal_refused.delete(noun.downcase)
+        else
+          entry = people_status.find { |_id, p| p[:noun].downcase == noun.downcase }
+          if entry
+            dbg "heal detected -> #{noun} was healed, queuing re-appraise"
+            entry[1][:status] = "..."
+            refresh_queue << "refresh #{noun}"
+            display(people_status)
+          end
+        end
+        noun = nil  # prevent falling through to appraise matching
+      end
+
+      # Match appraise result line - reset tracking when new appraise starts
+      if line =~ /You take a quick appraisal of <a [^>]*>([^<]+)<\/a> and find that [^<]*<[^>]+>[^<]*<\/[^>]+> has (.*?)\./i
+        noun                = Regexp.last_match(1).strip
+        wound_text          = Regexp.last_match(2).gsub(/<[^>]+>/, '').gsub(/\s+/, ' ').strip
+        last_appraised_noun = noun  # reset to current person
+        last_appraised_id   = nil
+      elsif line =~ /You take a quick appraisal of (\w+) and find that (?:he|she) has (.*?)\./i
+        noun                = Regexp.last_match(1)
+        wound_text          = Regexp.last_match(2).strip
+        last_appraised_noun = noun
+        last_appraised_id   = nil
+      elsif line =~ /You also notice that <a [^>]*>(?:he|she)<\/a> has (.*?)\./i
+        wound_text          = strip_xml(Regexp.last_match(1))
+        last_appraised_noun = noun if noun
+      elsif plain =~ /You also notice that (?:he|she) has (.*?)\./i
+        wound_text          = Regexp.last_match(1).strip
+      end
+
+      # Quite dead follow-up line
+      if plain =~ /^(?:He|She) is also quite dead/i
+        if last_appraised_noun && !InjuryWatch.bulk_appraising?
+          entry = people_status.find { |_id, p| p[:noun].downcase == last_appraised_noun.downcase }
+          if entry
+            dbg "manual appraise -> #{last_appraised_noun} quite dead, queuing appraise"
+            entry[1][:status] = "Dead - ..."
+            refresh_queue << "refresh #{last_appraised_noun}"
+            last_appraised_noun = nil
+            last_appraised_id   = nil
+            display(people_status)
+          end
+        end
+        next nil if InjuryWatch.bulk_appraising?
+      end
+
+      # Scar/nerve follow-up line.
+      if line !~ /You take a quick appraisal/i && line =~ /<a [^>]*>(?:He|She)<\/a> has (.*?)\./i
+        # Suppress leaked script-appraise scar lines for dead people.
+        if last_appraised_noun
+          entry = people_status.find { |_id, p| p[:noun].downcase == last_appraised_noun.downcase }
+          next nil if InjuryWatch.bulk_appraising? && entry && entry[1][:status] =~ /^Dead/
+        end
+        if last_appraised_id
+          candidate      = Regexp.last_match(1).gsub(/<[^>]+>/, '').gsub(/\s+/, ' ').strip
+          current_status = people_status[last_appraised_id]&.dig(:status)
+          if candidate =~ SCAR_WORDS && current_status == "OK"
+            dbg "manual appraise -> scar follow-up for #{people_status[last_appraised_id][:noun]}"
+            people_status[last_appraised_id][:status] = "Scarred"
+            display(people_status)
+          elsif candidate =~ NERVE_WORDS && (current_status == "OK" || current_status == "Injured")
+            dbg "manual appraise -> nerve follow-up for #{people_status[last_appraised_id][:noun]}"
+            people_status[last_appraised_id][:status] = "Nerve dmg"
+            display(people_status)
+          end
+          last_appraised_id = nil
+        end
+      end
+
+      # Suppress plain text "She/He has..." follow-up lines only during
+      # script appraises. Normal LOOK output must stay visible.
+      if plain =~ /^(?:He|She) has /i && last_appraised_noun
+        last_appraised_noun = nil
+        next nil if InjuryWatch.bulk_appraising?
+      end
+
+      if noun && wound_text && !InjuryWatch.bulk_appraising?
+        dbg "manual appraise -> noun: #{noun} wound: #{wound_text[0,60]}"
+        entry = people_status.find { |_id, p| p[:noun].downcase == noun.downcase }
+        dbg "manual appraise -> #{noun} #{entry ? 'found' : 'NOT in window'}"
+        if entry
+          id = entry[0]
+          if people_status[id][:status] =~ /^Dead/
+            dbg "manual appraise -> #{noun} already marked dead, leaving status unchanged"
+          else
+            all_text = wound_text.downcase
+            status = if all_text =~ /no apparent injuries|no apparent wounds/i then "OK"
+            elsif all_text =~ /\bdead\b|not breathing|lifeless/i then "Dead"
+            else classify(wound_text)
+            end
+
+            dbg "manual appraise -> #{noun} status set to: #{status}"
+            people_status[id][:status] = status
+            last_appraised_noun = noun
+            last_appraised_id   = (status == "OK") ? id : nil
+            display(people_status)
+          end
+        end
+      end
+      line
+    })
+
+    # Startup scan
+    startup_people = current_people || {}
+    startup_people.each do |id, pc|
+      checked[id]      = true
+      people_status[id] = { noun: pc[:noun], status: "..." }
+    end
+    display(people_status)
+
+    with_bulk_appraising do
+      startup_people.each do |id, pc|
+        people_status[id][:status] = appraise(pc[:noun])
+        display(people_status)
+      end
+    end
+
+    last_room = Room.current.id
+
+    loop do
+      # Check for ;send injurywatch refresh / refresh room commands
+      while (msg = Script.current.gets?)
+        msg = msg.strip.downcase.split.join(' ')
+        if msg == "refresh room"
+          refresh_queue << "refresh_room"
+          dbg "refresh room queued"
+        elsif msg == "refresh"
+          refresh_queue << "refresh_injured"
+          dbg "refresh injured queued"
+        end
+      end
+
+      # Room change - preserve group members, clear everyone else
+      if Room.current.id != last_room
+        last_room = Room.current.id
+        group_nouns = (Group.nouns rescue []).map(&:downcase)
+        # Keep group members in checked/people_status so they aren't re-appraised
+        checked.keep_if { |id, _| group_nouns.include?(people_status[id]&.dig(:noun)&.downcase) }
+        people_status.keep_if { |_, p| group_nouns.include?(p[:noun].downcase) }
+        display(people_status)
+        sleep CHECK_EVERY
+        next
+      end
+
+      current = current_people
+      current ||= {}
+
+      # Check if any existing people have died or been rezzed since last tick
+      current.each do |id, pc|
+        next unless people_status[id]  # only people already in window
+        existing_status = people_status[id][:status]
+        if pc[:dead] && existing_status !~ /^Dead/
+          dbg "#{pc[:noun]} just died (detected via pc.status)"
+          prior  = existing_status
+          injury = (prior.nil? || prior == "..." || prior == "?") ? "..." : prior
+          people_status[id][:status] = "Dead - #{injury}"
+          refresh_queue << "refresh #{pc[:noun]}"
+          display(people_status)
+        elsif !pc[:dead] && existing_status =~ /^Dead/
+          dbg "#{pc[:noun]} no longer dead (detected via pc.status)"
+          people_status[id][:status] = "..."
+          refresh_queue << "refresh #{pc[:noun]}"
+          display(people_status)
+        end
+      end
+
+      # Departures
+      gone_ids = checked.keys - current.keys
+      gone_ids.each do |id|
+        dbg "left room: #{people_status[id]&.dig(:noun)}"
+        checked.delete(id)
+        people_status.delete(id)
+      end
+
+      # Arrivals
+      new_ids = current.keys - checked.keys
+      new_ids.each do |id|
+        noun = current[id][:noun]
+        checked[id] = true
+        if current[id][:dead]
+          people_status[id] = { noun: noun, status: "Dead - ..." }
+          dbg "arrived: #{noun} (dead)"
+        else
+          people_status[id] = { noun: noun, status: "..." }
+          dbg "arrived: #{noun}"
+        end
+      end
+
+      display(people_status) if !new_ids.empty? || !gone_ids.empty?
+
+      sleep 0.5 if !new_ids.empty?  # let room settle before appraising
+      with_bulk_appraising do
+        new_ids.each do |id|
+          if people_status[id][:status] =~ /^Dead/
+            result = appraise(current[id][:noun])
+            # Strip any Dead prefix from result - we add our own
+            injury = result.gsub(/^Dead\s*-?\s*/i, '').strip
+            injury = "Unknown" if injury.empty? || injury == "?" || injury == "..."
+            people_status[id][:status] = "Dead - #{injury}"
+            dbg "dead arrival #{current[id][:noun]} -> Dead - #{injury}"
+          else
+            result = appraise(current[id][:noun])
+            people_status[id][:status] = result
+            if result == "?"
+              dbg "#{current[id][:noun]} returned ?, will retry"
+              refresh_queue << "retry #{current[id][:noun]}"
+            end
+          end
+          display(people_status)
+        end
+      end
+
+      # Process refresh queue (used internally by death/revival hooks)
+      until refresh_queue.empty?
+        msg = refresh_queue.shift
+        if msg == "refresh_room"
+          dbg "refresh all (#{people_status.length} people)"
+          people_status.each { |id, _| people_status[id][:status] = "..." }
+          display(people_status)
+          with_bulk_appraising do
+            people_status.each do |id, p|
+              people_status[id][:status] = appraise(p[:noun])
+              display(people_status)
+            end
+          end
+        elsif msg == "refresh_injured"
+          injured = people_status.select { |_id, p| p[:status] !~ /^OK$|^\.\.\.$|\?/ }
+          dbg "refresh injured (#{injured.length} people)"
+          injured.each { |id, _| people_status[id][:status] = "..." }
+          display(people_status)
+          with_bulk_appraising do
+            injured.each do |id, p|
+              people_status[id][:status] = appraise(p[:noun])
+              display(people_status)
+            end
+          end
+        elsif msg =~ /^retry\s+(\S+)$/i
+          target = Regexp.last_match(1)
+          entry  = people_status.find { |_id, p| p[:noun].downcase == target.downcase }
+          if entry && entry[1][:status] == "?"
+            dbg "retrying appraise for #{target}"
+            sleep 1.0
+            result = with_bulk_appraising { appraise(target) }
+            if result != "?"
+              people_status[entry[0]][:status] = result
+              display(people_status)
+            end
+          end
+        elsif msg =~ /^(?:r|refresh)\s+(\S+)$/i
+          target = Regexp.last_match(1)
+          entry  = people_status.find { |_id, p| p[:noun].downcase == target.downcase }
+          if entry
+            dbg "refresh #{target}"
+            result = with_bulk_appraising { appraise(entry[1][:noun]) }
+            unless result == "?"
+              if result =~ /^Dead/
+                injury = result.gsub(/^Dead\s*-?\s*/i, '').strip
+                injury = "Unknown" if injury.empty?
+                people_status[entry[0]][:status] = "Dead - #{injury}"
+              else
+                people_status[entry[0]][:status] = result
+              end
+            end
+            display(people_status)
+          end
+        end
+      end
+
+      # --- Debounced re-appraise timers ---
+      # heal_pending entries are set by the healing detection hooks.
+      # Each entry fires once, after no new healing signal has been seen
+      # for that person for N seconds (4s direct heal, 5s empath self-heal,
+      # 6s default wound-fade). This avoids stacking appraises mid-heal.
+      now = Time.now
+      heal_pending.keys.each do |noun|
+        next unless now >= heal_pending[noun]
+        heal_pending.delete(noun)
+        entry = people_status.find { |_id, p| p[:noun].downcase == noun }
+        next unless entry
+        next if people_status[entry[0]][:status] =~ /^OK$/  # already resolved
+        dbg "debounced re-appraise firing: #{noun}"
+        result = with_bulk_appraising { appraise(entry[1][:noun]) }
+        next if result == "?"
+        if result =~ /^Dead/
+          injury = result.gsub(/^Dead\s*-?\s*/i, '').strip
+          injury = "Unknown" if injury.empty?
+          people_status[entry[0]][:status] = "Dead - #{injury}"
+        else
+          people_status[entry[0]][:status] = result
+        end
+        display(people_status)
+      end
+
+      exit if display_mode == :popup && PopupDisplay.exit_requested?
+
+      sleep CHECK_EVERY
+    end
+  end
+
+  # ---------------------------------------------------------------------------
+  # Setup screen
+  # ---------------------------------------------------------------------------
+  # Opens the setup window for display options.
+  #
+  # Changes Lich vars when the user saves the setup form. If GTK is unavailable,
+  # prints safe text-mode setup commands instead.
+  #
+  # @return [void]
+  def self.show_setup
+    unless defined?(Gtk)
+      if dock_frontend?
+        respond "[InjuryWatch] GTK not available. Dock mode works in this front end."
+        respond "  ;vars set injurywatch_display=dock"
+      else
+        respond "[InjuryWatch] GTK not available. Text mode is the safest display."
+        respond "  ;vars set injurywatch_display=text"
+      end
+      respond "Dock works in StormFront, Wrayth, Warlock, and Saga."
+      return
+    end
+
+    done = false
+    Gtk.queue do
+      window = Gtk::Window.new
+      window.title = "InjuryWatch Setup"
+      window.set_default_size(300, 120) if window.respond_to?(:set_default_size)
+      window.set_window_position(:center) if window.respond_to?(:set_window_position)
+      window.border_width = 12 if window.respond_to?(:border_width=)
+
+      vbox = Gtk::Box.new(:vertical, 8)
+      hbox = Gtk::Box.new(:horizontal, 8)
+      lbl  = Gtk::Label.new("Display Mode:")
+      lbl.set_alignment(0.0, 0.5)
+
+      combo = Gtk::ComboBoxText.new
+      combo.append_text("Auto (recommended)")
+      combo.append_text("Dock - StormFront, Wrayth, Warlock, or Saga")
+      combo.append_text("Popup - floating window, needs GTK")
+      combo.append_text("Story Window - prints to story window, works everywhere")
+
+      case Vars[:injurywatch_display].to_s
+      when "dock"  then combo.active = 1
+      when "popup" then combo.active = 2
+      when "text"  then combo.active = 3
+      else              combo.active = 0
+      end
+
+      hbox.pack_start(lbl,   expand: false, fill: false, padding: 0)
+      hbox.pack_start(combo, expand: true,  fill: true,  padding: 0)
+      vbox.pack_start(hbox,  expand: false, fill: false, padding: 0)
+
+      # Auto-resize checkbox
+      autosize_cb = Gtk::CheckButton.new("Auto-resize popup window to fit content")
+      autosize_cb.set_active(Vars[:injurywatch_autosize].to_s != 'false')
+      vbox.pack_start(autosize_cb, expand: false, fill: false, padding: 0)
+
+      info = Gtk::Label.new("Setting is saved and used on next launch.\nAvalon users should use popup or story-window text.")
+      info.set_alignment(0.0, 0.5)
+      info.set_line_wrap(true)
+      vbox.pack_start(info, expand: false, fill: false, padding: 0)
+
+      btn_box    = Gtk::Box.new(:horizontal, 4)
+      save_btn   = Gtk::Button.new(label: "Save")
+      cancel_btn = Gtk::Button.new(label: "Cancel")
+
+      save_btn.signal_connect("clicked") {
+        Vars[:injurywatch_display]  = [nil, "dock", "popup", "text"][combo.active]
+        Vars[:injurywatch_autosize] = autosize_cb.active? ? nil : 'false'
+        respond "[InjuryWatch] display mode saved: #{Vars[:injurywatch_display] || 'auto'}"
+        respond "[InjuryWatch] auto-resize: #{autosize_cb.active? ? 'on' : 'off'}"
+        done = true
+        window.destroy
+      }
+      cancel_btn.signal_connect("clicked") { done = true; window.destroy }
+
+      btn_box.pack_end(save_btn,   expand: false, fill: false, padding: 0)
+      btn_box.pack_end(cancel_btn, expand: false, fill: false, padding: 0)
+      vbox.pack_start(btn_box, expand: false, fill: false, padding: 0)
+
+      window.add(vbox)
+      window.signal_connect("delete_event") { done = true; false }
+      window.show_all
+    end
+
+    wait_until { done }
+  end
+
+end
+
+before_dying do
+  if InjuryWatch.dock_frontend? && !['popup', 'text'].include?(Vars[:injurywatch_display].to_s)
+    InjuryWatch.close_dock
+  end
+end
+
+# Handle startup args
+args = Script.current.vars[1..-1].join(' ').strip
+InjuryWatch.debug = true if args =~ /\bdebug\b/i
+if args =~ /\bhelp\b/i
+  respond InjuryWatch::HELP_TEXT
+  exit
+elsif args =~ /\bchangelog\b/i
+  respond InjuryWatch::CHANGELOG_TEXT
+  exit
+elsif args =~ /\bversion\b/i
+  respond "[InjuryWatch] version #{InjuryWatch::VERSION}"
+  exit
+elsif args =~ /\bsetup\b/i
+  InjuryWatch.show_setup
+  exit
+elsif args =~ /\bdisplay=(dock|popup|text)\b/i
+  InjuryWatch.display_mode = Regexp.last_match(1)
+  respond "[InjuryWatch] display mode set to: #{InjuryWatch.display_mode}"
+end
+
+InjuryWatch.main

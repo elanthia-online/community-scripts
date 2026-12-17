@@ -1,9 +1,9 @@
-# Import report (trial run)
+# Import report
 
-A trial run of `bin/import`, made on 2026-12-16 in a staging copy of this repository against
-FarFigNewGut/lich_repo_mirror (last mirror sync 2026-12-10; the server went offline shortly after).
-The scripts are not imported here yet; the real run happens after the announcement and opt-out
-window (lich-5#1678 §2.3), and its numbers replace these.
+`bin/import` run on 2026-12-17 against FarFigNewGut/lich_repo_mirror at `c456bc1` (recorded in
+`owners.yaml`; the mirror's last sync was 2026-12-10, and the server went offline shortly after).
+Every imported file is byte for byte the mirror's copy. The numbers match the trial run made on
+2026-12-16 in the staging repository this one was built from.
 
 | | GS | DR | Total |
 |---|---|---|---|

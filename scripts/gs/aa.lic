@@ -1,0 +1,31 @@
+=begin
+
+**************************************************
+**************************************************
+
+Author: Jara
+Project: Aa
+
+Appraise All
+
+This script will appraise everyone in the room.  Most useful for empaths.
+
+**************************************************
+**************************************************
+
+=end
+
+
+
+GameObj.pcs.each {|pc|
+				
+
+		fput "appraise ##{pc.id}"
+
+ }
+
+
+
+
+
+

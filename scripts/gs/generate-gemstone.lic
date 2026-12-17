@@ -1,0 +1,433 @@
+=begin
+
+	Just a fun little script that generates a random gemstone. It uses the odds to generate a Legendary, Rare, Double Common, or Common based loosely on the odds I have experienced finding in game gemstones so far.
+	
+	It tracks how many gemstones you have created as well as how many years/months/weeks it would have taken you to find that gemstone in game.
+	
+	Generate gemstones while you're looking for gemstones in game! Why not double your disappointment!
+
+	########################################################
+	Ways to contact me:
+	In game: Dreaven
+	Player's Corner: Tgo01
+	Discord: Dreaven#6436
+	Email: LordDreaven@gmail.com
+	If you like my scripts feel free to send me a tip via Paypal at: LordDreaven@gmail.com
+	########################################################
+	
+	Author: Dreaven
+	Version: 11
+
+=end
+
+class GenerateGemstoneMain
+	@all_widgets = {}
+	widget_names = [ "Grids", "Labels", "Buttons", "Menus" ]
+	widget_names.each{ |name| @all_widgets[name] = {} }
+	@total_number_of_rolls = 0
+	
+	@all_common_properties = [ "Arcane Intensity", "Binding Shot", "Blood Artist", "Blood Prism", "Boatswain's Savvy", "Bold Brawler", "Burning Blood", "Cannoneer's Savvy", "Channeler's Edge", "Consummate Professional", "Cutting Corners", "Dispulsion Ward", "Elemental Resonance", "Elementalist's Gift", "Ephemera's Extension", "Ether Flux", "Flare Resonance", "Force of Will", "Geomancer's Spite", "Grand Theft Kobold", "Green Thumb", "High Tolerance", "Immobility Veil", "Journeyman Defender", "Journeyman Tactician", "Limit Break: [AS-boosting Skill]", "Limit Break: [Stat]", "Mana Prism", "Metamorphic Shield", "Mephitic Brume", "Mystic Magnification", "Navigator's Savvy", "Opportunistic Sadism", "Root Veil", "Slayer's Fortitude", "Spirit Prism", "Stamina Prism", "Storm of Rage", "Subtle Ward", "Tactical Canny", "Taste of Brutality", "Twist the Knife", "Web Veil" ]
+
+	@all_regional_properties = [ "Grimswarm: Shroud Soother", "Hinterwilds: Indigestible", "Hinterwilds: Light of the Disir", "Hinterwilds: Warden of the Damned", "Moonsedge: Gift of Enlightement", "Moonsedge: Organ Enthusiast", "Temple Nelemar: Breath of the Nymph", "Temple Nelemar: Perfect Conduction", "Temple Nelemar: Trident of the Sunderer", "The Hinterwilds: Gift of Enlightement", "The Hive: Arrhythmic Gait", "The Hive: Astral Spark", "The Hive: Gift of Enlightement", "The Rift: Gift of the God-King" ]
+
+	@all_rare_properties = [ "Adaptive Resistance", "Advanced Spell Shielding", "Anointed Defender", "Arcane Opus", "Bandit Bait", "Blood Boil", "Blood Siphon", "Blood Wellspring", "Chameleon Shroud", "Channeler's Epiphany", "Defensive Duelist", "Evanescent Possession", "Grace of the Battlecaster", "Greater Arcane Intensity", "Hunter's Afterimage", "Infusion of [Damage Type]", "Innate Focus", "Lost Arcanum", "Mana Wellspring", "Martial Impulse", "Master Tactician", "Relentless", "Relentless Warder", "Ripe Melon", "Rock Hound", "Serendipitous Hex", "Spirit Wellspring", "Stamina Wellspring", "Strong Back", "Sureshot", "Terror's Tribute", "Tethered Strike", "Thirst for Brutality" ]
+
+	@all_legendary_properties = [ "Arcane Aegis", "Arcanist's Ascendancy", "Arcanist's Blade", "Arcanist's Will", "Charged Presence", "Chronomage Collusion", "Forbidden Arcanum", "Imaera's Balm", "Mana Shield", "Mirror Image", "Mystic Impulse", "One Shot, One Kill", "Pixie's Mischief", "Reckless Precision", "Spellblade's Fury", "Stolen Power", "Thorns of [Damage Type]", "Trueshot", "Unearthly Chains", "Witchhunter's Ascendancy" ]
+
+	@limit_break_as_skills = [ "Edged Weapons", "Blunt Weapons", "Two-Handed Weapons", "Ranged Weapons", "Thrown Weapons", "Pole Arm Weapons", "Brawling", "Spell Aiming" ]
+	@limit_break_stats = [ "Strength", "Constitution", "Dexterity", "Agility", "Discipline", "Aura", "Logic", "Intuition", "Wisdom", "Influence" ]
+	@all_damage_types = [ "Acid", "Cold", "Disintegration", "Disruption", "Lightning", "Heat", "Plasma", "Steam", "Vacuum" ]
+	
+	@roll_id = nil
+	@stop_rolling = nil
+	@reroll_double = nil
+	@reroll_rare = nil
+	@reroll_legendary = nil
+	
+	def self.rarity_coloring(text, upcase)
+		text = text.upcase if upcase
+		if text =~ /Legendary/i
+			gemstone_text = "<span foreground='gold'><b><u>*#{text}*</u></b></span>"
+		elsif text =~ /Rare/i
+			gemstone_text = "<span foreground='#00bfff'><b><u>#{text}</u></b></span>"
+		else
+			gemstone_text = "<span foreground='white'><b><u>#{text}</u></b></span>"
+		end
+	end
+	
+	def self.click_the_button(rarity)
+		@gemstone_rarity = nil
+		@stop_rolling = nil
+		@roll_id = GLib::Timeout.add(1){
+			roll_again = true
+
+			first = @all_widgets["Menus"]["First Property"].active_text
+			second = @all_widgets["Menus"]["Second Property"].active_text
+
+			if @reroll_double
+				if (!@common_properties.include?(second)) || (first == second)
+					@all_widgets["Menus"]["Second Property"].active = 0 if @all_widgets["Menus"]["Second Property"].active_text != "ANY"
+				end
+			elsif @reroll_rare || @reroll_legendary
+				if !@rare_properties.include?(second)
+					@all_widgets["Menus"]["Second Property"].active = 0 if @all_widgets["Menus"]["Second Property"].active_text != "ANY"
+				end
+			end
+			
+			first = @all_widgets["Menus"]["First Property"].active_text
+			second = @all_widgets["Menus"]["Second Property"].active_text
+			third = @all_widgets["Menus"]["Third Property"].active_text
+
+			if rarity == "Rare" || rarity == "Common\\Common"
+				roll_again = nil if (first == @property_1 || first == "ANY") && (second == @property_2 || second =~ /COMMONS|RARES|ANY/)
+			elsif rarity == "Legendary"
+				roll_again = nil if (first == @property_1 || first == "ANY") && (second == @property_2 || second =~ /COMMONS|RARES|ANY/) && (third == @property_3 || third == "ANY")
+			end
+			roll_again = true if @gemstone_rarity != rarity
+			
+			roll_again = nil if @stop_rolling
+			if roll_again
+				@all_widgets["Buttons"]["Generate Gemstone"].clicked
+				true
+			else
+				@reroll_double = nil
+				@reroll_rare = nil
+				@reroll_legendary = nil
+				false
+			end
+		}
+	end
+	
+	def self.create_main_window
+		@main_window = Gtk::Window.new(:toplevel)
+		@main_window.set_keep_above(true)
+		@main_window.resize(600, 150)
+		@main_window.set_border_width(10)
+		@main_window.set_position(Gtk::Window::Position::CENTER)
+		@main_window.name = "main_window"
+		
+		@main_window.signal_connect("destroy"){
+			if @roll_id
+				GLib::Source.remove(@roll_id)
+				@roll_id = nil
+			end
+			@main_window.close
+			@main_window = nil
+			kill_script "generate-gemstone" if running? "generate-gemstone"
+		}
+		
+		@common_properties = [ "Arcane Intensity", "Binding Shot", "Blood Artist", "Blood Prism", "Boatswain's Savvy", "Bold Brawler", "Burning Blood", "Cannoneer's Savvy", "Channeler's Edge", "Consummate Professional", "Cutting Corners", "Dispulsion Ward", "Elemental Resonance", "Elementalist's Gift", "Ephemera's Extension", "Ether Flux", "Flare Resonance", "Force of Will", "Geomancer's Spite", "Grand Theft Kobold", "Green Thumb", "High Tolerance", "Immobility Veil", "Journeyman Defender", "Journeyman Tactician", "Limit Break: Blunt Weapons", "Limit Break: Brawling", "Limit Break: Edged Weapons", "Limit Break: Pole Arm Weapons", "Limit Break: Ranged Weapons", "Limit Break: Spell Aiming", "Limit Break: Thrown Weapons", "Limit Break: Two-Handed Weapons", "Limit Break: Agility", "Limit Break: Aura", "Limit Break: Constitution", "Limit Break: Dexterity", "Limit Break: Discipline", "Limit Break: Influence", "Limit Break: Intuition", "Limit Break: Logic", "Limit Break: Strength", "Limit Break: Wisdom", "Mana Prism", "Metamorphic Shield", "Mephitic Brume", "Mystic Magnification", "Navigator's Savvy", "Opportunistic Sadism", "Root Veil", "Slayer's Fortitude", "Spirit Prism", "Stamina Prism", "Storm of Rage", "Subtle Ward", "Tactical Canny", "Taste of Brutality", "Twist the Knife", "Web Veil" ]
+		
+		@regional_properties = [ "Grimswarm: Shroud Soother", "Hinterwilds: Indigestible", "Hinterwilds: Light of the Disir", "Hinterwilds: Warden of the Damned", "Moonsedge: Gift of Enlightement", "Moonsedge: Organ Enthusiast", "Temple Nelemar: Breath of the Nymph", "Temple Nelemar: Perfect Conduction", "Temple Nelemar: Trident of the Sunderer", "The Hinterwilds: Gift of Enlightement", "The Hive: Arrhythmic Gait", "The Hive: Astral Spark", "The Hive: Gift of Enlightement", "The Rift: Gift of the God-King" ]
+		
+		@rare_properties = [ "Adaptive Resistance", "Advanced Spell Shielding", "Anointed Defender", "Arcane Opus", "Bandit Bait", "Blood Boil", "Blood Siphon", "Blood Wellspring", "Chameleon Shroud", "Channeler's Epiphany", "Defensive Duelist", "Evanescent Possession", "Grace of the Battlecaster", "Greater Arcane Intensity", "Hunter's Afterimage", "Infusion of Acid", "Infusion of Cold", "Infusion of Disintegration", "Infusion of Disruption","Infusion of Heat",  "Infusion of Lightning", "Infusion of Plasma", "Infusion of Steam", "Infusion of Vacuum",  "Innate Focus", "Lost Arcanum", "Mana Wellspring", "Martial Impulse", "Master Tactician", "Relentless", "Relentless Warder", "Ripe Melon", "Rock Hound", "Serendipitous Hex", "Spirit Wellspring", "Stamina Wellspring", "Strong Back", "Sureshot", "Terror's Tribute", "Tethered Strike", "Thirst for Brutality" ]
+		
+		@legendary_properties = [ "Arcane Aegis", "Arcanist's Ascendancy", "Arcanist's Blade", "Arcanist's Will", "Charged Presence", "Chronomage Collusion", "Forbidden Arcanum", "Imaera's Balm", "Mana Shield", "Mirror Image", "Mystic Impulse", "One Shot, One Kill", "Pixie's Mischief", "Reckless Precision", "Spellblade's Fury", "Stolen Power", "Thorns of Acid", "Thorns of Cold", "Thorns of Disintegration", "Thorns of Disruption", "Thorns of Heat", "Thorns of Lightning", "Thorns of Plasma", "Thorns of Steam", "Thorns of Vacuum", "Trueshot", "Unearthly Chains", "Witchhunter's Ascendancy" ]
+		
+		@all_widgets["Menus"]["First Property"] = Gtk::ComboBoxText.new
+		menu = @all_widgets["Menus"]["First Property"]
+		menu.append_text("ANY")
+		@common_properties.each{ |option| menu.append_text(option) }
+		menu.active = 0
+		
+		@all_widgets["Menus"]["Second Property"] = Gtk::ComboBoxText.new
+		menu = @all_widgets["Menus"]["Second Property"]
+		menu.append_text("ANY")
+		menu.append_text("----------COMMONS----------")
+		@common_properties.each{ |option| menu.append_text(option) }
+		menu.append_text("----------RARES------------")
+		@rare_properties.each{ |option| menu.append_text(option) }
+		menu.active = 0
+		
+		@all_widgets["Menus"]["Third Property"] = Gtk::ComboBoxText.new
+		menu = @all_widgets["Menus"]["Third Property"]
+		menu.append_text("ANY")
+		@legendary_properties.each{ |option| menu.append_text(option) }
+		menu.active = 0
+		
+		lock_menus = [ "Lock First", "Lock Second", "Lock Third" ]
+		lock_menus.each{ |name|
+			@all_widgets["Menus"][name] = Gtk::ComboBoxText.new
+			menu = @all_widgets["Menus"][name]
+			menu.append_text("UNLOCKED")
+			menu.append_text("LOCKED")
+			menu.active = 0
+		}
+		
+		grid_names = [ "Main", "Grid-Labels", "Grid-Buttons", "Grid-Menus" ]
+		grid_names.each{ |name| @all_widgets["Grids"][name] = Gtk::Grid.new }
+		row = -1
+		@all_widgets["Grids"]["Main"].attach(@all_widgets["Grids"]["Grid-Buttons"], 0, row += 1, 1, 1)
+		@all_widgets["Grids"]["Main"].attach(@all_widgets["Grids"]["Grid-Menus"], 0, row += 1, 1, 1)
+		@all_widgets["Grids"]["Main"].attach(@all_widgets["Grids"]["Grid-Labels"], 0, row += 1, 1, 1)
+		
+		@all_widgets["Labels"]["Gemstone Stats"] = Gtk::Label.new("")
+		
+		@all_widgets["Buttons"]["Generate Gemstone"] = Gtk::Button.new("Generate Gemstone")
+		@all_widgets["Buttons"]["Roll Rare"] = Gtk::Button.new("Roll Rare")
+		@all_widgets["Buttons"]["Roll Legendary"] = Gtk::Button.new("Roll Legendary")
+		@all_widgets["Buttons"]["Stop Rolling"] = Gtk::Button.new("Stop Rolling")
+		@all_widgets["Buttons"]["Reset"] = Gtk::Button.new("Reset Rolls")
+		@all_widgets["Buttons"]["Reroll Common\\Common"] = Gtk::Button.new("Reroll Common\\Common")
+		@all_widgets["Buttons"]["Reroll Rare"] = Gtk::Button.new("Reroll Rare")
+		@all_widgets["Buttons"]["Reroll Legendary"] = Gtk::Button.new("Reroll Legendary")
+		
+		@all_widgets["Buttons"]["Roll Rare"].signal_connect("clicked"){ click_the_button("Rare") }
+		@all_widgets["Buttons"]["Roll Legendary"].signal_connect("clicked"){ click_the_button("Legendary") }
+		@all_widgets["Buttons"]["Stop Rolling"].signal_connect("clicked"){ @stop_rolling = true }
+		
+		
+		@all_widgets["Buttons"]["Reroll Common\\Common"].signal_connect("clicked"){
+			@reroll_double = true
+			click_the_button("Common\\Common")
+		}
+		
+		@all_widgets["Buttons"]["Reroll Rare"].signal_connect("clicked"){
+			@reroll_rare = true
+			click_the_button("Rare")
+		}
+		
+		@all_widgets["Buttons"]["Reroll Legendary"].signal_connect("clicked"){
+			@reroll_legendary = true
+			click_the_button("Legendary")
+		}
+		
+		@all_widgets["Buttons"]["Reset"].signal_connect("clicked"){
+			@stop_rolling = true
+			@total_number_of_rolls = 0
+			@all_widgets["Menus"]["First Property"].active = 0
+			@all_widgets["Menus"]["Second Property"].active = 0
+			@all_widgets["Menus"]["Third Property"].active = 0
+			@all_widgets["Menus"]["Lock First"].active = 0
+			@all_widgets["Menus"]["Lock Second"].active = 0
+			@all_widgets["Menus"]["Lock Third"].active = 0
+		}
+		
+		@all_widgets["Buttons"]["Generate Gemstone"].signal_connect("clicked"){
+			@total_number_of_rolls += 1
+			@all_widgets["Labels"]["Title Label"].text = "Gemstones Generated: #{@total_number_of_rolls}"
+
+			random_number = rand(1..100)
+			if random_number <= 2
+				gemstone_rarity = "Legendary"
+			elsif random_number <= 7
+				gemstone_rarity = "Rare"
+			elsif random_number <= 12
+				gemstone_rarity = "Common\\Common"
+			elsif random_number <= 32
+				gemstone_rarity = "Common\\Regional"
+			elsif random_number <= 47
+				gemstone_rarity = "Regional"
+			else
+				gemstone_rarity = "Common"
+			end
+			
+			properties = {}
+			rarity_values = {}
+			
+			common = @all_common_properties.dup
+			regional = @all_regional_properties.dup
+			rare = @all_rare_properties.dup
+			legendary = @all_legendary_properties.dup
+			
+			random_number = rand(1..3)
+			if random_number == 1
+				c_or_r = regional.sample
+			else
+				c_or_r = common.sample
+			end
+			
+			if @reroll_double
+				gemstone_rarity = "Common\\Common"
+			elsif @reroll_rare
+				gemstone_rarity = "Rare"
+				c_or_r = common.sample
+			elsif @reroll_legendary
+				gemstone_rarity = "Legendary"
+				c_or_r = common.sample
+			end
+			
+			if gemstone_rarity == "Legendary"
+				properties["One"] = c_or_r
+				properties["Two"] = rare.sample
+				properties["Three"] = legendary.sample
+			elsif gemstone_rarity == "Rare"
+				properties["One"] = c_or_r
+				properties["Two"] = rare.sample
+			elsif gemstone_rarity == "Common\\Common"
+				properties["One"] = common.sample
+				common.delete(properties["One"]) if common.include?(properties["One"])
+				properties["Two"] = common.sample
+			elsif gemstone_rarity == "Common\\Regional"
+				properties["One"] = common.sample
+				properties["Two"] = regional.sample
+			elsif gemstone_rarity == "Regional"
+				properties["One"] = regional.sample
+			elsif gemstone_rarity == "Common"
+				properties["One"] = common.sample
+			end
+			
+			if @reroll_rare || @reroll_double
+				properties["One"] = @all_widgets["Menus"]["First Property"].active_text if @all_widgets["Menus"]["Lock First"].active_text == "LOCKED"
+				properties["Two"] = @all_widgets["Menus"]["Second Property"].active_text if @all_widgets["Menus"]["Lock Second"].active_text == "LOCKED"
+			elsif @reroll_legendary
+				properties["One"] = @all_widgets["Menus"]["First Property"].active_text if @all_widgets["Menus"]["Lock First"].active_text == "LOCKED"
+				properties["Two"] = @all_widgets["Menus"]["Second Property"].active_text if @all_widgets["Menus"]["Lock Second"].active_text == "LOCKED"
+				properties["Three"] = @all_widgets["Menus"]["Third Property"].active_text if @all_widgets["Menus"]["Lock Third"].active_text == "LOCKED"
+			end
+
+			rarity_text = rarity_coloring(gemstone_rarity, true)
+			text = "#{rarity_text} GEMSTONE FOUND!\n\n"
+
+			properties.each { |property_number,property_value|
+				if @all_common_properties.include?(property_value)
+					rarity_values[property_number] = "Common"
+				elsif @all_regional_properties.include?(property_value)
+					rarity_values[property_number] = "Regional"
+				elsif @all_rare_properties.include?(property_value)
+					rarity_values[property_number] = "Rare"
+				elsif @all_legendary_properties.include?(property_value)
+					rarity_values[property_number] = "Legendary"
+				end
+				
+				if property_value == "Limit Break: [AS-boosting Skill]"
+					properties[property_number].sub!("[AS-boosting Skill]", "")
+					properties[property_number] += @limit_break_as_skills.sample
+				elsif property_value == "Limit Break: [Stat]"
+					properties[property_number].sub!("[Stat]", "")
+					properties[property_number] += @limit_break_stats.sample
+				elsif property_value =~ /(Infusion|Thorns) of \[Damage Type\]/
+					properties[property_number].sub!("[Damage Type]", "")
+					properties[property_number] += @all_damage_types.sample
+				end
+				
+				rarity_text = rarity_coloring(rarity_values[property_number], nil)
+				text += "#{rarity_text} - #{properties[property_number]}\n"
+			}
+			
+			total_months = @total_number_of_rolls / 3
+			weeks = @total_number_of_rolls % 3
+
+			years = total_months / 12
+			months = total_months % 12
+
+			time_text = "Time to get current gem:\n#{years} years, #{months} months, #{weeks} weeks\n"
+			
+			today_date = Date.today
+			future_date = (today_date >> (years * 12 + months)) + (weeks * 7)
+			formatted_date = future_date.strftime("%m/%d/%Y")
+			
+			time_text += "Future date: #{formatted_date}"
+			
+			@all_widgets["Labels"]["Subtitle Label"].markup = time_text
+
+			@all_widgets["Labels"]["Gemstone Stats"].markup = text
+			@gemstone_rarity = gemstone_rarity.dup
+			@property_1 = properties["One"].dup
+			@property_2 = properties["Two"].dup
+			@property_3 = properties["Three"].dup
+		}
+
+		column = -1
+		@all_widgets["Grids"]["Grid-Buttons"].attach(@all_widgets["Buttons"]["Generate Gemstone"], column += 1, 0, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(Gtk::Label.new("     "), column += 1, 0, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(@all_widgets["Buttons"]["Roll Rare"], column += 1, 0, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(Gtk::Label.new("     "), column += 1, 0, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(@all_widgets["Buttons"]["Roll Legendary"], column += 1, 0, 1, 1)
+		@all_widgets["Grids"]["Grid-Labels"].attach(@all_widgets["Labels"]["Gemstone Stats"], 0, 0, 1, 1)
+		
+		column = -1
+		@all_widgets["Grids"]["Grid-Buttons"].attach(@all_widgets["Buttons"]["Stop Rolling"], column += 1, 1, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(Gtk::Label.new("     "), column += 1, 1, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(@all_widgets["Buttons"]["Reset"], column += 1, 1, 1, 1)
+
+		column = -1
+		@all_widgets["Grids"]["Grid-Buttons"].attach(@all_widgets["Buttons"]["Reroll Common\\Common"], column += 1, 2, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(Gtk::Label.new("     "), column += 1, 1, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(@all_widgets["Buttons"]["Reroll Rare"], column += 1, 2, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(Gtk::Label.new("     "), column += 1, 1, 1, 1)
+		@all_widgets["Grids"]["Grid-Buttons"].attach(@all_widgets["Buttons"]["Reroll Legendary"], column += 1, 2, 1, 1)
+		
+		column = -1
+		@all_widgets["Grids"]["Grid-Menus"].attach(@all_widgets["Menus"]["First Property"], column += 1, 0, 1, 1)
+		@all_widgets["Grids"]["Grid-Menus"].attach(@all_widgets["Menus"]["Second Property"], column += 1, 0, 1, 1)
+		@all_widgets["Grids"]["Grid-Menus"].attach(@all_widgets["Menus"]["Third Property"], column += 1, 0, 1, 1)
+		
+		column = -1
+		@all_widgets["Grids"]["Grid-Menus"].attach(@all_widgets["Menus"]["Lock First"], column += 1, 1, 1, 1)
+		@all_widgets["Grids"]["Grid-Menus"].attach(@all_widgets["Menus"]["Lock Second"], column += 1, 1, 1, 1)
+		@all_widgets["Grids"]["Grid-Menus"].attach(@all_widgets["Menus"]["Lock Third"], column += 1, 1, 1, 1)
+		
+		header = Gtk::HeaderBar.new
+		header.set_name("main_header")
+		header.show_close_button = true
+		header_box = Gtk::Box.new(:vertical, 0)
+		@all_widgets["Labels"]["Title Label"] = Gtk::Label.new("Gemstones Generated: ")
+		@all_widgets["Labels"]["Subtitle Label"] = Gtk::Label.new("Time to get current gem:\n")
+		header_box.pack_start(@all_widgets["Labels"]["Title Label"], expand: false, fill: false, padding: 0)
+		header_box.pack_start(@all_widgets["Labels"]["Subtitle Label"], expand: false, fill: false, padding: 0)
+		header_box.show_all
+		header.set_custom_title(header_box)
+		@main_window.titlebar = header
+		
+		css = <<-CSS
+			#main_window,
+			#main_window * {
+				background-image: none;
+				background-color: #2e3440;
+				color: #d8dee9;
+				border: none;
+				margin: 0;
+				box-shadow: none;
+			}
+			
+			#main_header,
+			#main_header:backdrop,
+			#main_header:focus,
+			#main_header:active,
+			#main_header.titlebar,
+			#main_header.titlebar:backdrop{
+				background-color: #2e3440;
+				color: #2e3440;
+				font-weight: bold;
+				border-radius: 0px;
+				padding: 0px;
+			}
+			
+			  #main_window button{
+				background-color: #88c0d0;
+				color: black;
+				border-radius: 2px;
+				padding: 2px;
+			}
+
+			#main_window label{
+				background-image: none;
+				color: #d8dee9;
+				border-radius: 0px;
+				padding: 0px;
+				font-family: "Courier New";
+				font-size: 12pt;
+			}
+		CSS
+		
+		provider = Gtk::CssProvider.new
+		provider.load(data: css)
+		Gtk::StyleContext.add_provider_for_screen(
+		  Gdk::Screen.default,
+		  provider,
+		  Gtk::StyleProvider::PRIORITY_APPLICATION
+		)
+		
+		@all_widgets["Labels"].each{ |_,label| label.use_markup = true }
+
+		@main_window.add(@all_widgets["Grids"]["Main"])
+		@main_window.show_all
+	end
+	
+	before_dying{ @main_window.close if @main_window }
+end
+
+Gtk.queue { GenerateGemstoneMain.create_main_window }
+
+sleep

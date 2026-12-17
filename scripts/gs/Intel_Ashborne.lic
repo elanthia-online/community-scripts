@@ -1,0 +1,12 @@
+=begin
+author: NecroDeus
+game: Gemstone
+version: 0.7.1
+tags: hunting, ashborne, compatibility
+
+Recent updates (2026-09-08):
+Ashborne 0.7.1 includes its Intel worker. This compatibility notice prevents
+old autostart entries from running a second worker. No separate Intel download
+is required with the new Ashborne.
+=end
+respond "Ashborne 0.7.1 has Intel built in. Remove intel_ashborne from autostart; start ;ashborne instead."

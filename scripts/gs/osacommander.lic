@@ -1,0 +1,4867 @@
+=begin
+	   OSACommander Version: '4.1.10 (November 7, 2026)
+	
+	   Usage: 
+	
+	   ;osacommander info <ship type>                       Will gather your ship info and save your current ship type
+	   ;osacommander crew                                   Will display commands for auto crew login
+	   ;osacommander begin                                  Will go to bank to withdrawl silvers retrieve your ship and get underway
+	   ;osacommander undead                                 Orders crew to start undead combat scripts
+	   ;osacommander bless                                  Will begin a blessing sequence for your crew
+	   ;osacommander start                                  Orders crew to start combat scripts
+	   ;osacommander end                                    Orders crew to begin end sequence after enemy ship is cleared
+	   ;osacommander stop                                   Orders crew to stop all combat scripts and resets ship boarding settings
+	   ;osacommander exit                                   Orders crew to attention and to exit game
+	   ;osacommander pause                                  Pauses crew combat scripts
+	   ;osacommander setup                                  Opens Setup Menu For Commander
+	   ;osacommander unpause                                Unpauses crew combat scripts
+	   ;osacommander sheath                                 Orders crew to sheath thier weapons
+	   ;osacommander testcon <crew member>                  Orders a crew member to respond. For testing thier settings and connection
+	   ;osacommander kick <crew member                      Commands a crew member to depart from duty
+	   ;osacommander unkick <crew member                    Commands a crew member to return to duty
+	   ;osacommander muster                                 Takes a roll call of your crew members
+	   ;osacommander muster count                           Will determine who present is not of the ships company
+	   ;osacommander broadcast                              This will look ocean and broadcast the ships location and accept or decline any request to join
+	   ;osacommander summon                                 Call your crew to your location, they will then salute and join your group
+	   ;osacommander underway                               Orders crew to get ship underway
+	   ;osacommander repairs                                Orders crew to do repairs
+	   ;osacommander return                                 Turns off detection and returns to port, also does broadcast to set location and bring on new crew
+	   ;osacommander bread                                  Medical Officer will make mana bread and share it with everyone with Groupspellup checked
+	   ;osacommander spells                                 Orders crew to begin spellups
+	   ;osacommander spellup                                Orders crew to perform a mana spellup
+	   ;osacommander spellup <name>                         Orders crew to spellup a specific individual
+	   ;osacommander silvers                                Orders crew to give all silvers to the commander
+	   ;osacommander status                                 Orders crew to display status info in crew chat
+	   ;osacommander resource                               Orders crew to display resource info in crew chat
+	   ;osacommander gemstone                               Orders crew to display gemstone info in crew chat
+	   ;osacommander task                                   Orders crew to turn in and get new tasks
+	   ;osacommander task count                             Will determine who hasn't rogered up
+	   ;osacommander sell                                   Orders crew to sell thier loot and return when finished
+	   ;osacommander reset                                  Orders crew to reset osacrew scripts
+	   ;osacommander update <scriptname>                    Orders crew to update a script
+	   ;osacommander detection on/off                       Turns on or off your enemy ship detection
+	   ;osacommander cleanup on/off                         Turns on or off detection of the death of the Captain for straggler cleanup
+	   ;osacommander cleanup                                Begins the cleanup process
+	   ;osacommander scripted on/off                        Turns on or off acceptance of outside scripted crew members
+	   ;osacommander noscript on/off                        Turns on or off a pause for non-scripting members of crew to do tasks and deposit silver
+	   ;osacommander poaching on/off                        Turns on or off the anti-poaching feature for you and your crew. 
+	   ;osacommander checkversion                           Checks the version of all scripts for you and your crew members
+	   ;osacommander combat                                 Tells entire crew to start OSACombat.
+	   ;osacommander combat <name>                          Tells a specific crew member to start OSACombat.
+	   ;osacommander loot <name>                            Tells a specific crew member to turn on looting and the rest to turn off looting.
+	   ;osacommander help                                   Shows this list of commands
+	   ;osacommander checkpoint                             Shows the saved encounter checkpoint (stage, enemy ship and how long ago)
+	   ;osacommander resume                                 Continues the current encounter from its last saved checkpoint
+	   ;osacommander resume force                           Resumes even if the checkpoint is more than 30 minutes old
+	   osacommander setup|help|checkpoint                   (no semicolon) Same commands, typed while osacommander is running
+	
+	   This is the OSA Commander script. It is ran from your ship captain to give orders to the crew. 
+	   Enjoy 
+	
+	   ~Peggyanne 
+	 PS: feel free to send me any bugs via discord Bait#4376 and I'll try my best to fix them.
+	 
+	 Change Log:
+	 
+        September 20, 2026 - Sever spellup now does the same prep as a normal spellup first: armor adjustments, mana
+                             spellup when needed, self ewaggle and armor specializations. Added a Mana Spellup
+                             Threshold (minutes, default 60) in place of the old fixed check.
+        September 28, 2026 - Sever spellup no longer announces completion early. Task Complete reports are collected
+                             by a listener, counted once per mustered crew member, with a 10 minute limit and a
+                             running "x/y - waiting on" count.
+           October 2, 2026 - Every Task Complete wait shares one script-long listener with the running count, and
+                             names who never reported on a timeout. The commander's own sever spellup runs alongside
+                             the crew's.
+           October 4, 2026 - Setup-window methods renamed to commander_* so the OSA scripts stop overwriting each
+                             other's windows.
+          October 10, 2026 - Every method shared with another OSA script now has a commander_ prefix (one shared Ruby
+                             namespace), so osacrew's copies no longer replace osacommander's. Saves refresh the
+                             in-memory settings.
+          October 11, 2026 - The exit recite reads the ship name from osacommander's settings.
+          October 25, 2026 - A task round starts when the order is sent, so waits no longer count the last round's
+                             reports. Added encounter checkpoints (1 Detected to 10 Stats, S Sunk) with ;osacommander
+                             checkpoint, resume and resume force; steps that must not repeat are guarded. setup, help
+                             and checkpoint can be typed without a semicolon.
+          October 28, 2026 - Fixed weapon blesses never running before undead encounters and granting a crew request
+                             erroring. Anchor and sails retry after roundtime, and ShowRoomID is only turned off when
+                             no other OSA script needs it. Sever checks the muster first and shows the running count
+                             while the commander casts.
+          October 31, 2026 - Ship mapping is one table (COMMANDER_SHIPS): only your ship is tagged and moves go by
+                             room number. Cleanup reworked: sweep the enemy ship room by room (fight, loot, listen),
+                             then walk your ship pausing 1.5 seconds a room for hidden pirates, with an ambush watcher
+                             and a 10 sweep limit.
+          November 1, 2026 - Fixed the end-of-encounter spellup never happening (it read a stale saved average); it
+                             now uses your current spells, runs with one crew member or more, spells you up yourself
+                             when solo, and reports the average either way. Keep Ship From Being Stowed clears no_stow
+                             even if the move is cut short.
+          November 7, 2026 - Replaced the deprecated calls Lich warns about (percentmana, stance, maxhealth,
+                             maxmana, maxstamina, maxspirit and the bare health/mana/stamina/spirit) with their
+                             Char. versions.
+=end 
+
+def commander_load_yaml_file(path)
+	return {} unless File.exist?(path)
+	raw = File.read(path)
+	return {} if raw.strip.empty?
+	(YAML.safe_load(raw, permitted_classes: [Time, Symbol], aliases: true) || {}).transform_keys(&:to_s)
+rescue StandardError
+	{}
+end
+
+def commander_osacommander_data
+	commander_load_yaml_file(File.join(DATA_DIR, XMLData.game, Char.name, "osacommander.yaml"))
+end
+
+def commander_osacrew_data
+	commander_load_yaml_file(File.join(DATA_DIR, XMLData.game, Char.name, "osacrew.yaml"))
+end
+
+def commander_osacombat_data
+	commander_load_yaml_file(File.join(DATA_DIR, XMLData.game, Char.name, "osacombat.yaml"))
+end
+
+def sail2_data
+	commander_load_yaml_file(File.join(DATA_DIR, XMLData.game, Char.name, "sail2.yaml"))
+end
+
+def commander_save_to_commander(key, value, push: false)
+	self.class.commander_save_to_commander(key, value, push: push)
+	@commander_data = self.class.commander_osacommander_data
+end
+
+def commander_save_to_crew(key, value, push: false)
+	self.class.commander_save_to_crew(key, value, push: push)
+	@crew_data = self.class.commander_osacrew_data
+end
+
+def commander_save_to_combat(key, value, push: false)
+	self.class.commander_save_to_combat(key, value, push: push)
+	@combat_data[key.to_s] = self.class.commander_osacombat_data[key.to_s] if @combat_data.is_a?(Hash)
+end
+
+def commander_lnet_crew(msg)
+	crew_channel = commander_osacrew_data["crew"]
+	if crew_channel.nil? || crew_channel.strip.empty?
+		respond "--- OSACommander: Crew channel is not defined. Please run ;osacrew setup and set your Crew Channel before continuing."
+		return
+	end
+	# Every crew order (except mana requests) starts a new Task Complete round. Stamped here, at
+	# send time, so a commander_task_complete called right after this can't count reports left
+	# over from the previous round.
+	$osa_task_round_start = Time.now unless msg.to_s =~ /^I Need .* Mana!/
+	LNet.send_message(attr = { 'type' => 'channel', 'channel' => crew_channel }, msg)
+end
+
+# Checks for required scripts and prompts the user to download any that are missing.
+# deps is an array of hashes: [{ name: 'scriptname', author: 'author' }, ...]
+def commander_check_dependencies(script_label, deps)
+	deps.each do |dep|
+		next if Script.exists?(dep[:name])
+		respond ""
+		respond " =========================================================="
+		respond "  #{script_label} requires: #{dep[:name]}"
+		respond "  This script could not be found in your script folder."
+		respond " =========================================================="
+		respond "  Would you like to download it now?"
+		respond "    1. Yes - download #{dep[:name]} and continue"
+		respond "    2. No  - exit (#{script_label} cannot run without it)"
+		respond " =========================================================="
+		respond "  Please select an option - ;send <#>"
+		respond ""
+		clear
+		answer = nil
+		answer = get until answer.to_s.strip =~ /^[12]$/
+		if answer.strip == "1"
+			respond "  Downloading #{dep[:name]}..."
+			args = ["download", dep[:name]]
+			args << "--author=#{dep[:author]}" if dep[:author]
+			start_script("repository", args)
+			wait_until { !running?("repository") }
+			respond "  Download complete."
+			respond ""
+		else
+			respond "  Very well. Please restart #{script_label} once you have #{dep[:name]} installed."
+			exit
+		end
+	end
+end
+
+def commander_help_display
+	respond ""
+	respond "   OSACommander Version: #{@commander_data["commanderversion"]}"
+	respond ""
+	respond "   Usage: "
+	respond ""
+	respond "   ;osacommander info <ship type>                       Will gather your ship info and save your current ship type"
+	respond "   ;osacommander crew                                   Will display commands for auto crew login"
+	respond "   ;osacommander begin                                  Will go to bank to withdrawl silvers retrieve your ship and get underway"
+	respond "   ;osacommander undead                                 Orders crew to start undead combat scripts"
+	respond "   ;osacommander bless                                  Will begin a blessing sequence for your crew"
+	respond "   ;osacommander start                                  Orders crew to start combat scripts"
+	respond "   ;osacommander end                                    Orders crew to begin end sequence after enemy ship is cleared"
+	respond "   ;osacommander stop                                   Orders crew to stop all combat scripts and resets ship boarding settings"
+	respond "   ;osacommander exit                                   Orders crew to attention and to exit game"
+	respond "   ;osacommander pause                                  Pauses crew combat scripts"
+	respond "   ;osacommander setup                                  Opens setup menu for commander"
+	respond "   ;osacommander unpause                                Unpauses crew combat scripts"
+	respond "   ;osacommander sheath                                 Orders crew to sheath thier weapons"
+	respond "   ;osacommander testcon <crew member>                  Orders a crew member to respond. For testing thier settings and connection"
+	respond "   ;osacommander kick <crew member                      Commands a crew member to depart from duty"
+	respond "   ;osacommander unkick <crew member                    Commands a crew member to return to duty"
+	respond "   ;osacommander muster                                 Takes a roll call of your crew members"
+	respond "   ;osacommander muster count                           Will determine who present is not of the ships company"
+	respond "   ;osacommander broadcast                              This will look ocean and broadcast the ships location and accept or decline any request to join"
+	respond "   ;osacommander summon                                 Call your crew to your location, they will then salute and join your group"
+	respond "   ;osacommander underway                               Orders crew to get ship underway"
+	respond "   ;osacommander repairs                                Orders crew to do repairs"
+	respond "   ;osacommander return                                 Turns off detection and returns to port, also does broadcast to set location and bring on new crew"
+	respond "   ;osacommander bread                                  Medical Officer will make mana bread and share it with everyone with Groupspellup checked"
+	respond "   ;osacommander spells                                 Orders crew to begin spellups"
+	respond "   ;osacommander spellup                                Orders crew to perform a mana spellup"
+	respond "   ;osacommander spellup <name>                         Orders crew to spellup a specific individual"
+	respond "   ;osacommander silvers                                Orders crew to give all silvers to the commander"
+	respond "   ;osacommander status                                 Orders crew to display status info in crew chat"
+	respond "   ;osacommander resource                               Orders crew to display resource info in crew chat"
+	respond "   ;osacommander gemstone                               Orders crew to display gemstone info in crew chat"
+	respond "   ;osacommander task                                   Orders crew to turn in and get new tasks"
+	respond "   ;osacommander task count                             Will determine who hasn't rogered up"
+	respond "   ;osacommander sell                                   Orders crew to sell thier loot and return when finished"
+	respond "   ;osacommander reset                                  Orders crew to reset osacrew scripts"
+	respond "   ;osacommander update <scriptname>                    Orders crew to update a script"
+	respond "   ;osacommander detection on/off                       Turns on or off your enemy ship detection"
+	respond "   ;osacommander cleanup on/off                         Turns on or off detection of the death of the Captain for straggler cleanup"
+	respond "   ;osacommander cleanup                                Begins the cleanup process"
+	respond "   ;osacommander scripted on/off                        Turns on or off acceptance of outside scripted crew members"
+	respond "   ;osacommander noscript on/off                        Turns on or off a pause for non-scripting members of crew to do tasks and deposit silver"
+	respond "   ;osacommander poaching on/off                        Turns on or off the anti-poaching feature for you and your crew."
+	respond "   ;osacommander checkversion                           Checks the version of all scripts for you and your crew members"
+	respond "   ;osacommander combat                                 Tells entire crew to start OSACombat."
+	respond "   ;osacommander combat <name>                          Tells a specific crew member to start OSACombat."
+	respond "   ;osacommander loot <name>                            Tells a specific crew member to turn on looting and the rest to turn off looting."
+	respond "   ;osacommander help                                   Shows this list of commands"
+	respond "   ;osacommander checkpoint                             Shows the saved encounter checkpoint (stage, enemy ship and how long ago)"
+	respond "   ;osacommander resume                                 Continues the current encounter from its last saved checkpoint"
+	respond "   ;osacommander resume force                           Resumes even if the checkpoint is more than 30 minutes old"
+	respond "   osacommander setup|help|checkpoint                   (no semicolon) Same commands, typed while osacommander is running"
+	respond ""
+	respond "   Encounter checkpoints: 1 Detected, 2 Approach, 3 Boarded, 4 Cleanup, 5 Repairs, 6 Treasure, 7 Raze,"
+	respond "   8 Sell, 9 Crew Share, 10 Stats, S Sunk (cannon sinking). The checkpoint clears when the encounter"
+	respond "   stats are shown, after a cannon sinking, or with ;osacommander stop."
+	respond ""
+	respond "   This is the OSA Commander script. It is ran from your ship captain to give orders to the crew. "
+	respond "   Enjoy "
+	respond ""
+	respond "   ~Peggyanne "
+	respond " PS: feel free to send me any bugs via discord Bait#4376 and I'll try my best to fix them. "
+	respond ""
+	respond "   Change Log Available Via ;repo info osacommander "
+	respond ""
+		exit
+end
+
+#================ Ship Layouts ================
+
+# Every ship type in one place (the same table osacrew uses): room range, mast count, each role's
+# room and the repair order. Ships of one type share room numbers, so these never change.
+COMMANDER_SHIPS = {
+	"sloop" => {
+		range: 29038..29042, masts: 1,
+		rooms: {
+			"cargo_hold" => 29039,
+			"main_deck" => 29038,
+			"main_mast" => 29038,
+			"crows_nest" => 29040,
+			"helm" => 29041,
+			"captains_quarters" => 29042,
+			"main_cannon" => 29038
+		},
+		repair_order: ["main_deck", "cargo_hold", "crows_nest", "helm", "captains_quarters"]
+	},
+	"brigantine" => {
+		range: 30140..30147, masts: 2,
+		rooms: {
+			"cargo_hold" => 30145,
+			"main_deck" => 30142,
+			"main_mast" => 30142,
+			"forward_deck" => 30144,
+			"crows_nest" => 30143,
+			"mess_hall" => 30147,
+			"crew_quarters" => 30146,
+			"helm" => 30141,
+			"captains_quarters" => 30140,
+			"forward_mast" => 30144,
+			"main_cannon" => 30142,
+			"forward_cannon" => 30144
+		},
+		repair_order: ["forward_deck", "main_deck", "crows_nest", "cargo_hold", "mess_hall", "crew_quarters", "helm", "captains_quarters"]
+	},
+	"carrack" => {
+		range: 30119..30127, masts: 2,
+		rooms: {
+			"cargo_hold" => 30125,
+			"main_deck" => 30119,
+			"main_mast" => 30119,
+			"forward_deck" => 30121,
+			"forward_mast" => 30121,
+			"bow" => 30122,
+			"crows_nest" => 30123,
+			"mess_hall" => 30127,
+			"crew_quarters" => 30126,
+			"helm" => 30120,
+			"captains_quarters" => 30124,
+			"main_cannon" => 30119,
+			"forward_cannon" => 30121
+		},
+		repair_order: ["bow", "forward_deck", "crows_nest", "main_deck", "mess_hall", "cargo_hold", "crew_quarters", "helm", "captains_quarters"]
+	},
+	"galleon" => {
+		range: 30176..30186, masts: 2,
+		rooms: {
+			"cargo_hold" => 30182,
+			"main_deck" => 30176,
+			"main_mast" => 30176,
+			"forward_deck" => 30177,
+			"forward_mast" => 30177,
+			"bow" => 30178,
+			"crows_nest" => 30181,
+			"social_room" => 30185,
+			"mess_hall" => 30184,
+			"crew_quarters" => 30183,
+			"helm" => 30179,
+			"captains_quarters" => 30180,
+			"main_cannon" => 30176,
+			"forward_cannon" => 30177
+		},
+		repair_order: ["bow", "forward_deck", "crows_nest", "main_deck", "social_room", "mess_hall", "cargo_hold", "crew_quarters", "helm", "captains_quarters"]
+	},
+	"frigate" => {
+		range: 30166..30175, masts: 2,
+		rooms: {
+			"cargo_hold" => 30167,
+			"main_deck" => 30166,
+			"main_mast" => 30166,
+			"forward_deck" => 30171,
+			"forward_mast" => 30171,
+			"bow" => 30172,
+			"crows_nest" => 30173,
+			"social_room" => 30170,
+			"mess_hall" => 30169,
+			"crew_quarters" => 30168,
+			"helm" => 30174,
+			"captains_quarters" => 30175,
+			"main_cannon" => 30166,
+			"forward_cannon" => 30171
+		},
+		repair_order: ["bow", "forward_deck", "crows_nest", "main_deck", "social_room", "mess_hall", "cargo_hold", "crew_quarters", "helm", "captains_quarters"]
+	},
+	"man o' war" => {
+		range: 30128..30139, masts: 3,
+		rooms: {
+			"cargo_hold" => 30136,
+			"main_deck" => 30130,
+			"main_mast" => 30130,
+			"mid_deck" => 30131,
+			"mid_mast" => 30131,
+			"forward_deck" => 30132,
+			"forward_mast" => 30132,
+			"bow" => 30133,
+			"crows_nest" => 30135,
+			"forward_crows_nest" => 30134,
+			"social_room" => 30139,
+			"mess_hall" => 30138,
+			"crew_quarters" => 30137,
+			"helm" => 30128,
+			"captains_quarters" => 30129,
+			"main_cannon" => 30130,
+			"mid_cannon" => 30131,
+			"forward_cannon" => 30132
+		},
+		repair_order: ["bow", "forward_crows_nest", "forward_deck", "mid_deck", "crows_nest", "main_deck", "social_room", "mess_hall", "cargo_hold", "crew_quarters", "helm", "captains_quarters"]
+	}
+}
+
+# Enemy ship rooms (all six layouts, since you don't know which you will board). Unchanged from before.
+COMMANDER_ENEMY_SHIP_ROOMS = {
+	"sloop" => { "enemy_cargo_hold" => 30790, "enemy_main_deck" => 30787, "enemy_crows_nest" => 30791, "enemy_helm" => 30788, "enemy_quarters" => 30789 },
+	"brigantine" => { "enemy_cargo_hold" => 30795, "enemy_main_deck" => 30792, "enemy_forward_deck" => 30797, "enemy_crows_nest" => 30796, "enemy_helm" => 30793, "enemy_quarters" => 30794 },
+	"carrack" => { "enemy_cargo_hold" => 30269, "enemy_main_deck" => 30266, "enemy_forward_deck" => 30271, "enemy_bow" => 30272, "enemy_crows_nest" => 30270, "enemy_helm" => 30267, "enemy_quarters" => 30268 },
+	"galleon" => { "enemy_cargo_hold" => 30801, "enemy_main_deck" => 30798, "enemy_forward_deck" => 30803, "enemy_bow" => 30804, "enemy_crows_nest" => 30802, "enemy_helm" => 30799, "enemy_quarters" => 30800 },
+	"frigate" => { "enemy_cargo_hold" => 30808, "enemy_main_deck" => 30805, "enemy_forward_deck" => 30810, "enemy_crows_nest" => 30809, "enemy_helm" => 30806, "enemy_quarters" => 30807 },
+	"man o' war" => { "enemy_cargo_hold" => 30781, "enemy_main_deck" => 30778, "enemy_mid_deck" => 30783, "enemy_forward_deck" => 30786, "enemy_bow" => 30784, "enemy_crows_nest" => 30782, "enemy_forward_crows_nest" => 30785, "enemy_helm" => 30779, "enemy_quarters" => 30780 }
+}
+
+# Which ship type a room number belongs to, or nil.
+def commander_ship_kind_at(room_id)
+	id = room_id.to_i
+	COMMANDER_SHIPS.each { |kind, ship| return kind if ship[:range].include?(id) }
+	nil
+end
+
+# The ship we are on, from the room number; ashore it is the last ship mapped, then your own
+# ship type from ;osacommander info.
+def commander_current_ship_kind
+	commander_ship_kind_at(Room.current&.id) || @commander_mapped_ship || @commander_data["commander_ship_type"].to_s.downcase
+end
+
+# Tags the rooms of the ship you are on (and the enemy ship rooms), links its main deck to the
+# enemy decks over the gangplank, and saves ship_type / ship_map to osacrew.yaml (repairs and
+# cleanup read ship_map). Returns at once if this ship is already mapped. Returns the ship type.
+def commander_map_ship
+	commander_map_enemy_ships
+	kind = commander_current_ship_kind
+	ship = COMMANDER_SHIPS[kind]
+	return kind unless ship
+	if @commander_mapped_ship != kind
+		ship[:rooms].each do |tag, id|
+			Room[id].tags.push(tag) unless Room[id].tags.include?(tag)
+		end
+		main = Room[ship[:rooms]["main_deck"]]
+		COMMANDER_ENEMY_SHIP_ROOMS.each_value do |rooms|
+			enemy_main = rooms["enemy_main_deck"].to_s
+			next unless main.wayto[enemy_main].nil?
+			main.wayto[enemy_main] = StringProc.new("fput \"push gang\";fput \"go gang\"")
+			main.timeto[enemy_main] = 0.2
+		end
+		@commander_mapped_ship = kind
+	end
+	# Only saved while aboard, and only once per ship (osacrew writes the same values)
+	if commander_ship_kind_at(Room.current&.id) == kind && @commander_saved_ship != kind
+		@commander_saved_ship = kind
+		crew = commander_osacrew_data
+		commander_save_to_crew("ship_type", kind) if crew["ship_type"] != kind
+		commander_save_to_crew("ship_map", ship[:repair_order]) if crew["ship_map"] != ship[:repair_order]
+	end
+	kind
+end
+
+def commander_map_enemy_ships
+	return if @commander_enemy_ships_mapped
+	COMMANDER_ENEMY_SHIP_ROOMS.each_value do |rooms|
+		rooms.each do |tag, id|
+			Room[id].tags.push(tag) unless Room[id].tags.include?(tag)
+		end
+	end
+	@commander_enemy_ships_mapped = true
+end
+
+# Walks to a role on the ship you are on (commander_go("helm")), by room number so go2 can't pick
+# the same tag on another ship. Enemy rooms still go by tag. If this ship has no such room it says
+# so and stays put. Returns false when it could not go.
+def commander_go(tag)
+	tag = tag.to_s
+	kind = commander_map_ship
+	ship = COMMANDER_SHIPS[kind]
+	if tag.start_with?("enemy_") || ship.nil?
+		return true if Room.current&.tags.to_a.include?(tag)
+		start_script("go2", [tag])
+		wait_while { running?("go2") }
+		return true
+	end
+	room_id = ship[:rooms][tag]
+	if room_id.nil?
+		respond "--- OSACommander: This #{kind.split(" ").map(&:capitalize).join(" ")} has no #{tag.tr("_", " ")}."
+		return false
+	end
+	return true if Room.current&.id.to_i == room_id
+	start_script("go2", [room_id.to_s])
+	wait_while { running?("go2") }
+	true
+end
+
+def commander_map_gangplank
+	ship = COMMANDER_SHIPS[@commander_data["commander_ship_type"].to_s.downcase]
+	plank = commander_osacrew_data["gangplank"]
+	return if ship.nil? || plank.nil? || Room[plank].nil?
+	main_id = ship[:rooms]["main_deck"]
+	Room[plank].wayto[main_id.to_s] = StringProc.new("gangplank = GameObj.loot.find{|o| o.noun == \"gangplank\" }.id;if !gangplank.nil?;fput \"go #\#{gangplank}\";else;ship = GameObj.loot.find{|o| o.noun =~ /sloop|brigantine|carrack|frigate|galleon|^man/ }.id; if !ship.nil?;fput \"go #\#{ship}\";else;echo \"Couldnt find gangplank or ship\";end;end;")
+	Room[plank].timeto[main_id.to_s] = 0.2
+	Room[main_id].wayto[plank.to_s] = StringProc.new("fput \"push gang\";fput \"go gang\"")
+	Room[main_id].timeto[plank.to_s] = 0.2
+end
+
+def commander_clear_gangplank
+	plank = commander_osacrew_data["gangplank"]
+	return if plank.nil? || Room[plank].nil?
+	COMMANDER_SHIPS.each_value do |ship|
+		main_id = ship[:rooms]["main_deck"]
+		Room[plank].wayto.delete(main_id.to_s)
+		Room[plank].timeto.delete(main_id.to_s)
+		Room[main_id].wayto.delete(plank.to_s)
+		Room[main_id].timeto.delete(plank.to_s)
+	end
+end
+
+
+# Shipboard movement: each one walks to that room on the ship you are on (see commander_go).
+def commander_cargo_hold; commander_go("cargo_hold"); end
+def commander_main_deck; commander_go("main_deck"); end
+def commander_mid_deck; commander_go("mid_deck"); end
+def commander_forward_deck; commander_go("forward_deck"); end
+def commander_bow; commander_go("bow"); end
+def commander_crows_nest; commander_go("crows_nest"); end
+def commander_forward_crows_nest; commander_go("forward_crows_nest"); end
+def commander_social_room; commander_go("social_room"); end
+def commander_mess_hall; commander_go("mess_hall"); end
+def commander_crew_quarters; commander_go("crew_quarters"); end
+def commander_helm; commander_go("helm"); end
+def commander_captains_quarters; commander_go("captains_quarters"); end
+def commander_enemy_cargo_hold; commander_go("enemy_cargo_hold"); end
+def commander_enemy_main_deck; commander_go("enemy_main_deck"); end
+def commander_enemy_mid_deck; commander_go("enemy_mid_deck"); end
+def commander_enemy_forward_deck; commander_go("enemy_forward_deck"); end
+def commander_enemy_bow; commander_go("enemy_bow"); end
+def commander_enemy_crows_nest; commander_go("enemy_crows_nest"); end
+def commander_enemy_forward_crows_nest; commander_go("enemy_forward_crows_nest"); end
+def commander_enemy_helm; commander_go("enemy_helm"); end
+def commander_enemy_quarters; commander_go("enemy_quarters"); end
+
+def determine_to_engage
+	@enemy_type_list = Array.new
+	@enemy_ship_list = Array.new
+	@enemy_cannon_list = Array.new
+	@enemy_type_list.push ("pirate") if @commander_data["enemy_pirate"]
+	@enemy_type_list.push ("krolvin") if @commander_data["enemy_krolvin"]
+	@enemy_type_list.push ("undead") if @commander_data["enemy_undead"]
+	@enemy_ship_list.push ("Sloop") if @commander_data["board_sloop"]
+	@enemy_ship_list.push ("Brigantine") if @commander_data["board_brigantine"]
+	@enemy_ship_list.push ("Carrack") if @commander_data["board_carrack"]
+	@enemy_ship_list.push ("Galleon") if @commander_data["board_galleon"]
+	@enemy_ship_list.push ("Frigate") if @commander_data["board_frigate"]
+	@enemy_ship_list.push ("Man O\' War") if @commander_data["board_man"]
+	@enemy_cannon_list.push ("Sloop") if @commander_data["fire_sloop"]
+	@enemy_cannon_list.push ("Brigantine") if @commander_data["fire_brigantine"]
+	@enemy_cannon_list.push ("Carrack") if @commander_data["fire_carrack"]
+	@enemy_cannon_list.push ("Galleon") if @commander_data["fire_galleon"]
+	@enemy_cannon_list.push ("Frigate") if @commander_data["fire_frigate"]
+	@enemy_cannon_list.push ("Man O\' War") if @commander_data["fire_man"]
+	if (@enemy_type_list.include? commander_osacrew_data["enemy_type"]) and (@enemy_ship_list.include? @commander_data["enemy_ship_type"])
+		commander_save_to_commander("engage", true, push: false)
+	else
+		commander_save_to_commander("engage", false, push: false)
+	end
+	if (@enemy_cannon_list.include? @commander_data["enemy_ship_type"])
+		commander_save_to_commander("cannon_engage", true, push: false)
+	else
+		commander_save_to_commander("cannon_engage", false, push: false)
+	end
+end
+
+def commander_vessel_messaging
+	waitrt?
+	@ph_vessel_messaging = rand(1..11)
+	if @ph_vessel_messaging == 1
+		fput "yell We Are Engaging A #{commander_osacrew_data["enemy_type"]} Vessel, All Hands Man Your Battlestations!"
+	elsif @ph_vessel_messaging == 2
+		fput "yell Surface Contact, Port Side, Bearing #{"%03d" % rand(225..315)}, #{commander_osacrew_data["enemy_type"]} Vessel Inbound!"
+	elsif @ph_vessel_messaging == 3
+		fput "yell Surface Contact, Starboard Side, Bearing #{"%03d" % rand(46..135)}, #{commander_osacrew_data["enemy_type"]} Vessel Inbound!"
+	elsif @ph_vessel_messaging == 4
+		fput "yell Surface Contact, Dead Ahead, Bearing #{"%03d" % rand(0..45)}, #{commander_osacrew_data["enemy_type"]} Vessel Inbound!"
+	elsif @ph_vessel_messaging == 5
+		fput "yell Surface Contact, Dead Ahead, Bearing #{"%03d" % rand(316..359)}, #{commander_osacrew_data["enemy_type"]} Vessel Inbound!"	
+	elsif @ph_vessel_messaging == 6
+		fput "yell Surface Contact, Dead Astern, Bearing #{"%03d" % rand(136..224)}, #{commander_osacrew_data["enemy_type"]} Vessel Inbound!"
+	elsif @ph_vessel_messaging == 7
+		fput "yell Cannon Fire Inbound, Brace For Shock!"
+		fput "yell #{commander_osacrew_data["enemy_type"]} Vessel Approaching!"
+	elsif @ph_vessel_messaging == 8
+		fput "yell #{commander_osacrew_data["enemy_type"]} Ship Detected, She's Caught Between The Devil And The Deep Blue Sea!"
+		fput "yell To Your Battlestations!"
+	elsif @ph_vessel_messaging == 9
+		fput "yell #{commander_osacrew_data["enemy_type"]} Vessel Inbound! She Be Sailing Close To The Wind Me Boys!"
+		fput "yell Time To Make Waves!"
+	elsif @ph_vessel_messaging == 10
+		fput "yell #{commander_osacrew_data["enemy_type"]} Vessel Starboard Side!"
+		fput "yell She Be Choc-a-Block, Knock Seven Bells!"
+	elsif @ph_vessel_messaging == 11
+		fput "yell #{commander_osacrew_data["enemy_type"]} Vessel Port Side!"
+		fput "yell She Be Choc-a-Block, Knock Seven Bells!"
+	end
+end
+
+def do_not_board
+	commander_lnet_crew("Crew, We Do Not Have Authorization To Engage This Vessel!")
+	commander_helm
+	fput "turn wheel port"
+	waitfor /The (.*) drifts steadily toward the (.*) port/
+	if (@commander_data["crewsize"] || []).count != 0
+		commander_call_muster
+	end
+	if (@commander_data["crewsize"] || []).count != 0
+		commander_get_underway
+	else
+		commander_solo_get_underway
+	end
+end
+
+def commander_flag_settings
+	flagset = Lich::Util.quiet_command("flag", /You may also access these settings through/, end_pattern = /war in towns with active justice./, include_end = true ,timeout = 3, silent = true)
+		if flagset.to_s =~ /ShowRoomID\s+OFF/
+			Lich::Util.quiet_command("flag showroomid on", /You will now display the room ID./, end_pattern = /You will now display the room ID./, include_end = true ,timeout = 3, silent = true)
+			# Shared by the OSA scripts: set when one of them turned ShowRoomID on
+			$osa_showroomid_by_osa = true
+		end
+end
+
+# Turns ShowRoomID back off if an OSA script turned it on, unless sail2 or nautical-charts still needs it.
+def commander_release_showroomid
+	return unless $osa_showroomid_by_osa
+	return if running?("sail2") || running?("nautical-charts")
+	Lich::Util.quiet_command("flag showroomid off", /You will no longer display the room ID./, end_pattern = /You will no longer display the room ID./, include_end = true ,timeout = 3, silent = true)
+	$osa_showroomid_by_osa = false
+end
+
+def commander_broadcast_location
+	commander_main_deck
+	fput "push gangplank"
+	commander_flag_settings
+	broadcast = Lich::Util.quiet_command("look ocean", /\[(.*)\]/, end_pattern = /(Open waters: (.*)|Obvious paths: (.*))/, include_end = false ,timeout = 3, silent = true)
+		if broadcast.to_s =~ /\(([0-9,]+)\)/
+			$gangplank_id = Room["u#{$1}"].id
+			$gangplank_title = Room["u#{$1}"].title[0]
+			$gangplank_city = Room["u#{$1}"].location
+		end
+	commander_lnet_crew("The Ship Is Now Moored In #{$gangplank_city}. Room Number: #{$gangplank_id} #{$gangplank_title}")
+	commander_release_showroomid
+	if !commander_osacrew_data["gangplank"].nil? 
+		Room[commander_osacrew_data["gangplank"]].tags.delete("myship") if Room[commander_osacrew_data["gangplank"]].tags.include? "myship"
+	end
+	commander_clear_gangplank
+	commander_save_to_crew("gangplank", $gangplank_id)
+	Room[commander_osacrew_data["gangplank"]].tags.push("myship") if !Room[commander_osacrew_data["gangplank"]].tags.include? "myship"
+	commander_map_gangplank
+	if @commander_data["othersailors"]
+		commander_give_permission
+	end
+end
+
+def determine_enemy_type
+	result = Lich::Util.quiet_command("look ocean", /\[(.*)\]/, end_pattern = /(Open waters: (.*)|Obvious paths: (.*))/, include_end = false ,timeout = 3, silent = true)
+	if result.to_s =~ /You notice (.*) approaching your position/
+		commander_save_to_commander("enemyship", $1)
+		if $1.include? "ethereal"
+			commander_save_to_crew("enemy_type", "undead")
+			commander_save_to_combat("creature_type", "undead")
+		end
+		if $1.include? "krolvin"
+			commander_save_to_crew("enemy_type", "krolvin")
+			commander_save_to_combat("creature_type", "living")
+		end
+		if $1.include? "dark"
+			commander_save_to_crew("enemy_type", "pirate")
+			commander_save_to_combat("creature_type", "living")
+		end
+		if $1.downcase.include? "sloop"
+			commander_save_to_commander("enemy_ship_type", "Sloop")
+			commander_save_to_commander("enemy_ship_map", ["enemy_main_deck", "enemy_crows_nest", "enemy_helm", "enemy_cargo_hold"])
+		elsif $1.downcase.include? "brigantine"
+			commander_save_to_commander("enemy_ship_type", "Brigantine")
+			commander_save_to_commander("enemy_ship_map", ["enemy_forward_deck", "enemy_main_deck", "enemy_crows_nest", "enemy_helm", "enemy_cargo_hold"])
+		elsif $1.downcase.include? "carrack"
+			commander_save_to_commander("enemy_ship_type", "Carrack")
+			commander_save_to_commander("enemy_ship_map", ["enemy_bow", "enemy_forward_deck", "enemy_main_deck", "enemy_crows_nest", "enemy_helm", "enemy_cargo_hold"])
+		elsif $1.downcase.include? "galleon"
+			commander_save_to_commander("enemy_ship_type", "Galleon")
+			commander_save_to_commander("enemy_ship_map", ["enemy_bow", "enemy_forward_deck", "enemy_main_deck", "enemy_crows_nest", "enemy_helm", "enemy_cargo_hold"])
+		elsif $1.downcase.include? "frigate"
+			commander_save_to_commander("enemy_ship_type", "Frigate")
+			commander_save_to_commander("enemy_ship_map", ["enemy_forward_deck", "enemy_main_deck", "enemy_crows_nest", "enemy_helm", "enemy_cargo_hold"])
+		elsif $1.downcase.include? "man o' war"
+			commander_save_to_commander("enemy_ship_type", "Man O' War")
+			commander_save_to_commander("enemy_ship_map", ["enemy_bow", "enemy_forward_deck", "enemy_forward_crows_nest", "enemy_mid_deck", "enemy_main_deck", "enemy_crows_nest", "enemy_helm", "enemy_cargo_hold"])
+		end
+		
+	end
+end
+
+def commander_checkforenemies
+	@deadnpcs = GameObj.npcs.find_all { |i| i.status =~ /dead|gone/ }
+    @deadnpcs.delete_if { |npc| (npc.name =~ /animated/ && npc.name !~ /animated slush/) }
+    @deadnpcs.delete_if { |npc| npc.noun =~ /child|traveller|scribe|merchant|dignitary|official|magistrate/i && npc.name !~ /ethereal|celestial|unworldly/i }
+    @deadnpcs.delete_if { |npc| npc.noun =~ /^(?:arm|appendage|claw|limb|pincer|tentacle)s?$|^(?:palpus|palpi)$/i }
+	@npcs = GameObj.targets.find_all { |i| i.status !~ /dead|gone/ }
+	@npcs.delete_if { |npc| (npc.name =~ /animated/ && npc.name !~ /animated slush/) }
+	@npcs.delete_if { |npc| (commander_osacombat_data["exclusion"].to_s.include? npc.name) }
+    @npcs.delete_if { |npc| npc.noun =~ /child|traveller|scribe|merchant|dignitary|official|magistrate/i && npc.name !~ /ethereal|celestial|unworldly/i }
+    @npcs.delete_if { |npc| npc.noun =~ /^(?:arm|appendage|claw|limb|pincer|tentacle)s?$|^(?:palpus|palpi)$/i }
+end	
+
+def cleanup_target_routine
+	if commander_osacrew_data["enemy_type"] == "pirate"
+		Lich::Util.quiet_command("target random", /(Could not find a valid target\.|You are now targeting (.*)\.)/, end_pattern = /(Could not find a valid target\.|You are now targeting (.*)\.)/, include_end = false ,timeout = 3, silent = true)
+		#if GameObj.targets.count > 0
+		commander_checkforenemies
+		if @npcs.count > 0
+			fput "say Send them to the bottom boys!"
+		end
+	end
+	waitrt?
+	waitcastrt?
+	wait_until {GameObj.targets.count {|npc| npc.status !~ /dead|gone/ && npc.name !~ /animated| arm|arms|tentacle|tentacles/ } < 1}
+	waitrt?
+	waitcastrt?
+	cleanup_loot_routine
+end
+
+def cleanup_loot_routine
+	dead_npcs = GameObj.npcs.find_all { |i| i.status == 'dead' && i.type !~ /escort/i }
+	if dead_npcs.count > 0
+		Script.run "eloot"
+		wait_while { running?("eloot") }
+		if GameObj.loot.find_all{|item| item.type =~ /box/}
+			if @commander_data['straggler_boxes'].nil?
+				commander_save_to_commander("straggler_boxes", Array.new)
+			end
+			commander_save_to_commander("straggler_boxes", Room.current.id, push: true)
+		end
+	else
+		return
+	end
+end
+
+def commander_change_stance(new_stance, force = true)
+    return if Spell[216].active? || dead?
+    perfect_stance = nil
+    if new_stance =~ /10|20|30|40|50|60|70|80|90|100/i
+      perfect_stance = new_stance
+      new_stance = "advance" if perfect_stance =~ /10|20/i
+      new_stance = "forward" if perfect_stance =~ /30|40/i
+      new_stance = "neutral" if perfect_stance =~ /50|60/i
+      new_stance = "guarded" if perfect_stance =~ /70|80/i
+      new_stance = "defensive" if perfect_stance =~ /90|100/i
+    end
+    if (Char.stance =~ /#{new_stance}/)
+      return
+    elsif (checkcastrt() > 0 && new_stance =~ /def/)
+      return if Char.stance == 'guarded'
+    end
+
+    if ((force) && (perfect_stance != nil) && (CMan.known?("Stance Perfection")))
+      dothistimeout("cman stance #{perfect_stance}", 3, /You are now in an?|You move into an?|You fall back into a|Cast Roundtime in effect|You are unable to change/)
+    elsif (force)
+      dothistimeout("stance #{new_stance}", 3, /You are now in an?|You move into an?|You fall back into a|Cast Roundtime in effect|You are unable to change/)
+    else
+      fput "stance #{new_stance}"
+    end
+end
+
+def commander_wait_rt
+	pause 0.1
+	waitrt?
+	waitcastrt?
+end	
+
+def commander_stance_defensive
+	commander_wait_rt
+    commander_change_stance('defensive')
+end
+
+def commander_stance_offensive
+	commander_wait_rt
+    commander_change_stance('offensive')
+end
+
+def cleanup_aoe_routine
+	if commander_osacombat_data["stealth_disabler"] == 0
+		commander_stance_defensive
+		fput "search"
+		waitrt?
+		waitcastrt?
+	elsif commander_osacombat_data["stealth_disabler"] == 1
+		$stealth_disabler = "Dispel Invisibility"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 2
+		$stealth_disabler = "Searing Light"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 3
+		$stealth_disabler = "Light"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 4
+		$stealth_disabler = "Censure"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 5
+		$stealth_disabler = "Divine Wrath"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 6
+		$stealth_disabler = "Elemental Wave"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 7
+		$stealth_disabler = "Major Elemental Wave"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 8
+		$stealth_disabler = "Cone of Elements"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 9
+		$stealth_disabler = "Sunburst"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 10
+		$stealth_disabler = "Nature's Fury"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 11
+		$stealth_disabler = "Grasp of the Grave"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 12
+		$stealth_disabler = "Implosion"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 13
+		$stealth_disabler = "Tremors"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 14
+		$stealth_disabler = "Call Wind"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 15
+		$stealth_disabler = "Aura of the Arkati"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 16
+		$stealth_disabler = "Judgement"
+		cast_disabler
+	elsif commander_osacombat_data["stealth_disabler"] == 17
+		commander_stance_offensive
+		fput "cman eviscerate"
+		commander_stance_defensive
+	elsif commander_osacombat_data["stealth_disabler"] == 18
+		commander_stance_offensive
+		Warcry.use("Cry", "All")
+		commander_stance_defensive
+	elsif commander_osacombat_data["stealth_disabler"] == 19
+		commander_stance_defensive
+		fput "symbol of sleep"
+		waitrt?
+		waitcastrt?
+	end
+end
+
+def cast_disabler
+	if !Spell["#{$stealth_disabler}"].known?
+		respond ""
+		respond "You Have Selected A Stealth Diabling Spell You Do Not Know, Please Select One Known To Your Character. Defaulting To Search"
+		respond ""
+		return
+		fput "search"
+		waitrt?
+		waitcastrt?
+	else
+		fput "prep #{$stealth_disabler}"
+		fput "cast"
+		waitrt?
+		waitcastrt?
+		if $stealth_disabler == "Light"
+			fput "search"
+			waitrt?
+			waitcastrt?
+		end
+	end
+end
+
+# ---------- Cleanup ----------
+# Sweeps the enemy ship room by room (fight, loot, listen), then walks your own ship pausing in
+# each room so hidden stragglers attack, and repeats until LISTEN on the enemy ship says it is clear.
+# A downstream watcher notes hidden attacks while you move, instead of waiting on them.
+
+# A hidden enemy attacked or was revealed
+COMMANDER_AMBUSH_RE = /slashes with a|lunges forward|is revealed from hiding|boldly accosts|leaps out of (his|her) hiding place|swings (.*) at you!|stumbles slightly as (he|she)|springs from hiding|is forced out of hiding/ unless defined?(COMMANDER_AMBUSH_RE)
+# A ranged attack from an enemy that is still hidden: needs the stealth disabler to bring it out
+COMMANDER_SNIPED_RE = /flies out of the shadows toward/ unless defined?(COMMANDER_SNIPED_RE)
+COMMANDER_AMBUSH_HOOK = "osa_commander_ambush_watch" unless defined?(COMMANDER_AMBUSH_HOOK)
+COMMANDER_CLEANUP_PAUSE = 1.5 unless defined?(COMMANDER_CLEANUP_PAUSE)   # seconds per room on your own ship
+COMMANDER_CLEANUP_MAX_SWEEPS = 10 unless defined?(COMMANDER_CLEANUP_MAX_SWEEPS)
+
+def commander_start_ambush_watch
+	$osa_cleanup_ambush = nil
+	$osa_cleanup_sniped = nil
+	DownstreamHook.remove(COMMANDER_AMBUSH_HOOK)
+	DownstreamHook.add(COMMANDER_AMBUSH_HOOK, proc { |line|
+		begin
+			if line =~ COMMANDER_SNIPED_RE
+				$osa_cleanup_sniped = Time.now
+			elsif line =~ COMMANDER_AMBUSH_RE
+				$osa_cleanup_ambush = Time.now
+			end
+		rescue StandardError
+			nil
+		end
+		line
+	})
+end
+
+def commander_stop_ambush_watch
+	DownstreamHook.remove(COMMANDER_AMBUSH_HOOK)
+end
+
+def commander_live_enemies?
+	GameObj.targets.any? { |npc| npc.status !~ /dead|gone/ && npc.name !~ /animated| arm|arms|tentacle|tentacles/ }
+end
+
+# Deals with the room you just walked into (arrived = when you got there): brings out a hidden
+# shooter with the stealth disabler, then fights until no live enemies are left and loots.
+def commander_cleanup_room(arrived)
+	cleanup_aoe_routine if $osa_cleanup_sniped && $osa_cleanup_sniped >= arrived
+	cleanup_target_routine
+end
+
+# LISTEN only works aboard the enemy ship. Returns :clear, :remain, or nil (no answer).
+def commander_cleanup_listen
+	return nil unless checkroom.include?("Enemy Ship")
+	waitrt?
+	waitcastrt?
+	result = dothistimeout "listen", 3, /You've cleared out all the enemies aboard the|You listen carefully for any potential threats/
+	waitrt?
+	waitcastrt?
+	if result.to_s =~ /You've cleared out all the enemies aboard the/
+		commander_save_to_commander("cleanup_done", true, push: false)
+		:clear
+	elsif result.to_s =~ /You listen carefully for any potential threats/
+		:remain
+	end
+end
+
+def cleanup_begin_routine
+	commander_save_to_commander("cleanup_done", false, push: false)
+	commander_save_to_commander("piratehunter", false)
+	determine_enemy_type
+	pirates    = commander_osacrew_data["enemy_type"] == "pirate"
+	enemy_rooms = Array(@commander_data["enemy_ship_map"]).dup
+	own_rooms   = Array((COMMANDER_SHIPS[commander_current_ship_kind] || {})[:repair_order] || commander_osacrew_data["ship_map"]) - ["captains_quarters"]
+	commander_start_ambush_watch
+	begin
+		sweep = 0
+		until @commander_data["cleanup_done"]
+			sweep += 1
+			if sweep > COMMANDER_CLEANUP_MAX_SWEEPS
+				respond "--- OSACommander: The enemy ship still isn't clear after #{COMMANDER_CLEANUP_MAX_SWEEPS} sweeps. Stopping cleanup; run ;osacommander cleanup to try again."
+				return
+			end
+			respond "--- OSACommander: Cleanup sweep #{sweep}" if sweep > 1
+			# Enemy ship: clear each room, then listen
+			enemy_rooms.each do |room|
+				arrived = Time.now
+				commander_go(room)
+				commander_cleanup_room(arrived)
+				break if commander_cleanup_listen == :clear
+			end
+			break if @commander_data["cleanup_done"]
+			# Your ship: stand in each room a moment so hidden stragglers attack. Only pirates hide;
+			# from the second sweep on, pirates also get the stealth disabler in every room.
+			own_rooms.each do |room|
+				arrived = Time.now
+				commander_go(room)
+				if pirates
+					cleanup_aoe_routine if sweep > 1
+					pause COMMANDER_CLEANUP_PAUSE
+				end
+				ambushed = [$osa_cleanup_ambush, $osa_cleanup_sniped].compact.any? { |t| t >= arrived }
+				commander_cleanup_room(arrived) if ambushed || commander_live_enemies?
+			end
+			# The next sweep starts on the enemy main deck, which listens again
+		end
+	ensure
+		commander_stop_ambush_watch
+	end
+	echo "Cleanup Completed, The Ship Is Now Safe"
+	cleanup_finished
+end
+
+def cleanup_finished
+	if  @commander_data["cleanup_type"] == nil
+		commander_end_routine
+	end
+	if @commander_data["cleanup_type"] == "raze"
+		if running? "osacombat"
+			stop_script "osacombat"
+			wait_until {!running? "osacombat"}
+		end
+		pause 3
+		commander_enemy_main_deck
+	end
+	if @commander_data["cleanup_type"] == "spawn"
+		if running? "osacombat"
+			stop_script "osacombat"
+			wait_until {!running? "osacombat"}
+		end
+		pause 3
+		commander_enemy_quarters
+	end
+end
+
+def commander_gemstone_check
+	if checkname == commander_osacrew_data["commander"] && !$killtracker[:weekly_gemstone].nil?
+		pause 1
+		respond ""
+		respond "    Your Gemstone Stats Are:           Weekly Gemstone: #{$killtracker[:weekly_gemstone]} | Monthly Gemstones:  #{$killtracker[:monthly_gemstones]} | Weekly Searches: #{$killtracker[:weekly_ascension_searches]}"
+		respond ""
+	end
+end
+
+def commander_resource_check
+	# Run resource silent to refresh the commander's own data first
+	begin
+		pause rand(1..5)
+		start_script("resource", ["silent"])
+		wait_while { running?("resource") }
+		bonus_file = File.join(DATA_DIR, "resource", "bonuses.yaml")
+		if File.exist?(bonus_file)
+			all_bonuses = YAML.load_file(bonus_file)
+			char_key = "#{XMLData.game}:#{Char.name}"
+			if all_bonuses && all_bonuses[char_key]
+				entry      = all_bonuses[char_key]
+				prof       = entry[:prof].to_s
+				bonus_data = entry[:bonus]
+				weekly     = entry[:weekly]
+				total      = entry[:total]
+				suffused   = entry[:suffused]
+
+				resource_name = case prof
+					when "Wizard"   then "Essence"
+					when "Sorcerer" then "Necrotic Energy"
+					when "Bard"     then "Luck Inspiration"
+					when "Cleric"   then "Devotion"
+					when "Paladin"  then "Devotion"
+					when "Ranger"   then "Nature's Grace"
+					when "Empath"   then "Vitality"
+					when "Monk"     then "Motes of Tranquility"
+					when "Warrior"  then "Grit"
+					when "Rogue"    then "Guile"
+					else "Resource"
+				end
+
+				bonus_msg = case prof
+					when "Warrior"
+						" | Weapon Bonus: #{bonus_data["Weapon"]} | Armor Bonus: #{bonus_data["Armor"]}"
+					when "Monk"
+						" | Self Tattoo Bonus: #{bonus_data["Self"]} | Other Tattoo Bonus: #{bonus_data["Other"]}"
+					when "Rogue"
+						" | Sidestep: #{bonus_data["Sidestep"]} | Keen Eye: #{bonus_data["Keen Eye"]} | Escape Artist: #{bonus_data["Escape Artist"]} | Swift Recovery: #{bonus_data["Swift Recovery"]} | Poisoncraft: #{bonus_data["Poisoncraft"]} | Recharge: #{bonus_data["Recharge"]}"
+					when "Wizard"   then " | Enchanting Bonus: #{bonus_data}"
+					when "Sorcerer" then " | Ensorcelling Bonus: #{bonus_data}"
+					when "Bard"     then " | Luck Bonus: #{bonus_data}"
+					when "Cleric"   then " | Sanctify Bonus: #{bonus_data}"
+					when "Paladin"  then " | Battle Standard Bonus: #{bonus_data}"
+					when "Ranger"   then " | Resist Bonus: #{bonus_data}"
+					when "Empath"   then " | Bloodstone Bonus: #{bonus_data}"
+					else ""
+				end
+
+				suffused_msg = suffused ? " | Suffused: #{suffused}" : ""
+				full_msg = "Weekly #{resource_name}: #{weekly} | Total #{resource_name}: #{total}#{suffused_msg}#{bonus_msg}"
+
+				respond ""
+				respond "    Your Resource Stats Are:  #{full_msg}"
+				respond ""
+			end
+		end
+	rescue => e
+		respond "--- OSACommander: resource_check failed: #{e.message}"
+	end
+
+end
+
+def commander_recieve_bless
+	result = matchtimeout 15, /a moment and then gently dissipates|leaving a soft white afterglow|appears to become incorporated into it|but it quickly returns to normal/
+		if result.to_s =~ /a moment and then gently dissipates|leaving a soft white afterglow|appears to become incorporated into it|but it quickly returns to normal/
+			return
+		else
+			respond ""
+			respond "                                  Something May Have Gone Wrong With The Bless                               "
+			respond ""
+		end
+end
+
+def self_bless
+	if Spell[1604].known? and Spell[1604].affordable?
+		Spell[1604].cast
+	end
+	waitcastrt?
+	if Spell[304].known? and Spell[304].affordable?
+		Spell[304].cast
+	else
+		fput "symbol bless"
+	end
+end
+
+def get_self_bless
+	if (commander_osacombat_data["needbless"]) and (commander_osacrew_data["blesser"])
+		if commander_osacombat_data["uachands"].empty? and commander_osacombat_data["uacfeet"].empty?
+			fput "gird"
+			pause 1
+		else
+			if !commander_osacombat_data["uachands"].empty?
+				fput "remove #{commander_osacombat_data["uachands"]}"
+				pause 0.5
+			end
+			if !commander_osacombat_data["uacfeet"].empty?
+				fput "remove #{commander_osacombat_data["uacfeet"]}"
+			end
+		end
+		if !GameObj.left_hand.id.nil? && GameObj.right_hand.id.nil?
+			fput "swap"
+		end
+		if !GameObj.left_hand.id.nil? && !GameObj.right_hand.id.nil?
+			self_bless
+			waitrt?
+			waitcastrt?
+			fput "swap"
+			self_bless
+			waitrt?
+			waitcastrt?
+			fput "swap"
+		else
+			self_bless
+			waitrt?
+			waitcastrt?
+		end
+		if commander_osacombat_data["uachands"].empty? and commander_osacombat_data["uacfeet"].empty?
+			fput "store both"
+			return
+		else
+			if !commander_osacombat_data["uachands"].empty?
+				fput "wear #{commander_osacombat_data["uachands"]}"
+				pause 0.5
+			end
+			if !commander_osacombat_data["uacfeet"].empty?
+				fput "wear #{commander_osacombat_data["uacfeet"]}"
+			end
+		end	
+	end
+end
+
+def commander_get_bless
+	if commander_osacombat_data["needbless"]
+		LNet.send_message(attr = { 'type' => 'private', 'to' => commander_osacrew_data["blesser"] }, "I Need Blessed Please!")
+		waitfor /^\[#{commander_osacrew_data["crew"]}\]-GSIV:#{commander_osacrew_data["blesser"]}\: \"#{checkname}/
+		if commander_osacombat_data["uachands"].empty? and commander_osacombat_data["uacfeet"].empty?
+			fput "gird"
+		else
+			if !commander_osacombat_data["uachands"].empty?
+				fput "remove #{commander_osacombat_data["uachands"]}"
+				pause 0.5
+			end
+			if !commander_osacombat_data["uacfeet"].empty?
+				fput "remove #{commander_osacombat_data["uacfeet"]}"
+			end
+		end
+		if !GameObj.left_hand.id.nil? && GameObj.right_hand.id.nil?
+			fput "swap"
+		end
+		if !GameObj.left_hand.id.nil? && !GameObj.right_hand.id.nil?
+			LNet.send_message(attr = { 'type' => 'private', 'to' => commander_osacrew_data["blesser"] }, "I Have Two.")
+			LNet.send_message(attr = { 'type' => 'private', 'to' => commander_osacrew_data["blesser"] }, "I Am Ready.")
+			commander_recieve_bless
+			fput "swap"
+			LNet.send_message(attr = { 'type' => 'private', 'to' => commander_osacrew_data["blesser"] }, "Ok, The Next One Is Ready.")
+			commander_recieve_bless
+		else
+			LNet.send_message(attr = { 'type' => 'private', 'to' => commander_osacrew_data["blesser"] }, "I Have One.")
+			LNet.send_message(attr = { 'type' => 'private', 'to' => commander_osacrew_data["blesser"] }, "I Am Ready.")
+			commander_recieve_bless
+		end
+		if commander_osacombat_data["uachands"].empty? and commander_osacombat_data["uacfeet"].empty?
+			fput "store both"
+		else
+			if !commander_osacombat_data["uachands"].empty?
+				fput "wear #{commander_osacombat_data["uachands"]}"
+				pause 0.5
+			end
+			if !commander_osacombat_data["uacfeet"].empty?
+				fput "wear #{commander_osacombat_data["uacfeet"]}"
+			end
+		end	
+	end
+end
+
+def commander_cast_bless
+	result = matchtimeout 5, /^\[Private\]-GSIV:#{@name}\: \"I Am Ready.\"|^\[Private\]-GSIV:#{@name}\: \"Ok, The Next One Is Ready.\"/
+		if result.to_s =~ /^\[Private\]-GSIV:#{@name}\: \"I Am Ready.\"|^\[Private\]-GSIV:#{@name}\: \"Ok, The Next One Is Ready.\"/
+			if Spell[1604].known? and Spell[1604].affordable?
+				Spell[1604].cast("#{@name}")
+			end
+			waitcastrt?
+			if Spell[304].known? and Spell[304].affordable?
+				Spell[304].cast("#{@name}")
+			else
+				fput "symbol bless #{@name}"
+			end
+		end
+end
+		
+def commander_give_bless
+	commander_lnet_crew("#{@name}")
+	result = matchtimeout 5, /^\[Private\]-GSIV:#{@name}\: \"I Have One.\"|^\[Private\]-GSIV:#{@name}\: \"I Have Two.\"/
+		if result.to_s =~ /^\[Private\]-GSIV:#{@name}\: \"I Have One.\"/
+			commander_cast_bless
+		elsif result.to_s =~ /^\[Private\]-GSIV:#{@name}\: \"I Have Two.\"/
+			2.times{commander_cast_bless}
+		end
+end
+
+def commander_who_needs_blessed
+	result = matchtimeout 3, /^\[Private\]-GSIV:(.*)\: \"I Need Blessed Please!\"/
+	if result.to_s =~ /^\[Private\]-GSIV:(.*)\: \"I Need Blessed Please!\"/
+		@blessname.push($1)
+		commander_who_needs_blessed
+	end
+end
+
+# Task Complete tracking (used by every commander_task_complete wait).
+# A small exec script runs for the life of osacommander and logs every
+# "Task Complete" report with the time it arrived. It has its own line buffer,
+# so the commander's own fput/casting can no longer wipe reports out. The start
+# of the current task round is stamped by commander_lnet_crew when an order is
+# sent (not when its echo comes back, which raced the wait that follows it).
+def commander_start_task_listener
+	commander_stop_task_listener
+	$osa_task_log = []
+	$osa_task_round_start ||= Time.now
+	$osa_task_channel = commander_osacrew_data["crew"].to_s
+	@task_listener = start_exec_script(<<~'LISTENER', { quiet: true })
+		loop do
+			line = get
+			if line =~ /^\[Private\]-GSIV:([^:]+): "Task Complete"/
+				$osa_task_log << [$1.strip, Time.now]
+				$osa_task_log.shift while $osa_task_log.size > 200
+			end
+		end
+	LISTENER
+end
+
+def commander_stop_task_listener
+	begin
+		@task_listener.kill if @task_listener && @task_listener.running?
+	rescue StandardError
+		nil
+	end
+	@task_listener = nil
+end
+
+def commander_spell_sever
+	# Same muster check as ;osacommander spells, so the Task Complete wait knows who to wait on
+	commander_call_muster
+	if (@commander_data["crewsize"] || []).empty?
+		respond "--- OSACommander: No crew are mustered, so sever will not wait for Task Complete reports."
+	end
+	# Ask crew to submit their sever spell requests, wait for responses, then trigger casting
+	commander_lnet_crew("Submit your sever spell requests!")
+	pause 10
+
+	# Armor adjustments -- mirror standard spellup
+	commander_lnet_crew("Does Anyone Need Armor Adjustments?")
+	pause 4
+
+	# Armor specializations
+	if commander_osacrew_data["armor_specs"]
+		commander_apply_support
+		@supportlist.clear
+	end
+	commander_self_armor_spec
+
+	commander_lnet_crew("Begin Sever Spellup!")
+	# Show the crew's Task Complete progress while the commander is still casting
+	commander_start_task_progress
+
+	# Commander does its own mana spellup / self spellup at the same time as the crew
+	# (crew run pre_sever_spellup when they hear Begin Sever Spellup!)
+	# Mana spellup check
+	spellup = Lich::Util.quiet_command("mana", /Normal/, /You have used the MANA SPELLUP ability (.*) out of (.*) times for today\./, true, 3, true)
+	if spellup.to_s =~ /You have used the MANA SPELLUP ability (.*) out of (.*) times for today\./
+		if ($2 == "0") || ($1 == $2)
+			$mana_spellup = false
+		else
+			$mana_spellup = true
+		end
+		$mana_spellup = false unless commander_osacrew_data["mana_spellup"]
+		if $mana_spellup && commander_spellup_needed?
+			waitrt?
+			waitcastrt?
+			pause 0.2
+			fput "mana spellup"
+			pause 3
+		end
+	end
+
+	# Self spellup before sever casting -- always runs if selfspellup is checked
+	if commander_osacrew_data["selfspellup"]
+		start_script("ewaggle", ['--start-at=181', '--stop-at=240', 'self'])
+		@mana_watcher.kill if @mana_watcher&.alive?
+		@mana_watcher = Thread.new { commander_need_mana }
+		wait_until { !running?("ewaggle") }
+		@mana_watcher.kill if @mana_watcher&.alive?
+	end
+
+	# Cast own sever spells while the crew works
+	crew_cast_sever
+
+	# Wait until every mustered crew member has reported Task Complete
+	commander_stop_task_progress
+	commander_task_complete
+
+	commander_lnet_crew("Sever Spellup Complete")
+
+	# Commander cleans up their own spells after signaling the crew
+	crew_sever_cleanup
+end
+
+def commander_begin_bless
+	if (Spell[304].known? or Spell[9802].known?) && commander_osacombat_data["givebless"]
+		commander_lnet_crew("I Will Be Providing All Crew Blessings!")
+		@blessname = Array.new
+		commander_lnet_crew("Does Anyone Need A Bless?")
+		commander_who_needs_blessed
+		@blessname.each do |n|
+			@name = n
+			commander_give_bless
+		end
+		commander_lnet_crew("The Crew Has Been Properly Blessed!")
+	else
+		commander_lnet_crew("Can Anyone Bless?")
+		result = matchtimeout 3, /^\[Private\]-GSIV:(.*)\: \"I Can Captain!\"/
+		if result.to_s =~ /^\[Private\]-GSIV:(.*)\: \"I Can Captain!\"/
+			commander_save_to_crew("blesser", $1)
+			
+			commander_lnet_crew("#{commander_osacrew_data["blesser"]}, Will You Please Bless The Crew?")
+			waitfor /^\[#{commander_osacrew_data["crew"]}\]-GSIV:#{commander_osacrew_data["blesser"]}\: \"Does Anyone Need A Bless\?\"/
+			commander_get_bless
+			waitfor /^\[#{commander_osacrew_data["crew"]}\]-GSIV:#{commander_osacrew_data["blesser"]}\: \"The Crew Has Been Properly Blessed Captain!"/
+		else
+			commander_lnet_crew("We Do Not Have Anyone Present Who Can Bless The Crew, We Will Continue Without!")
+		end
+	end		
+end
+
+def commander_lower_sail
+	result = dothistimeout "lower sail", 3, /you slowly lower the (.*) sail until it is at half mast|you slowly lower the (.*) sail until it is fully open|far as it can go!|\.\.\.wait/
+        waitrt?
+	if result.to_s =~ /\.\.\.wait/
+		waitrt?
+		commander_lower_sail
+	elsif result.to_s =~ /you slowly lower the (.*) sail until it is at half mast/
+		waitrt?
+		commander_lower_sail
+	elsif result.to_s =~ /you slowly lower the (.*) sail until it is fully open/
+		@lowered_sail = true
+		waitrt?
+	elsif result.to_s =~ /far as it can go!/
+		end
+end
+
+def commander_raise_anchor
+	result = dothistimeout "push capstan", 3, /begin to push|one final push|anchor is already up|\.\.\.wait/
+        waitrt?
+	if result.to_s =~ /\.\.\.wait/
+		waitrt?
+		commander_raise_anchor
+	elsif result.to_s =~ /begin to push/
+		waitrt?
+		commander_raise_anchor
+	elsif result.to_s =~ /one final push/
+		@anchor_aweigh = true
+		waitrt?
+	elsif result.to_s =~ /anchor is already up/
+		return
+	end
+end
+
+def commander_one_mast
+	fput "pull gangplank"
+	commander_lower_sail
+	if @lowered_sail
+		waitrt?
+		if checkname == commander_osacrew_data["commander"]
+			fput "yell Main Mast Unfurled, She's Ready to Sail!"
+		else
+			fput "yell Main Mast Unfurled, She's Ready to Sail Captain!"
+		end
+		@lowered_sail = false
+	end
+	pause 0.5
+	move "west"
+end
+
+def commander_two_masts
+	fput "pull gangplank"
+	commander_lower_sail
+	if @lowered_sail
+		waitrt?
+		fput "yell Main Mast Unfurled"
+		@lowered_sail = false
+	end
+	pause 0.5
+	move "east"
+	commander_lower_sail
+	if @lowered_sail
+		waitrt?
+		if checkname == commander_osacrew_data["commander"]
+			fput "yell Fore Mast Unfurled, She's Ready to Sail!"
+		else
+			fput "yell Fore Mast Unfurled, She's Ready to Sail Captain!"
+		end
+		@lowered_sail = false
+	end
+	pause 0.5
+	move "west"
+	pause 0.5
+	move "west"
+end
+
+def commander_three_masts
+	fput "pull gangplank"
+	commander_lower_sail
+	if @lowered_sail
+		waitrt?
+		fput "yell Mizzen Mast Unfurled"
+		@lowered_sail = false
+	end
+	pause 0.5
+	move "east"
+	commander_lower_sail
+	if @lowered_sail
+		waitrt?
+		fput "yell Main Mast Unfurled"
+		@lowered_sail = false
+	end
+	pause 0.5
+	move "east"
+	commander_lower_sail
+	if @lowered_sail
+		waitrt?
+		if checkname == commander_osacrew_data["commander"]
+			fput "yell Fore Mast Unfurled, She's Ready to Sail!"
+		else
+			fput "yell Fore Mast Unfurled, She's Ready to Sail Captain!"
+		end
+		@lowered_sail = false
+	end
+	pause 0.5
+	move "west"
+	pause 0.5
+	move "west"
+	pause 0.5
+	move "west"
+end
+
+# Background progress display for the current Task Complete round, used while the commander is busy
+# with its own casting (sever spellup). Only prints; commander_task_complete still does the waiting.
+def commander_start_task_progress
+	commander_stop_task_progress
+	crew = (@commander_data["crewsize"] || []).map(&:to_s).map(&:strip).reject(&:empty?).uniq
+	return if crew.empty?
+	commander_start_task_listener unless (@task_listener && @task_listener.running? rescue false)
+	since = $osa_task_round_start || Time.now
+	@task_progress = Thread.new do
+		begin
+			last_count = -1
+			last_note = Time.now
+			loop do
+				reported = ($osa_task_log || []).dup.select { |_name, at| at >= since }.map(&:first)
+				done = crew.select { |c| reported.any? { |r| r.casecmp?(c) } }
+				missing = crew - done
+				if missing.empty?
+					respond "--- OSACommander: All #{crew.size} crew reported Task Complete (finishing your own casting)."
+					break
+				end
+				if done.size != last_count || (Time.now - last_note) >= 60
+					respond "--- OSACommander: Task Complete #{done.size}/#{crew.size} - waiting on: #{missing.join(', ')}"
+					last_count = done.size
+					last_note = Time.now
+				end
+				sleep 1
+			end
+		rescue StandardError
+			nil
+		end
+	end
+end
+
+def commander_stop_task_progress
+	@task_progress.kill if @task_progress&.alive?
+	@task_progress = nil
+end
+
+def commander_task_complete(timeout = 600)
+	# Waits until every mustered crew member has reported "Task Complete" for the
+	# current round (anything since the commander's last crew-channel order).
+	# Shows a running count and who is still outstanding; on timeout, names who
+	# never reported and moves on.
+	@taskcount = []
+	crew = (@commander_data["crewsize"] || []).map(&:to_s).map(&:strip).reject(&:empty?).uniq
+	return if crew.empty?
+	commander_start_task_listener unless (@task_listener && @task_listener.running? rescue false)
+	since = $osa_task_round_start || Time.now
+	deadline = Time.now + timeout
+	last_count = -1
+	last_note = Time.now
+	loop do
+		reported = ($osa_task_log || []).dup.select { |_name, at| at >= since }.map(&:first)
+		done = crew.select { |c| reported.any? { |r| r.casecmp?(c) } }
+		@taskcount = done
+		missing = crew - done
+		break if missing.empty?
+		if done.size != last_count || (Time.now - last_note) >= 60
+			respond "--- OSACommander: Task Complete #{done.size}/#{crew.size} - waiting on: #{missing.join(', ')}"
+			last_count = done.size
+			last_note = Time.now
+		end
+		if Time.now >= deadline
+			respond "--- OSACommander: Timed out waiting on: #{missing.join(', ')} - continuing."
+			break
+		end
+		sleep 1
+	end
+	respond "--- OSACommander: All #{crew.size} crew reported Task Complete." if (crew - @taskcount).empty?
+end
+
+def commander_crew_request
+		result = matchtimeout 5, /^\[Private\]-GSIV:(.*)\: \"Crewman (.*), Requesting Permission To Come Aboard!"$/
+		if result.to_s =~ /^\[Private\]-GSIV:(.*)\: \"Crewman (.*), Requesting Permission To Come Aboard!"$/
+			@commander_request.push($2)
+			commander_crew_request
+		else
+			respond "
+			No Remaining Crew Requests, Moving On!
+			"
+		end
+end
+
+def format_number(number)
+  num_groups = number.to_s.chars.to_a.reverse.each_slice(3)
+  num_groups.map(&:join).join(',').reverse
+end
+
+def end_of_encounter
+	commander_save_to_commander("endbalancecommas", format_number(@commander_data["endbalance"]))
+	respond ""
+	respond ""
+	respond ""
+	respond ""
+	_respond "\<preset id=\"thought\"\>" + "                             --------------------------------------------------------------------------------" + "\<\/preset\>"
+	respond ""
+	_respond "\<preset id=\"speech\"\>" + "                                      --* Encounter With #{@commander_data["enemyship"].split(/\b/).map(&:capitalize).join} *--" + "\<\/preset\>"
+	respond ""                            
+	_respond "\<preset id=\"speech\"\>" + "                                          Time To Board Vessel:" + "\<\/preset\>"
+	_respond "\<preset id=\"monster\"\>" + "                                          #{@commander_data["boardingtime"].as_time}" + "\<\/preset\>"
+	respond ""  
+	_respond "\<preset id=\"speech\"\>" + "                                          Time To Clear Vessel:" + "\<\/preset\>"
+	_respond "\<preset id=\"monster\"\>" + "                                          #{@commander_data["clearing_time"]}" + "\<\/preset\>"
+	respond ""  
+	_respond "\<preset id=\"speech\"\>" + "                                          Total Enemies Defeated This Vessel:" + "\<\/preset\>"
+	_respond "\<preset id=\"monster\"\>" + "                                          #{@commander_data["enemy_count"].gsub(/"|\[|\]/, '')}" + "\<\/preset\>"
+	respond ""  
+	_respond "\<preset id=\"speech\"\>" + "                                          Total Boxes Found This Vessel:" + "\<\/preset\>"
+	_respond "\<preset id=\"monster\"\>" + "                                          #{@commander_data["amount_of_boxes"]}" + "\<\/preset\>"
+	respond ""  
+	_respond "\<preset id=\"speech\"\>" + "                                          Total Silver Made This Vessel:" + "\<\/preset\>"
+	_respond "\<preset id=\"monster\"\>" + "                                          #{@commander_data["endbalancecommas"]}" + "\<\/preset\>"
+	respond ""
+	_respond "\<preset id=\"thought\"\>" + "                             --------------------------------------------------------------------------------" + "\<\/preset\>"
+	respond ""
+	respond ""
+	respond ""
+	respond ""
+	commander_lnet_crew("Encounter With #{@commander_data["enemyship"].split(/\b/).map(&:capitalize).join} | Time To Board Vessel: #{@commander_data["boardingtime"].as_time}| Time To Clear Vessel: #{@commander_data["clearing_time"]} | Total Enemies Defeated This Vessel: #{@commander_data["enemy_count"].gsub(/"|\[|\]/, '')} | Total Boxes Found This Vessel: #{@commander_data["amount_of_boxes"]} | Total Silver Made This Vessel: #{@commander_data["endbalancecommas"]}")
+	if @commander_data["stowaways"]
+		fput "whisper ooc group Encounter With #{@commander_data["enemyship"].split(/\b/).map(&:capitalize).join}| Time To Board Vessel: #{@commander_data["boardingtime"].as_time} | Time To Clear Vessel: #{@commander_data["clearing_time"]} | Total Enemies Defeated This Vessel: #{@commander_data["enemy_count"].gsub(/"|\[|\]/, '')} | Total Boxes Found This Vessel: #{@commander_data["amount_of_boxes"]} | Total Silver Made This Vessel: #{@commander_data["endbalancecommas"]}"
+	end
+end
+
+def enemy_counter
+	result = dothistimeout "listen", 10, /\[Enemies Left\: (.*)\]/
+		if result.to_s =~ /Enemies Left: (.*)\]/
+			commander_save_to_commander("enemy_count", $1)
+		end
+end
+
+def commander_check_crew
+	if @commander_data["crewsize"].nil?
+		respond ""
+		respond "                       You Must First Perform A Muster                                                               "
+		respond ""
+	end
+	@crew_check = (@crew_check + 1)
+	if (@crew_check + (@commander_data["crewsize"] || []).count) > @commander_data["commander_max_crew"]
+		LNet.send_message(attr = { 'type' => 'private', 'to' => @crew_request }, "Permission Denied, Im Sorry Shipmate But The Ship Is Too Full Right Now. Try Again Later!")
+	else
+		LNet.send_message(attr = { 'type' => 'private', 'to' => @crew_request }, "Permission Granted, Come Aboard!")
+		# @crew_request is one name (String); only add it if it isn't already on the roster
+		commander_save_to_commander("crewsize", @crew_request, push: true) unless (@commander_data["crewsize"] || []).include?(@crew_request)
+	end
+end
+
+def commander_final_approach
+	wait_while {GameObj.pcs.any? {|s| s.status =~ /sitting|^lying|prone|stunned/}}
+	commander_main_deck
+	waitfor /collide against your/
+	wait_while {GameObj.pcs.any? {|s| s.status =~ /sitting|^lying|prone|stunned/}}
+	commander_enemy_main_deck
+	commander_save_to_commander("helmsman_endtime", Time.now)
+	commander_save_to_commander("boardingtime", ((@commander_data["helmsman_endtime"] - @commander_data["helmsman_start_time"])/60))
+	commander_checkpoint(3)
+	return
+end
+
+def commander_final_approach_2
+	wait_while {GameObj.pcs.any? {|s| s.status =~ /sitting|^lying|prone|stunned/}}
+	commander_enemy_main_deck
+	commander_save_to_commander("helmsman_endtime", Time.now)
+	commander_save_to_commander("boardingtime", ((@commander_data["helmsman_endtime"] - @commander_data["helmsman_start_time"])/60))
+	commander_checkpoint(3)
+	return
+end
+
+def commander_navigator
+	waitrt?
+	waitcastrt?
+	wait_until { !checkstunned }
+	wait_until { !checkwebbed }
+	wait_until { !checkbound }
+	wait_while { running?("ecure") }
+	pause 0.1
+
+	if !commander_osacrew_data['boarding']
+		commander_sunk_ship
+		return
+	end
+
+	$nav_result = nil
+
+	nav_thread = Thread.new do
+		loop do
+			line = get
+			case line
+			when /of boarding range!|ways out!|sailing closer!/
+				# Ship moved -- turn the wheel again and keep watching
+				waitrt?
+				wait_while { running?("ecure") }
+				fput "turn wheel ship"
+			when /\.\.\.wait/
+				# Still in RT -- wait and try again
+				waitrt?
+				wait_while { running?("ecure") }
+				fput "turn wheel ship"
+			when /in boarding range!|You will be upon the/
+				$nav_result = :boarding
+				break
+			when /Tenebrous Cauldron.  Victory is yours!/
+				$nav_result = :victory
+				break
+			when /The sides of the (.*) collide against your (.*)!/
+				$nav_result = :collision
+				break
+			end
+		end
+	end
+
+	# Initial turn to get things started
+	waitrt?
+	wait_while { running?("ecure") }
+	fput "turn wheel ship"
+
+	nav_thread.join
+
+	case $nav_result
+	when :boarding
+		if @warning == true
+			commander_final_approach
+		end
+		waitrt?
+		@warning = true
+		fput "group open"
+		fput "turn wheel ship"
+		waitrt?
+		pause 0.5
+		commander_lnet_crew("Thirty second warning, drop what yer doing and prepare for battle. Here they come!")
+		fput "yell Thirty second warning, drop what yer doing and prepare for battle. Here they come!"
+		commander_final_approach
+	when :victory
+		commander_sunk_ship
+	when :collision
+		commander_final_approach_2
+	end
+end
+
+def commander_helmsman
+	waitrt?
+	wait_until { !checkstunned }
+	wait_until { !checkwebbed }
+	wait_until { !checkbound }
+	wait_while { running?("ecure") }
+
+	$helm_result = nil
+	$helm_warning_text = nil
+
+	helm_thread = Thread.new do
+		loop do
+			line = get
+			case line
+			when /in boarding range!|You will be upon the/
+				# Capture the line for the warning then signal
+				$helm_result = :boarding
+				break
+			when /Tenebrous Cauldron.  Victory is yours!/
+				$helm_result = :victory
+				break
+			when /The sides of the (.*) collide against your (.*)!/
+				$helm_result = :collision
+				break
+			end
+		end
+	end
+
+	# Single turn -- helmsman does not turn again, just waits for outcome
+	fput "turn wheel ship"
+
+	helm_thread.join
+
+	case $helm_result
+	when :boarding
+		if @warning == true
+			commander_final_approach
+		end
+		waitrt?
+		pause 0.5
+		commander_lnet_crew("Thirty second warning, drop what yer doing and prepare for battle. Here they come!")
+		fput "yell Thirty second warning, drop what yer doing and prepare for battle. Here they come!"
+		@warning = true
+		fput "group open"
+		commander_final_approach
+	when :victory
+		commander_sunk_ship
+	when :collision
+		commander_final_approach_2
+	end
+end
+
+def commander_check_role
+	commander_checkpoint(2)
+	commander_save_to_crew("boarding", true)
+	commander_save_to_crew("sunk_ship", false, push: false)
+	if @commander_data["cannon_engage"]
+		commander_kick_capstan
+	elsif @commander_data["helmsman_enabled"]
+		commander_navigator
+	else
+		commander_helmsman
+	end
+end
+
+def commander_check_balance
+	balance_line = Lich::Util.quiet_command("bank acc", /You currently have the following amounts on deposit\:/, end_pattern = /(You currently have (.*) inter-town bank transfer option available.)/, include_end = false ,timeout = 3, silent = true)
+	if balance_line.to_s =~ /Total\: ([0-9,]+)/
+		@bankbalance = $1.to_s.delete(',').to_i
+	end
+end
+
+def commander_determine_group_members
+	Group.members.map(&:noun)
+end
+
+def commander_apply_support
+	@supportlist.each do |n, t|
+		@support_rec = n
+		@support_type = t
+		if @support_type == "Blessing"
+			waitrt?
+			fput "armor blessing #{@support_rec}"
+			pause 5
+		elsif @support_type == "Reinforcement"
+			waitrt?
+			fput "armor reinforcement #{@support_rec}"
+			pause 5
+		elsif @support_type == "Support"
+			waitrt?
+			fput "armor support #{@support_rec}"
+			pause 5
+		elsif @support_type == "Casting"
+			waitrt?
+			fput "armor casting #{@support_rec}"
+			pause 5
+		elsif @support_type == "Evasion"
+			waitrt?
+			fput "armor evasion #{@support_rec}"
+			pause 5
+		elsif @support_type == "Fluidity"
+			waitrt?
+			fput "armor fluidity #{@support_rec}"
+			pause 5
+		elsif @support_type == "Stealth"
+			waitrt?
+			fput "armor stealth #{@support_rec}"
+			pause 5
+		end
+	end
+end
+
+def commander_self_armor_spec
+	if commander_osacrew_data["my_armor_spec"].to_s.downcase.include? "blessing"
+		pause 5
+		waitrt?
+		fput "armor blessing"
+	elsif commander_osacrew_data["my_armor_spec"].to_s.downcase.include? "reinforcement"
+		pause 5
+		waitrt?
+		fput "armor reinforcement"
+	elsif commander_osacrew_data["my_armor_spec"].to_s.downcase.include? "support"
+		pause 5
+		waitrt?
+		fput "armor support"
+	elsif commander_osacrew_data["my_armor_spec"].to_s.downcase.include? "casting"
+		pause 5
+		waitrt?
+		fput "armor casting"
+	elsif commander_osacrew_data["my_armor_spec"].to_s.downcase.include? "evasion"
+		pause 5
+		waitrt?
+		fput "armor evasion"
+	elsif commander_osacrew_data["my_armor_spec"].to_s.downcase.include? "fluidity"
+		pause 5
+		waitrt?
+		fput "armor fluidity"
+	elsif commander_osacrew_data["my_armor_spec"].to_s.downcase.include? "stealth"
+		pause 5
+		waitrt?
+		fput "armor stealth"
+	end
+end
+
+def commander_need_mana
+	while running?("ewaggle")
+		if Char.percent_mana < 15
+			commander_lnet_crew($mana_message)
+			wait_until { Char.percent_mana > 15 }
+		else
+			pause 2
+		end
+	end
+end
+
+def commander_mana_share
+	$mana_type = Array.new
+	$mana_type.clear
+	$my_mana_type = Array.new
+	$my_mana_type.clear
+	if (Skills.smc >= 24)
+		$mana_type.push ("Spiritual")
+		$my_mana_type.push ("Spiritual")
+	end
+	if (Skills.mmc >= 24)
+		$mana_type.push ("Mental")
+		$my_mana_type.push ("Mental")
+	end
+	if (Skills.emc >= 24)
+		$mana_type.push ("Elemental")
+		$my_mana_type.push ("Elemental")
+	end
+	if $mana_type.count > 1
+		$new_mana_type = $mana_type.last()
+		$mana_type.delete "#{$mana_type.last()}"
+		$mana_type.push ("or #{$new_mana_type}")
+	end
+	if $mana_type.count.to_i == 3
+		$mana_message = "I Need #{$mana_type[0]}, #{$mana_type[1]} #{$mana_type[2]} Mana!"
+	end
+	if $mana_type.count.to_i == 2
+		$mana_message = "I Need #{$mana_type[0]} #{$mana_type[1]} Mana!"
+	end
+	if $mana_type.count.to_i == 1
+		$mana_message = "I Need #{$mana_type[0]} Mana!"
+	end
+end
+
+# Average minutes left on your active spells (0 with none). Used to decide on an end-of-encounter
+# spellup. It used to store this in a copy of osacrew's settings that was thrown away, so the check
+# kept reading an old saved value and never called a spellup.
+def spellup_time_left
+	times = Spell.active.map(&:timeleft).select { |t| t > 0.1 && t <= 250 }
+	times.empty? ? 0 : (times.sum / times.size)
+end
+
+def commander_spellup_needed?
+	threshold_min = commander_osacrew_data["mana_spellup_threshold"].to_i
+	threshold_min = 60 if threshold_min == 0
+	# timeleft returns minutes in Lich
+	times = Spell.active.map(&:timeleft).select { |t| t > 0.1 && t <= 250 }
+	avg_time = times.empty? ? 0 : (times.sum / times.count)
+	avg_time < threshold_min
+end
+
+def commander_spell_up
+	commander_call_muster
+	if !commander_osacrew_data["medicalofficer"].empty? && @commander_data["use_bread"]
+		commander_lnet_crew("Let Us Break Bread Together!")
+		waitfor /^\[#{commander_osacrew_data["crew"]}\]-(GSIV:#{commander_osacrew_data["medicalofficer"]}|You): "Bread Is Served!\"/
+		pause 1
+	end
+	commander_lnet_crew("Does Anyone Need Armor Adjustments?")
+	pause 4
+	commander_lnet_crew("Spells")
+	spellup = Lich::Util.quiet_command("mana", /Normal/, end_pattern = /You have used the MANA SPELLUP ability (.*) out of (.*) times for today\./, include_end = true ,timeout = 3, silent = true)
+	if spellup.to_s =~ /You have used the MANA SPELLUP ability (.*) out of (.*) times for today\./
+		if ($2 == "0") or ($1 == $2 )
+			$mana_spellup = false
+		else
+			$mana_spellup = true
+		end
+		if !commander_osacrew_data["mana_spellup"]
+			$mana_spellup = false
+		end
+		if $mana_spellup
+			if commander_spellup_needed?
+				waitrt?
+				waitcastrt?
+				pause 0.2
+				fput "mana spellup"
+				pause 3
+			end
+		end
+	end
+	spellup
+	if commander_osacrew_data["groupspellup"]
+		commander_determine_group_members
+		if commander_osacrew_data["selfspellup"]
+			start_script("ewaggle", ['--start-at=181', '--stop-at=240', Group.members.map(&:noun), 'self'])
+		else
+			start_script("ewaggle", ['--start-at=181', '--stop-at=240', Group.members.map(&:noun)])
+		end
+	else
+		if commander_osacrew_data["selfspellup"]
+			start_script("ewaggle", ['--start-at=181', '--stop-at=240', 'self'])
+		end
+	end
+	@mana_watcher.kill if @mana_watcher&.alive?
+	@mana_watcher = Thread.new { commander_need_mana }
+	commander_task_complete
+	wait_until { !running?("ewaggle") }
+	@mana_watcher.kill if @mana_watcher&.alive?
+	if commander_osacrew_data["armor_specs"]
+		commander_apply_support
+		@supportlist.clear
+	end
+	commander_self_armor_spec
+	pause 5
+	fput "group open"
+	(@commander_data["crewsize"] || []).each{|pc|;fput "hold #{pc}"}
+	commander_lnet_crew("Spell Up Completed")
+end
+
+def check_for_muster
+	$call_muster = false
+	(@commander_data["crewsize"] || []).each do |n|
+		$call_muster = true if !checkpcs.include? (n)
+	end
+	checkpcs.each do |n|
+		$call_muster = true if !(@commander_data["crewsize"] || []).include? (n)
+	end
+end
+
+def commander_call_muster
+	check_for_muster
+	if $call_muster
+		commander_save_to_commander("crewsize", [])
+		commander_lnet_crew("Quarters! All Hands To Quarters For Muster, Instruction and Inspection!")
+		commander_take_muster
+		commander_save_to_commander("crewsize", (@commander_data["crewsize"] || []).flatten.uniq)
+		crew_count = (@commander_data["crewsize"] || []).count
+			crew_count = (@commander_data["crewsize"] || []).count
+		commander_lnet_crew("All Present And Accounted For! We Have #{crew_count} Crew Onboard For A Total Compliment of #{crew_count + 1} Personnel!")
+		pause 3
+	else
+		respond ""
+		respond " ------ Crewsize Matches All Crew Present, Skipping Muster! ------ "
+		respond ""
+	end
+end
+
+def commander_take_muster
+	muster = matchtimeout 6, /Crewman (.*) Reporting For Duty Captain/
+	if muster.to_s =~ /Crewman (.*) Reporting For Duty Captain/
+		commander_save_to_commander("crewsize", $1.dup, push: true)
+		commander_take_muster
+	end
+end
+
+def commander_begin_balance
+	commander_check_balance
+	commander_save_to_commander("beginbalance", @bankbalance)
+end
+
+def commander_after_balance
+	commander_check_balance
+	commander_save_to_commander("afterbalance", @bankbalance)
+end
+
+def commander_held_box
+	return GameObj.right_hand if GameObj.right_hand.id && GameObj.right_hand.type =~ /box/
+	return GameObj.left_hand if GameObj.left_hand.id && GameObj.left_hand.type =~ /box/
+	nil
+end
+
+def commander_held_box_count
+	count = 0
+	count += 1 if GameObj.right_hand.id && GameObj.right_hand.type =~ /box/
+	count += 1 if GameObj.left_hand.id && GameObj.left_hand.type =~ /box/
+	count
+end
+
+def commander_drop_extra_held_box_for_pool
+	return unless commander_held_box_count > 1
+	# Keep both boxes in hand. Dropping one here can make the commander return
+	# to the ship, pick the same box back up, and loop forever when storage is full.
+end
+
+def commander_drop_held_boxes
+	fput "drop right" if GameObj.right_hand.id && GameObj.right_hand.type =~ /box/
+	fput "drop left" if GameObj.left_hand.id && GameObj.left_hand.type =~ /box/
+end
+
+def commander_pool_held_box
+	start_script("go2", [commander_osacrew_data["gangplank"]])
+	wait_while { running?("go2") }
+	start_script("eloot", ['pool'])
+	wait_while { running?("eloot") }
+	pause 0.5
+	commander_main_deck
+end
+
+def commander_deliver_held_boxes
+	if @commander_data["use_security_officer"]
+		start_script("go2", [@commander_data["security_officer_location"]])
+		wait_while { running?("go2") }
+		give_boxes_to_security_officer
+		pause 0.5
+		commander_main_deck
+	elsif @commander_data["no_script_picking"]
+		commander_captains_quarters
+		commander_drop_held_boxes
+		pause 0.5
+		commander_main_deck
+	else
+		commander_pool_held_box
+	end
+end
+
+def commander_prepare_held_boxes_for_pool
+	return false unless commander_held_box
+	unless defined?(Disk) && Disk.mine
+		commander_drop_extra_held_box_for_pool
+		return :pool
+	end
+
+	disk = GameObj[Disk.mine.id]
+	unless disk
+		commander_drop_extra_held_box_for_pool
+		return :pool
+	end
+
+	open_result = dothistimeout "open ##{disk.id}", 3, /already open|You open|What were you referring to/
+	if open_result.to_s =~ /What were you referring to/
+		commander_drop_extra_held_box_for_pool
+		return :pool
+	end
+
+	stored_any = false
+	while (box = commander_held_box)
+		put_result = dothistimeout "put ##{box.id} in ##{disk.id}", 5, /You put|won't fit|can't put|closed|What were you referring to|Get what|You need a free hand/
+		if put_result.to_s =~ /You put/
+			stored_any = true
+			pause 0.2
+		else
+			commander_drop_extra_held_box_for_pool
+			return :pool
+		end
+	end
+
+	stored_any ? :disk : false
+end
+
+def commander_left_hand
+	if GameObj.left_hand.id.nil?
+		return
+	else
+		if GameObj.left_hand.type =~ /box/
+			fput "drop left"
+		else 
+			multifput "store left", "stow left"
+		end
+	end
+end
+
+def commander_right_hand
+	if GameObj.right_hand.id.nil?
+		return
+	else
+		if GameObj.right_hand.type =~ /box/
+			fput "drop right"
+		else 
+			multifput "store right", "stow right"
+		end
+	end
+end
+
+def commander_sell_loot
+	# The silver total is measured from this balance, so a resume must not take it again
+	unless commander_checkpoint_step?("balance_taken")
+		commander_begin_balance
+		commander_checkpoint_step("balance_taken")
+	end
+	if @commander_data["use_security_officer"]
+		start_script("eloot", ['start'])
+		wait_while { running?("eloot") }
+		LNet.send_message(attr = { 'type' => 'private', 'to' => @commander_data["securityofficer"] }, "Your Services Are Requested At #{@commander_data["security_officer_location"]} Crewman")
+	end
+	commander_have_boxes
+	#ELoot.data.settings[:loot_types].push("gem", "skin", "alchemy", "armor", "clothing", "collectible", "jewelry", "uncommon", "scroll", "reagent", "weapon", "wand", "valuable", "lockpick", "magic")
+	start_script("go2", [commander_osacrew_data["gangplank"]])
+	wait_while { running?("go2") }
+	start_script("eloot", ['sell'])
+	wait_while { running?("eloot") }
+	commander_lnet_crew("Crew, Sell Your Loot!")
+	commander_crew_share
+end
+
+def give_boxes_to_security_officer
+	wait_until { checkpcs.include? (@commander_data["securityofficer"]) }
+	commander_drop_held_boxes
+	#start_script('foreach', ['box', 'in', 'inventory;get', 'item;move', 'item', 'to', 'ground;sleep', '0.5'])
+	#wait_while { running?("foreach") }
+	ELoot.find_boxes.each do | box_in_inventory |
+		multifput "get ##{box_in_inventory.id}", "drop ##{box_in_inventory.id}"
+	end
+	if @done_with_sec_off
+		LNet.send_message(attr = { 'type' => 'private', 'to' => @commander_data["securityofficer"] }, "That's All Of Them!")
+		waitfor /^\[Private\]-GSIV:#{@commander_data["securityofficer"]}\: \"All Set, Captain!"/
+		commander_loot_boxes
+		commander_loot_silvers
+		commander_loot_room
+		waitrt?
+		pause 0.5
+	end
+end
+
+def commander_loot_silvers
+	boxes = GameObj.loot.find_all{|item| item.type =~ /box/}
+	if @commander_data["fossil_charm"]
+		boxes.each{|box|
+		getsilver = dothistimeout "point my #{@commander_data["charm_adjective"]} charm at ##{box.id}", 5, /^You summon a swarm of/
+			if getsilver.to_s =~ /^You summon a swarm of/
+				waitrt?
+				pause 0.5
+			end
+		}
+	else
+		boxes.each{|box| 
+		getsilver = dothistimeout "get coins in ##{box.id}", 5, /^You gather the/
+			if getsilver.to_s =~ /^You gather the/
+				waitrt?
+				pause 0.5
+			end
+		}
+	end
+end
+
+def commander_loot_boxes
+	boxes = GameObj.loot.find_all{|item| item.type =~ /box/}
+	boxes.each{|box|
+	fput "open ##{box.id}"
+	lootmybox = dothistimeout "loot ##{box.id}", 5, /^You search through (.*) and note some interesting treasure but are unable to take any of it|There is no loot inside the (.*)|You search through (.*) and remove (.*) which you promptly stow away./
+		if lootmybox.to_s =~ /^You search through (.*) and note some interesting treasure but are unable to take any of it/
+			waitrt?
+			pause 0.5
+			start_script("eloot", ['sell'])
+			wait_while { running?("eloot") }
+			fput "loot ##{box.id}"
+		elsif lootmybox.to_s =~ /^There is no loot inside the (.*)|You search through (.*) and remove (.*) which you promptly stow away./
+			waitrt?
+			pause 0.5
+		end
+	}
+end	
+
+def commander_loot_room
+	loottheroom = dothistimeout "loot room", 3, /^In a desperate attempt to pick up and stow as much treasure as you can manage|With a discerning eye, you gather up what treasure|There is no loot/
+	if loottheroom.to_s =~ /^In a desperate attempt to pick up and stow as much treasure as you can manage/
+		start_script("eloot")
+		wait_while { running?("eloot") }
+		start_script("go2", [commander_osacrew_data["gangplank"]])
+		wait_while { running?("go2") }
+		start_script("eloot", ['sell'])
+		wait_while { running?("eloot") }
+		commander_main_deck
+		commander_loot_room
+	elsif loottheroom.to_s =~ /^With a discerning eye, you gather up what treasure|There is no loot/
+		waitrt?
+		pause 0.5
+	end
+end
+
+def commander_yes_boxes
+	commander_right_hand
+	commander_left_hand
+	pause 0.5
+	if @commander_data["use_security_officer"]
+		start_script("go2", [@commander_data["security_officer_location"]])
+		wait_while { running?("go2") }
+		give_boxes_to_security_officer
+	end
+	if @commander_data["no_script_picking"]
+		commander_captains_quarters
+		ELoot.find_boxes.each do | box_in_inventory |
+			multifput "get ##{box_in_inventory.id}", "drop ##{box_in_inventory.id}"
+		end
+	else
+		start_script("go2", [commander_osacrew_data["gangplank"]])
+		wait_while { running?("go2") }
+		start_script("eloot", ['pool'])
+		wait_while { running?("eloot") }
+	end
+	pause 0.5
+	commander_main_deck
+end
+
+def commander_have_boxes
+	result = dothistimeout "loot room", 3, /There is no loot|no space in which to stow it|no room to stow either|leaving .* in your hand/
+	if result.to_s =~ /There is no loot/
+		@done_with_sec_off = true
+	elsif result.to_s =~ /no space in which to stow it|no room to stow either|leaving .* in your hand/
+		case commander_prepare_held_boxes_for_pool
+		when :disk
+			commander_have_boxes
+			return
+		when :pool
+			commander_deliver_held_boxes
+			commander_have_boxes
+			return
+		end
+	end
+		commander_yes_boxes
+	if !@done_with_sec_off
+		commander_have_boxes
+	end
+end
+
+def commander_stowaways
+	if @commander_data["stowaways"]
+	fput "whisper group #{$whisper_message}"
+	#fput "whisper group Please let me know when you're all set"
+		echo "
+		--------------------------------------------~~~~~~|       Waiting For Party Members           |~~~~~~~~-------------------------------------------------------
+                                                  		|                                           |
+		--------------------------------------------~~~~~~|  Please Type \"\Yes\"\ When Ready To Continue |~~~~~~~~-------------------------------------------------------
+		"
+		waitfor "A good positive attitude never hurts."
+	end
+end
+
+def commander_give_permission
+	@commander_request = Array.new
+	@crew_check = 0
+	commander_crew_request
+	if !@commander_request.nil?
+		@commander_request.each do |n|
+			@crew_request = n
+			commander_check_crew
+		end
+		@commander_request.clear
+	end
+end
+
+def commander_go_to_handler
+	start_script("go2", ["handler"])
+	wait_while { running?("go2") }
+	if Room.current.location == "Kraken's Fall"
+		start_script("go2", ['28950'])
+		wait_while { running?("go2") }
+	end
+end
+
+def commander_check_task
+checktask = Lich::Util.quiet_command("osa task", /OSA TASK/, end_pattern = /Expedites your current task cooldown./, include_end = false ,timeout = 3, silent = true)
+    if checktask.to_s =~ /You do not currently have a task from the Sea Hag's Roost/
+			commander_go_to_handler
+			fput "take board"
+			pause 0.5
+			commander_captains_quarters
+			return
+	elsif checktask.to_s =~ /You should return to the Sea Hag's Roost to report your success/
+		if saturated?
+			if commander_osacrew_data["uselte"]
+				fput "boost long"
+			end
+			wait_until {!saturated?}
+		end
+		commander_go_to_handler
+		fput "turn board"
+		pause 0.5
+		fput "take board"
+		pause 0.5
+		commander_captains_quarters
+		return
+	elsif checktask.to_s =~ /Abandons your current task/
+		return
+	else
+		return
+    end
+end
+
+def commander_crew_share
+	commander_checkpoint(9)
+	commander_captains_quarters
+	commander_task_complete
+	commander_check_task
+	if (@commander_data["crewsize"] || []).count != 0
+		wait_until {(@commander_data["crewsize"] || []).sort! & checkpcs.sort! == (@commander_data["crewsize"] || []).sort!}
+		commander_lnet_crew("Task Time!")
+		commander_task_complete
+	end
+	GameObj.pcs.each{|pc|;fput "hold ##{pc.id}"}
+	$whisper_message = "We are about to turn in the salvage crate and share loot, please let me know when you are ready to go."
+	commander_stowaways
+	start_script("go2", ['handler'])
+	wait_while { running?("go2") }
+	$whisper_message = "Turn in any completed tasks and get a new one. Then, let me know when you're all set."
+	commander_stowaways
+	fput "stow all"
+	commander_start_handler
+	start_script("go2", ['bank'])
+	wait_while { running?("go2") }
+	commander_lnet_crew("Silvers")
+	pause 2
+	fput "depo all"
+	if (@commander_data["share_silvers"])
+		if @commander_data["fwi"]
+			@bank_room = Room.current
+			fput "turn my #{Vars.mapdb_fwi_trinket}"
+			wait_until {Room.current != @bank_room}
+			start_script("go2", ['bank'])
+			wait_while { running?("go2") }
+			fput "depo all"
+			commander_after_balance
+			commander_save_to_commander("endbalance", (@commander_data["afterbalance"].to_i - @commander_data["beginbalance"].to_i)) 
+			if @commander_data["endbalance"] > 0
+				fput "withdraw #{@commander_data["endbalance"]} silver"
+				pause 0.5
+			end
+			@bank_room = Room.current
+			fput "turn my #{Vars.mapdb_fwi_trinket}"
+			wait_until {Room.current != @bank_room}
+			fput "share all"
+			commander_checkpoint(10) # silver is shared; a resume must never share it again
+			pause 0.5
+			@bank_room = Room.current
+			fput "turn my #{Vars.mapdb_fwi_trinket}"
+			wait_until {Room.current != @bank_room}
+			start_script("go2", ['bank'])
+			wait_while { running?("go2") }
+			fput "depo all"
+			@bank_room = Room.current
+			fput "turn my #{Vars.mapdb_fwi_trinket}"
+			wait_until {Room.current != @bank_room}
+			$whisper_message = "Please deposit your silvers and let me know when you're all set"
+			commander_stowaways
+		end
+		if !@commander_data["fwi"]
+			fput "depo all"
+			commander_after_balance
+			commander_save_to_commander("endbalance", (@commander_data["afterbalance"].to_i - @commander_data["beginbalance"].to_i))
+			if @commander_data["endbalance"] > 0
+				fput "withdraw #{@commander_data["endbalance"]} silver"
+				pause 0.5
+			end
+			fput "share all"
+			commander_checkpoint(10) # silver is shared; a resume must never share it again
+			pause 0.5
+			fput "depo all"
+			$whisper_message = "Please desposit your silvers and let me know when you're all set"
+			commander_stowaways
+		end
+		commander_lnet_crew("Deposit")
+	else
+		fput "depo all"
+		commander_after_balance
+		commander_save_to_commander("endbalance", (@commander_data["afterbalance"].to_i - @commander_data["beginbalance"].to_i))
+	end
+	commander_crew_share_finish
+end
+
+# Spellup for a captain sailing without crew: mana spellup (if Use Mana Spellup is on and it is
+# needed), then ewaggle on yourself, then your own armor specialization.
+def commander_solo_spell_up
+	if commander_osacrew_data["mana_spellup"]
+		spellup = Lich::Util.quiet_command("mana", /Normal/, /You have used the MANA SPELLUP ability (.*) out of (.*) times for today\./, true, 3, true)
+		if spellup.to_s =~ /You have used the MANA SPELLUP ability (.*) out of (.*) times for today\./
+			used, allowed = $1, $2
+			if allowed != "0" && used != allowed && commander_spellup_needed?
+				waitrt?
+				waitcastrt?
+				pause 0.2
+				fput "mana spellup"
+				pause 3
+			end
+		end
+	end
+	waitrt?
+	waitcastrt?
+	start_script("ewaggle", ['--start-at=181', '--stop-at=240', 'self'])
+	wait_while { running?("ewaggle") }
+	commander_self_armor_spec
+end
+
+# After the silver is shared: spellup check, encounter stats, then the checkpoint is cleared.
+def commander_crew_share_finish
+	commander_checkpoint(10) unless commander_checkpoint_data && commander_checkpoint_data["number"].to_i == 10
+	pause 2
+	commander_captains_quarters
+	#do_client ";eloot load"
+	avg_left  = spellup_time_left
+	threshold = @commander_data["time_left_setting"].to_f
+	threshold = 65 if threshold <= 0
+	if avg_left <= threshold && (@commander_data["crewsize"] || []).empty?
+		respond ""
+		respond " ------ Average Spell Duration (#{avg_left.round} min) Is Below Setting (#{threshold.round} min), No Crew Mustered, Spelling Up Yourself ------ "
+		respond ""
+		commander_solo_spell_up
+	elsif avg_left <= threshold
+		respond ""
+		respond " ------ Average Spell Duration (#{avg_left.round} min) Is Below Setting (#{threshold.round} min), Calling A Spellup ------ "
+		respond ""
+		commander_spell_up
+	else
+		respond ""
+		respond " ------ Average Spell Duration (#{avg_left.round} min) Is Above Setting (#{threshold.round} min), Skipping Spellup ------ "
+		respond ""
+	end
+	end_of_encounter
+	commander_clear_checkpoint
+	if (@commander_data["crewsize"] || []).count == 0
+		do_client ";force osacrew repairs"
+	end
+	return
+end
+
+def commander_go_gangplank
+	result = dothistimeout "go gangplank", 3, /|As you approach the|Where are you trying to go|You make your way across the/
+		if result.to_s =~ /As you approach the/
+			fput "push gangplank"
+			pause 0.5
+			move "go gangplank"
+			return
+		elsif result.to_s =~ /You make your way across the/
+			return
+		elsif result.to_s =~ /Where are you trying to go?/
+			fput "go #{@ship_type.split.first}"
+			return
+		else
+			return
+		end
+end
+
+def commander_after_raze
+	commander_checkpoint(8)
+	waitrt?
+	commander_helm
+	wait_until { commander_osacrew_data["sunk_ship"] }
+	if @commander_data["netlauncher"]
+		check_for_crate
+	end
+	commander_helm
+	fput "turn wheel port"
+	waitfor /The (.*) drifts steadily toward the (.*) port/
+	commander_lnet_crew("Moored!")
+	waitrt?
+	fput "yell Moored!"
+	commander_checkpoint_step("moored")
+	commander_cargo_hold
+	fput "take supply crate"
+	multifput "put my crate in wood", "put my crate in balls"
+	pause 1
+	if (GameObj.left_hand.noun.to_s == "crate") or (GameObj.right_hand.noun.to_s == "crate")
+		fput "drop supply crate"
+	end
+	if (@commander_data["crewsize"] || []).count != 0
+		commander_captains_quarters
+		pause 1.5
+		if @commander_data["stowaways"]
+			fput "whisper group I will now sell all the loot and drop our boxes in the locksmith pool. I will return shortly. Please do not depart the ship."
+		end
+		multifput "disband","group open"
+		pause 0.5
+	end
+	commander_broadcast_location
+	commander_sell_loot
+end
+
+def commander_raze_it
+	commander_checkpoint(7)
+	result = dothistimeout "raze", 3, /You grab a nearby|Are you sure you|You cannot raze/
+	if result.to_s =~ /You grab a nearby/
+		commander_after_raze
+	elsif result.to_s =~ /Are you sure you/
+		commander_raze_it
+	elsif result.to_s =~ /You cannot raze/
+		fput "stow all"
+		start_script "osacombat"
+		pause 3
+		commander_save_to_commander("cleanup_type", "raze")
+		cleanup_begin_routine
+		commander_save_to_commander("cleanup_type", nil)
+		commander_raze_it
+	else
+		commander_raze_it
+	end
+end
+
+def commander_wait_yell
+	fput "group open"
+	commander_enemy_main_deck
+	commander_save_to_commander("amount_of_boxes", GameObj.loot.count {|item| item.type =~ /box/})
+	do_client ";foreach box on ground;drag item;go gangplank;sleep 0.5"
+	wait_while { running?("foreach") }
+	fput "loot room"
+	if (@commander_data["crewsize"] || []).count != 0
+		commander_captains_quarters
+		commander_task_complete
+		$whisper_message = "Next we will sink the enemy ship, please let me know when you're all set"
+		commander_stowaways
+		GameObj.pcs.each{|pc|;fput "hold ##{pc.id}"}
+		commander_enemy_main_deck
+	end
+	commander_raze_it
+end
+
+def commander_hands_full
+	commander_enemy_main_deck
+	commander_left_hand
+	commander_right_hand
+	do_client ";foreach box in #{Vars.lootsack};move to ground;sleep 0.5"
+	wait_while { running?("foreach") }
+	commander_enemy_quarters
+end
+
+def get_straggler_boxes
+	@commander_data["straggler_boxes"].each do |n|
+		@room_with_box = n
+		start_script("go2", [@room_with_box])
+		wait_while { running?("go2") }
+		straggler_boxes = GameObj.loot.find_all{|item| item.type =~ /box/}
+		straggler_boxes.each{|box|
+			fput "drag #{box}"
+			if Room.current.title.to_s.include? "Enemy"
+				commander_enemy_main_deck
+			else
+				commander_main_deck
+			end
+			if Room.current.title.to_s.include? "Enemy"
+				fput "go gangplank"
+			end
+			fput "drag stop"
+			start_script("go2", [@room_with_box]) if !Room.current.tags.include? @room_with_box
+			wait_while { running?("go2") }
+		}
+	end
+end
+	
+def commander_get_treasure
+	result = dothistimeout "search pile", 5, /You search around in the|Are you sure you would|You take a moment to|How do you plan|You cannot SEARCH/
+		if result.to_s =~ /You search around in the|How do you plan/
+			waitrt?
+			if (GameObj.left_hand.noun.to_s == "crate") or (GameObj.right_hand.noun.to_s == "crate")
+				fput "stow all"
+				commander_wait_yell
+			else
+				commander_hands_full
+				commander_get_treasure
+			end
+		elsif result.to_s =~ /Are you sure you would/
+			commander_get_treasure
+		elsif result.to_s =~ /You take a moment to/
+			commander_wait_yell
+		elsif result.to_s =~ /You cannot SEARCH/
+			fput "stow all"
+			start_script "osacombat"
+			pause 3
+			commander_save_to_commander("cleanup_type", "spawn")
+			cleanup_begin_routine
+			commander_save_to_commander("cleanup_type", nil)
+			commander_enemy_quarters
+			commander_get_treasure
+		else
+			commander_enemy_quarters
+			commander_get_treasure
+		end
+end
+
+def commander_prep_it
+		commander_checkpoint(6)
+		move "down"
+		fput "drag supply crate"
+		move "up"
+		waitrt?
+		multifput "go gangplank", "go gangplank", "drag supply crate"
+		waitrt?
+		move "down"
+		waitrt?
+		fput "drag stop"
+		get_straggler_boxes
+		commander_save_to_commander("straggler_boxes", Array.new)
+		commander_checkpoint_step("crate_moved")
+		commander_enemy_quarters
+		fput "stow set #{Vars.lootsack}"
+		commander_get_treasure
+end
+
+def commander_give_coins
+	commander_lnet_crew("Silvers")
+	pause 1
+	fput "depo all"
+end
+
+def exp_check
+	@capped = false
+	@resource = nil
+	@resource_total = nil
+	@resource_weekly = nil
+	exp = Lich::Util.quiet_command("exp", /Level:/, end_pattern = /You mind is (.*)\./, include_end = false ,timeout = 3, silent = true)
+	if exp.to_s =~ /Exp to next TP: ([0-9,]+)/
+		@capped = true
+		@exptntp = $1
+	elsif exp.to_s =~ /Exp until lvl: ([0-9,]+)/
+		@capped = false
+	end
+	if exp.to_s =~ /PTPs\/MTPs: ([0-9,]+)\/([0-9,]+)/
+		@mtrainingpoints = $2
+		@ptrainingpoints = $1
+	end
+	pause 1
+	resource = Lich::Util.quiet_command("resource", /Health: ([0-9,]+)\/([0-9,]+)     Mana: ([0-9,]+)\/([0-9,]+)     Stamina: ([0-9,]+)\/([0-9,]+)     Spirit: ([0-9,]+)\/([0-9,]+)/, end_pattern = /Suffused (.*): ([0-9,]+)/, include_end = true, timeout = 0.5, silent = true)
+	if resource.to_s =~ /(Necrotic Energy|Essence|Motes of Tranquility|Devotion|Nature's Grace|Luck Inspiration|Grit|Guile): ([0-9,]+)\/50,000/
+		@resource = $1
+		@resource_weekly = $2
+	end
+	if resource.to_s =~ /([0-9,]+)\/200,000/
+		@resource_total = $1
+	end
+	if resource.to_s =~ /(.*) ([0-9,]+)\/200,000/
+		@resource_total = $2
+	end
+	if !@capped && !@resource.nil? && checkname == commander_osacrew_data["commander"]
+		respond ""
+		respond "                   Your Stats Are:           Health: #{Char.health}/#{Char.max_health} | Mana: #{Char.mana}/#{Char.max_mana} | Stamina: #{Char.stamina}/#{Char.max_stamina} | Spirit: #{Char.spirit}/#{Char.max_spirit} | Exp Till Level #{Stats.level.to_i + 1}: #{XMLData.next_level_text.to_i} | State Of Mind: #{checkmind.split(/ |\_/).map(&:capitalize).join(" ")} | Weekly #{@resource}: #{@resource_weekly} | Total #{@resource}: #{@resource_total}"
+		respond ""
+	end
+	if !@capped && @resource.nil? && checkname == commander_osacrew_data["commander"]
+		respond ""
+		respond "                   Your Stats Are:           Health: #{Char.health}/#{Char.max_health} | Mana: #{Char.mana}/#{Char.max_mana} | Stamina: #{Char.stamina}/#{Char.max_stamina} | Spirit: #{Char.spirit}/#{Char.max_spirit} | Exp Till Level #{Stats.level.to_i + 1}: #{XMLData.next_level_text.to_i} | State Of Mind: #{checkmind.split(/ |\_/).map(&:capitalize).join(" ")}"
+		respond ""
+	end
+	if @capped && !@resource.nil? && checkname == commander_osacrew_data["commander"]
+		respond ""
+		respond "                   Your Stats Are:           Health: #{Char.health}/#{Char.max_health} | Mana: #{Char.mana}/#{Char.max_mana} | Stamina: #{Char.stamina}/#{Char.max_stamina} | Spirit: #{Char.spirit}/#{Char.max_spirit} | Exp Till Next TP: #{@exptntp} | #{@ptrainingpoints} PTP\'s | #{@mtrainingpoints} MTP\'s | State Of Mind: #{checkmind.split(/ |\_/).map(&:capitalize).join(" ")} | Weekly #{@resource}: #{@resource_weekly} | Total #{@resource}: #{@resource_total}"
+		respond ""
+	end
+	if @capped && @resource.nil? && checkname == commander_osacrew_data["commander"]
+		respond ""
+		respond "                   Your Stats Are:           Health: #{Char.health}/#{Char.max_health} | Mana: #{Char.mana}/#{Char.max_mana} | Stamina: #{Char.stamina}/#{Char.max_stamina} | Spirit: #{Char.spirit}/#{Char.max_spirit} | Exp Till Next TP: #{@exptntp} | #{@ptrainingpoints} PTP\'s | #{@mtrainingpoints} MTP\'s | State Of Mind: #{checkmind.split(/ |\_/).map(&:capitalize).join(" ")}"
+		respond ""
+	end
+end
+
+def commander_solo_get_underway
+	ph_off
+	waitrt?
+	commander_main_deck
+	do_client ";force osacrew underway"
+	waitfor /You yell, "Underway!"/
+	commander_captains_quarters
+	if Char.percent_mana <= 84
+		respond ""
+		respond "          -----------------------------------------------------"
+		respond "          |                Waiting For Mana                   |"
+		respond "          -----------------------------------------------------"
+		respond ""
+		wait_until {Char.percent_mana >= 85}
+	end
+	do_client ";foreach food, junk in #{Vars.lootsack};move to bucket;sleep 0.5"
+	wait_while { running?("foreach") }
+	pause 0.5
+	ph_on
+end
+
+def commander_get_underway
+	ph_off
+	waitrt?
+	commander_lnet_crew("All Hands Make Ready To Get Underway!")
+	fput "yell All Hands Make Preparations For Getting Underway!"
+	pause 2
+	waitrt?
+	waitcastrt?
+	echo "Raising Anchor"
+	commander_helm
+	commander_raise_anchor
+	waitrt?
+	if @anchor_aweigh
+		fput "yell Anchor's Aweigh!"
+		@anchor_aweigh = false
+	end
+	commander_captains_quarters
+	commander_task_complete
+	if Char.percent_mana <= 84
+		respond ""
+		respond "          -----------------------------------------------------"
+		respond "          |                Waiting For Mana                   |"
+		respond "          -----------------------------------------------------"
+		respond ""
+		wait_until {Char.percent_mana >= 85}
+	end
+	do_client ";foreach food, junk in #{Vars.lootsack};move to bucket;sleep 0.5"
+	wait_while { running?("foreach") }
+	pause 0.5
+	GameObj.pcs.each{|pc|;fput "hold ##{pc.id}"}
+	multifput "depart","depart"
+	commander_lnet_crew("Underway!")
+	fput "yell Underway!"
+	ph_on
+end
+
+def commander_kick_capstan
+	# Anchor the ship then watch for the enemy sinking, collision, or out of balls
+	commander_helm
+	waitrt?
+	fput "kick capstan"
+	waitrt?
+
+	crew_ch = commander_osacrew_data["crew"].to_s
+	$capstan_result = nil
+	capstan_thread = Thread.new do
+		loop do
+			line = get
+			case line
+			when /Tenebrous Cauldron\.  Victory is yours!/
+				$capstan_result = :victory
+				break
+			when /The sides of the (.*) collide against your (.*)!/
+				$capstan_result = :collision
+				break
+			when /^\[#{Regexp.escape(crew_ch)}\]-GSIV:.*\: \"The Ship Is Out Of Cannon Balls!\"/
+				$capstan_result = :out_of_balls
+				break
+			end
+		end
+	end
+
+	capstan_thread.join
+
+	case $capstan_result
+	when :victory
+		commander_sunk_ship
+	when :collision
+		commander_final_approach_2
+	when :out_of_balls
+		commander_out_of_balls
+	end
+end
+
+def commander_out_of_balls
+	# Balls depleted during cannon encounter - raise anchor and begin boarding
+	respond ""
+	respond " ------ Out Of Cannon Balls - Raising Anchor To Begin Boarding ------ "
+	respond ""
+	commander_helm
+	commander_raise_anchor
+	waitrt?
+	# Now proceed to boarding approach
+	if @commander_data["helmsman_enabled"]
+		commander_navigator
+	else
+		commander_helmsman
+	end
+end
+
+def commander_ship_info
+	shipinfo = Lich::Util.quiet_command("ship info #{@ship_type}", /SHIP INFO/, end_pattern = /Captain\'s Chambers Room Style\: (.*)./, include_end = false ,timeout = 3, silent = true)
+		if shipinfo.to_s =~ /Ship Name: (.*) Ship Status/
+			commander_save_to_commander("commander_ship_name", $1.tr('",', '').chop)
+		end
+		if shipinfo.to_s =~ /Gangplank Material: (.*) Gangplank Color:/
+			if $1.tr('",', '').chop.chop == "Not Set"
+				commander_save_to_commander("commander_gangplank", "slender gangplank")
+			else
+				commander_save_to_commander("commander_gangplank", "#{$1.tr('",', '').chop.chop} gangplank")
+			end
+		end
+	if (!@commander_data["helmsman_enabled"] == nil) or (@commander_data["helmsman_enabled"])
+		checkrole = Lich::Util.quiet_command("osa role", /Roles/, end_pattern = /You can change your declared role at the Inking Den of Kraken's Fall./, include_end = false ,timeout = 3, silent = true)
+				if checkrole.to_s =~ /Current Role: (.*) Active Bonuses/
+					@role = $1.tr('",', '').chop.chop
+				end
+				if checkrole.to_s =~ /Navigator(.*)Rank\: (.*) Total Experience/
+					@rank = $2.tr('",', '').chop.chop
+				end
+				if (@role == ("Navigator") and @rank == ("Veteran")) or (@role == ("Navigator") and @rank == ("Master"))
+					commander_save_to_commander("helmsman_enabled", true, push: false)
+				else
+					commander_save_to_commander("helmsman_enabled", false, push: false)
+				end
+	end
+	respond "Checking Command Information"
+	pause 0.15
+	respond "."
+	pause 0.25
+	respond ".."
+	pause 0.35
+	respond "... Command Information Saved"
+	respond ""
+end
+
+def commander_board_ship
+	if !commander_osacrew_data["gangplank"].nil? 
+		Room[commander_osacrew_data["gangplank"]].tags.delete("myship") if Room[commander_osacrew_data["gangplank"]].tags.include? "myship"
+	end
+	commander_clear_gangplank
+	commander_save_to_crew("gangplank", Room.current.id)
+	Room[commander_osacrew_data["gangplank"]].tags.push("myship") if !Room[commander_osacrew_data["gangplank"]].tags.include? "myship"
+	commander_map_gangplank
+	commander_crows_nest
+	fput "ship flag black"
+	if (@commander_data["crewsize"] || []).count != 0
+		commander_call_muster
+	end
+	if (@commander_data["crewsize"] || []).count != 0
+		commander_get_underway
+	else
+		commander_solo_get_underway
+	end
+	waitrt?
+	return
+end
+
+def commander_check_handler
+	fput "ask #{checknpcs.last} about ret #{@commander_data["commander_ship_type"]}"
+	result = dothistimeout "ask #{checknpcs.last} about ret #{@commander_data["commander_ship_type"]}", 3, /Looks like we have some space around the (.*)./
+		if result.to_s =~ /Looks like we have some space around the (.*)./
+			@shiplocation = $1
+		if @shiplocation.include? "Thrak"
+			@pier_map = [29738, 29739, 29740, 29741, 29742] 
+		elsif @shiplocation.include? "Helga"
+			@pier_map = [30228, 30232, 30233, 30234, 30235]
+		elsif @shiplocation.include? "Beldrin"
+			@pier_map = [30223, 30227, 30229, 30230, 30231]
+		elsif @shiplocation.include? "Dakris"
+			@pier_map = [30221, 30222, 30224, 30225, 30226]
+		elsif @shiplocation.include? "Larton"
+			@pier_map = [30220, 30219, 30218, 30217, 30216]
+		elsif @shiplocation.include? "Green"
+			@pier_map = [30192, 30191, 30190, 30189, 30188]
+		elsif @shiplocation.include? "White"
+			@pier_map = [30193, 30209, 30210, 30211, 30212]
+		elsif @shiplocation.include? "Blue"
+			@pier_map = [30194, 30205, 30206, 30207, 30208]
+		elsif @shiplocation.include? "Gold"
+			@pier_map = [30195, 30201, 30202, 30203, 30204]
+		elsif @shiplocation.include? "Crimson"
+			@pier_map = [30196, 30197, 30198, 30199, 30200]
+		elsif @shiplocation.include? "Asterfire"
+			@pier_map = [30241, 30250, 30251, 30252, 30253]
+		elsif @shiplocation.include? "Geode"
+			@pier_map = [30242, 30249, 30254, 30255, 30256]
+		elsif @shiplocation.include? "Dreamstone"
+			@pier_map = [30243, 30248, 30257, 30258, 30259]
+		elsif @shiplocation.include? "Dragonfire"
+			@pier_map = [30244, 30247, 30260, 30261, 30262]
+		elsif @shiplocation.include? "Sunstone"
+			@pier_map = [30245, 30246, 30263, 302564, 30265]
+		elsif @shiplocation.include? "Dovesnail"
+			@pier_map = [29503, 29504, 29505, 29506, 29507]
+		elsif @shiplocation.include? "Wentletrap"
+			@pier_map = [29508, 29509, 29510, 29511, 29512]
+		elsif @shiplocation.include? "Moonsnail"
+			@pier_map = [29513, 29514, 29515, 29516, 29517]
+		elsif @shiplocation.include? "Sandsilver"
+			@pier_map = [29518, 29519, 29520, 29521, 29522]
+		elsif @shiplocation.include? "Hornsnail"
+			@pier_map = [29523, 29524, 29525, 29526, 29527]
+		elsif @shiplocation.include? "First"
+			@pier_map = [29033, 29034, 29035, 29036, 29037]
+		elsif @shiplocation.include? "Second"
+			@pier_map = [29032, 29044, 29045, 29046, 29150]
+		elsif @shiplocation.include? "Third"
+			@pier_map = [29043, 29151, 29152, 29153, 29154]
+		elsif @shiplocation.include? "Fourth"
+			@pier_map = [29155, 29156, 29157, 29156, 29157]
+		elsif @shiplocation.include? "Fifth"
+			@pier_map = [29060, 29061, 29062, 29063, 29064]
+		elsif @shiplocation.include? "Broken Pier"
+			@pier_map = [32350]
+		elsif @shiplocation.include? "Greying Pier"
+			@pier_map = [32347]	
+		elsif @shiplocation.include? "Old Pier"
+			@pier_map = [32356]
+		elsif @shiplocation.include? "Decaying Pier"
+			@pier_map = [32355]	
+		elsif @shiplocation.include? "Crumbling Pier"
+			@pier_map = [32360]
+		elsif @shiplocation.include? "Cracked Pier"
+			@pier_map = [32359]
+		elsif @shiplocation.include? "Weathered Pier"
+			@pier_map = [32358]	
+		elsif @shiplocation.include? "Port Pier"
+			@pier_map = [32357]	
+		elsif @shiplocation.include? "Starboard Pier"
+			@pier_map = [32351]
+		elsif @shiplocation.include? "Salty Pier"
+			@pier_map = [32352]
+		elsif @shiplocation.include? "Rimy Pier"
+			@pier_map = [32353]
+		elsif @shiplocation.include? "Gelid Pier"
+			@pier_map = [32348]
+		elsif @shiplocation.include? "Snowy Pier"
+			@pier_map = [32349]
+		elsif @shiplocation.include? "Gleaming Pier"
+			@pier_map = [32370]
+		elsif @shiplocation.include? "Shivering Pier"
+			@pier_map = [32371]
+		elsif @shiplocation.include? "Cold Pier"
+			@pier_map = [32372]
+		elsif @shiplocation.include? "Crab Pier"
+			@pier_map = [32340]	
+		elsif @shiplocation.include? "Albatross Pier"
+			@pier_map = [32346]
+		elsif @shiplocation.include? "Barrow Pier"
+			@pier_map = [32345]
+		elsif @shiplocation.include? "Highland Pier"
+			@pier_map = [32344]
+		elsif @shiplocation.include? "Moon Pier"
+			@pier_map = [32343]
+		elsif @shiplocation.include? "Shadowed Pier"
+			@pier_map = [32342]
+		elsif @shiplocation.include? "Crawling Pier"
+			@pier_map = [32341]
+		elsif @shiplocation.include? "Briar Pier"
+			@pier_map = [32354]
+		elsif @shiplocation.include? "Docks, Shoreline"
+			@pier_map = [32339]
+		elsif @shiplocation.include? "Soaring Wyvern"
+			@pier_map = [31502, 31517, 31516, 31503, 31518]
+		elsif @shiplocation.include? "Rampant Wyvern"
+			@pier_map = [31500, 31501, 31515, 31514, 31513]
+		elsif @shiplocation.include? "Roaring Wyvern"
+			@pier_map = [31498, 31499, 31508, 31507, 31506]
+		elsif @shiplocation.include? "Resting Wyvern"
+			@pier_map = [31496, 31497, 31510, 31509, 31505]
+		elsif @shiplocation.include? "Staring Wyvern"
+			@pier_map = [31494, 31495, 31512, 31511, 31504]
+		elsif @shiplocation.include? "Pier 1"
+			@pier_map = [32908, 32909, 32910, 32911, 32912]
+		elsif @shiplocation.include? "Pier 2"
+			@pier_map = [32907, 32913, 32914, 32915, 32916]
+		elsif @shiplocation.include? "Pier 3"
+			@pier_map = [32906, 32917, 32918, 32919, 32920]
+		elsif @shiplocation.include? "Pier 4"
+			@pier_map = [32905, 32921, 32922, 32923, 32924]
+		elsif @shiplocation.include? "Pier 5"
+			@pier_map = [32504, 32925, 32926, 32927, 32928]
+		elsif @shiplocation.include? "Acistira Pier"
+			@pier_map = [33831, 33832, 33833, 33834, 33835]
+		elsif @shiplocation.include? "Naefira Pier"
+			@pier_map = [33836, 33837, 33838, 33839, 33840]
+		elsif @shiplocation.include? "Taerethil Pier"
+			@pier_map = [33841, 33842, 33843, 33844, 33845]
+		elsif @shiplocation.include? "Resaeun Pier"
+			@pier_map = [33846, 33847, 33848, 33849, 33850]
+		elsif @shiplocation.include? "Aelerine Pier"
+			@pier_map = [33851, 33852, 33853, 33854, 33855]
+		end
+	end
+end
+
+def commander_crew_menu
+	if variable[2].nil?
+		respond "
+		Please Select A Valid Option: 
+			
+			Login: Logs In All Of Your Personal Crew
+			
+			Add: Adds A Crew Members Name To Your Personal Crew
+			
+			Delete: Deletes A Crew Member From Your Personal Crew
+			
+			Clear: Clears Your Personal Crew
+			
+			Display: Displays Your Personal Crew
+		"
+		return
+	end
+	if variable[2].downcase == "login"
+		respond "
+			Login Sequence Initiated...
+			"
+		start_script("elogin", ["set", "realm", "prime"])
+		wait_while { running?("elogin") }
+		pause 0.5
+		@commander_data['roster'].each do |n|
+			echo "Logging In #{n}"
+			start_script("elogin", ["#{n}"])
+			wait_while { running?("elogin") }
+			pause 15
+		end
+		respond "
+			Login Complete Captain!
+			"
+	end
+	if variable[2].downcase == "add"
+		respond "
+				Saving #{variable[3].capitalize} To Your Personal Crew!
+				"
+		if @commander_data['roster'].nil?
+			commander_save_to_commander("roster", Array.new)
+		end
+		commander_save_to_commander("roster", variable[3].capitalize, push: true)
+		commander_save_to_commander("roster", @commander_data['roster'].uniq)
+		echo 
+		return
+	end
+	if variable[2].downcase == "delete"
+		respond "
+				Removing #{variable[3].capitalize} From Your Personal Crew!
+				"
+		self.delete_script_data(:$osa_roster, variable[3].capitalize)
+	end
+	if variable[2].downcase == "clear"
+		respond "
+				Clearing Your Personal Crew!
+				"
+		commander_save_to_commander("roster", Array.new)
+		return
+	end
+	if variable[2].downcase == "display"
+		respond "
+				Your Personal Crew Includes:
+				"
+				respond @commander_data["roster"]
+		respond ""
+		return
+	end
+end
+
+def commander_muster_up
+	if @commander_data["crewsize"].nil?
+		respond ""
+		respond "      You Have Not Built A Ships Roster Yet!"
+		respond "       Please Call A Muster Then Try Again"
+		respond ""
+		return
+	end
+	if (checkpcs - (@commander_data["crewsize"] || [])).count > 0 && !checkpcs.nil?
+		respond ""
+		respond "      The Following People Present Are Not Part Of The Crew:"
+		respond ""
+		respond checkpcs - (@commander_data["crewsize"] || [])
+		respond ""
+	else
+		respond ""
+		respond "      All Present Adventurers Are Members Of The Crew!"
+		respond ""
+	end
+end
+
+def commander_roger_up
+	@new_taskcount = Array(@taskcount)
+	if @commander_data["crewsize"].nil?
+		respond ""
+		respond "      You Have Not Built A Ships Roster Yet!"
+		respond "       Please Call A Muster Then Try Again"
+		respond ""
+		return
+	end
+	if ((@commander_data["crewsize"] || []) - @new_taskcount).count > 0
+		respond ""
+		respond "      The Following Crew Have Not Rogered Up:"
+		respond ""
+		respond (@commander_data["crewsize"] || []) - @new_taskcount
+		respond ""
+	else
+		respond ""
+		respond "      All Crew Have Rogered Up!"
+		respond ""
+	end
+end
+
+def commander_start_up
+	if (@commander_data["crewsize"] || []).count != 0
+		commander_call_muster
+	end
+	(@commander_data["crewsize"] || []).each do |n|
+		@crewmember = n
+		fput "hold #{@crewmember}"
+	end
+	start_script("go2", ['bank'])
+	wait_while { running?("go2") }
+	if @commander_data["commander_ship_type"] == "sloop"
+		@shipcost = "5000"
+	end
+	if @commander_data["commander_ship_type"] == "brigantine"
+		@shipcost = "7500"
+	end
+	if @commander_data["commander_ship_type"] == "carrack"
+		@shipcost = "7500"
+	end
+	if @commander_data["commander_ship_type"] == "galleon"
+		@shipcost = "10000"
+	end
+	if @commander_data["commander_ship_type"] == "frigate"
+		@shipcost = "10000"
+	end
+	if @commander_data["commander_ship_type"] == "man o' war"
+		@shipcost = "12500"
+	end
+	fput "withdraw #{@shipcost} sil"
+	start_script("go2", ['handler'])
+	wait_while { running?("go2") }
+	pause 0.5
+	commander_check_handler
+	@commander_data = commander_osacommander_data
+	@found_ship = false
+	@pier_map.each do |pier_berth|
+		waitrt?
+		start_script("go2", [pier_berth]) 
+		wait_while { running?("go2") }
+		if GameObj.loot.count {|item| item.name =~ /#{@commander_data["commander_ship_type"]}/} > 0
+			if @commander_data["commander_ship_type"] == "man o' war"
+				fput "look man"
+			else
+				fput "look #{@commander_data["commander_ship_type"]}"
+			end
+			result = matchtimeout 3, /Sprawling across the back of the (.*) it reads, "(.*)"/
+				if result.to_s =~ /Sprawling across the back of the (.*) it reads, "(.*)"/
+					if @commander_data["commander_ship_name"] == $2
+						@found_ship = true
+						break
+					end
+				end
+		end
+	end
+	if @found_ship == false
+		echo "The Ship Isn't Here, Something Went Wrong, Restart"
+		echo "Looking for ship named: '#{@commander_data["commander_ship_name"]}' (type: #{@commander_data["commander_ship_type"]})"
+		exit
+	end
+	commander_board_ship
+end
+
+def commander_start_handler
+	result = dothistimeout "get salvage crate from my #{Vars.lootsack}", 3, /Get what?|You remove|You grab a|You retrieve/
+	if result.to_s =~ /Get what?/
+	respond ""
+	_respond "\<preset id=\"thought\"\>" + "*** All Out of Crates***" + "\<\/preset\>"
+	respond ""
+	return
+	elsif result.to_s =~ /You remove|You grab a|You retrieve|You slip your hand through/
+	commander_handler
+	else
+		respond ""
+		respond " ---------------==========================================================--------------- "
+		respond ""		                 
+		respond "                Hands Are Full, Clear Your Hands Then Type Yes To Continue        "
+		respond ""
+		respond " ---------------==========================================================--------------- "
+		waitfor /A good positive attitude never hurts/
+		commander_start_handler
+	end
+end
+
+def commander_handler
+	pause 0.5
+	fput "give salvage crate to #{checknpcs.last}"
+	pause 0.5
+	fput "give salvage crate to #{checknpcs.last}"
+	pause 0.5
+	@handler_box = GameObj.right_hand.noun
+	multifput "open my #{@handler_box}", "look in my #{@handler_box}", "empty my #{@handler_box} into my #{Vars.lootsack}"
+	waitrt
+	pause 1
+	fput "throw my #{@handler_box}"
+	@handler_box = nil
+	commander_start_handler
+end
+
+def scripted_crew_off
+	if @commander_data["othersailors"]
+		commander_save_to_commander("othersailors", false)
+		respond "     *===============================================================================*
+					|          *****You Are No Longer Accepting Outside Scripted Crew*****          |
+					*===============================================================================*"
+	else
+		respond "    Scripted Crew Is Disabled"
+	end
+end
+
+def scripted_crew_on
+	if !@commander_data["othersailors"]
+		commander_save_to_commander("othersailors", true)
+		respond "     *===============================================================================*
+					|             *****You Are Now Accepting Outside Scripted Crew*****             |
+					*===============================================================================*"
+	else
+		respond "    Scripted Crew Is Enabled"
+	end
+end
+
+def anti_poaching_off
+	commander_lnet_crew("Enable Poaching!")
+	if commander_osacombat_data["check_for_group"]
+		commander_save_to_combat("check_for_group", false)
+		respond "    *===========================================================*
+				|             *****Anti-Poaching Disabled*****              |
+				*===========================================================* 			"
+	else
+		respond "    Anti-Poaching Already Disabled"
+	end
+end
+
+def anti_poaching_on
+	commander_lnet_crew("Disable Poaching!")
+	if !commander_osacombat_data["check_for_group"]
+		commander_save_to_combat("check_for_group", true)
+		respond "    *===========================================================*
+				|             *****Anti-Poaching Enabled*****               |
+				*===========================================================* 			"
+	else
+		respond "    Anti-Poaching Already Enabled"
+	end
+end
+
+def ph_off
+	if commander_osacommander_data["piratehunter"]
+		commander_save_to_commander("piratehunter", false)
+		respond "     *===============================================================================*
+					|                    *****Enemy Ship Detection Disabled*****                    |     
+					|                               Godspeed Captain!                               |
+					*===============================================================================*"
+	else
+		respond "    Enemy Detection Already Disabled"
+	end
+end
+
+def ph_on
+	if !commander_osacommander_data["piratehunter"]
+		commander_save_to_crew("boarding", false)
+		commander_save_to_commander("piratehunter", true)
+		respond "    *===============================================================================*
+				|                    *****Enemy Ship Detection Enabled*****                     |     
+				|                            Happy Hunting Captain!                             |
+				*===============================================================================*"
+	else
+		respond "    Enemy Detection Already Enabled"
+	end
+end
+
+def no_script_off
+	if @commander_data["stowaways"]
+		commander_save_to_commander("stowaways", false)
+		respond "    *===============================================================================*
+				|                 *****Non-Scripting Guest Mode Disabled*****                   |
+				*===============================================================================*"
+	else
+		respond "    Non-Scripting Guest Mode Already Disabled"
+	end
+end
+
+def no_script_on
+	if !@commander_data["stowaways"]
+		commander_save_to_commander("stowaways", true)
+		respond "    *===============================================================================*
+				|                 *****Non-Scripting Guest Mode Enabled*****                    |
+				*===============================================================================*"
+	else
+		respond "    Non-Scripting Guest Mode Already Enabled"
+	end
+end
+
+def cleanup_off
+	if @commander_data["cleanup"]
+		commander_save_to_commander("cleanup", false)
+		respond "    *===============================================================================*
+				|             *****You Are No Longer Looking For Stragglers*****                |
+				*===============================================================================*"
+	else
+		respond "    Clean Up Is Disabled"
+	end
+end
+
+def cleanup_on
+	if !@commander_data["cleanup"]
+		commander_save_to_commander("cleanup", true)
+		respond "    *===============================================================================*
+				|               *****You Are Now Looking For Stragglers*****                    |
+				*===============================================================================*"
+	else
+		respond "    Cleanup Is Enabled"
+	end
+end
+
+def commander_end_routine
+	commander_checkpoint(5)
+	# On a resume the clearing time was already recorded; recording it again would inflate it
+	commander_save_to_commander("clearing_end_time", Time.now) unless $osa_commander_resuming && @commander_data["clearing_end_time"]
+	if @commander_data["enemyship"] == nil
+		commander_save_to_commander("enemyship", "a pirate ship")
+	end
+	if @commander_data["boardingtime"].nil?
+		commander_save_to_commander("boardingtime", ((Time.now - Time.now)/60))
+	end
+	if @commander_data["helmsman_endtime"].nil?
+		commander_save_to_commander("helmsman_endtime", Time.now)
+	end
+	commander_save_to_commander("clearing_time", ((@commander_data["clearing_end_time"] - @commander_data["helmsman_endtime"])/60).as_time)
+	pause 2
+	if running? "osacombat"
+		stop_script "osacombat"
+		wait_until {!running? "osacombat"}
+	end
+	if (@commander_data["crewsize"] || []).count != 0
+		commander_lnet_crew("Turn To!")
+		pause 2
+	else
+		commander_damage_control
+	end
+	if XMLData.injuries.any?{|key,value| value["wound"] > 1}
+		start_script("eherbs", ['--buy=off', '--mending=on', '--skipscars=on', '--yaba=on', '--potions=on'])
+		wait_until {!running? "eherbs"}
+	end
+	if XMLData.injuries.any?{|key,value| value["wound"] > 1}
+		echo "You still have some wounds, this may inhibate your ability to handle loot!"
+	end
+	commander_enemy_main_deck
+	commander_prep_it
+end
+
+
+
+def commander_avg_sink_time
+	enemy_ship_kind = @commander_data["enemy_ship_type"]
+	sink_key  = case enemy_ship_kind
+		when "Sloop"       then "Sloop_sink_times"
+		when "Brigantine"  then "Brig_sink_times"
+		when "Carrack"     then "Car_sink_times"
+		when "Galleon"     then "Gal_sink_times"
+		when "Frigate"     then "Frig_sink_times"
+		when "Man O' War"  then "Man_sink_times"
+		else nil
+	end
+	return unless sink_key
+	times = (@commander_data[sink_key] || [])
+	times = [] unless times.is_a?(Array)
+	times << @commander_data["sinkingtime"].to_f
+	times = times.last(50)
+	commander_save_to_commander(sink_key, times)
+	best_key = sink_key.sub("_sink_times", "_best_sink_time")
+	current_best = @commander_data[best_key].to_f
+	current_best = 100 if current_best == 0
+	new_best = [current_best, times.min].min
+	commander_save_to_commander(best_key, new_best)
+	avg_key = sink_key.sub("_sink_times", "_avg_sink_time")
+	commander_save_to_commander(avg_key, (times.sum / times.size.to_f))
+end
+
+def commander_sunk_ship
+	commander_checkpoint(11)
+	# Calculate total encounter duration from helm start to now
+	start_time = @commander_data["helmsman_start_time"]
+	if start_time.is_a?(Time)
+		commander_save_to_commander("sinkingtime", (Time.now - start_time).round(1))
+	else
+		commander_save_to_commander("sinkingtime", 0)
+	end
+	@commander_data = commander_osacommander_data
+	commander_avg_sink_time
+	@commander_data = commander_osacommander_data
+	enemy     = @commander_data["enemyship"].to_s.split(/\b/).map(&:capitalize).join
+	enemy_ship_kind = @commander_data["enemy_ship_type"].to_s
+	sink_secs = @commander_data["sinkingtime"].to_f
+	# Build ship-type-specific keys to match what commander_avg_sink_time writes
+	type_key  = case enemy_ship_kind
+		when "Sloop"       then "Sloop"
+		when "Brigantine"  then "Brig"
+		when "Carrack"     then "Car"
+		when "Galleon"     then "Gal"
+		when "Frigate"     then "Frig"
+		when "Man O' War"  then "Man"
+		else nil
+	end
+	avg_time  = type_key ? @commander_data["#{type_key}_avg_sink_time"]  : nil
+	best_time = type_key ? @commander_data["#{type_key}_best_sink_time"] : nil
+	msg = "Encounter With #{enemy} | Time To Sink Vessel: #{sink_secs.as_time}"
+	msg += " | Average Time To Sink A #{enemy_ship_kind}: #{avg_time.as_time}" if avg_time
+	msg += " | Best Time To Sink A #{enemy_ship_kind}: #{best_time.as_time}" if best_time
+	commander_lnet_crew(msg)
+	if @commander_data["stowaways"]
+		fput "whisper ooc group #{msg}"
+	end
+	commander_sunk_ship_finish
+end
+
+# Second half of a cannon sinking (after the stats). Also where resume picks up "Sunk".
+def commander_sunk_ship_finish
+	commander_save_to_commander("cleanup", false)
+	commander_save_to_commander("piratehunter", false)
+	wait_until { commander_osacrew_data["sunk_ship"] }
+	if running? "osacombat"
+		stop_script "osacombat"
+		wait_until {!running? "osacombat"}
+	end
+	pause 3
+	# If we anchored to use cannons, raise anchor before getting underway again
+	if @commander_data["cannon_engage"]
+		commander_helm
+		commander_raise_anchor
+		waitrt?
+	end
+	commander_lnet_crew("Turn To!")
+	if XMLData.injuries.any?{|key,value| value["wound"] > 1}
+		start_script("eherbs", ['--buy=off', '--mending=on', '--skipscars=on', '--yaba=on', '--potions=on'])
+		wait_until {!running? "eherbs"}
+	end
+	if XMLData.injuries.any?{|key,value| value["wound"] > 1}
+		echo "You still have some wounds, this may inhibate your ability to handle loot!"
+	end
+	check_for_crate
+	commander_captains_quarters
+	commander_task_complete
+	GameObj.pcs.each{|pc|;fput "hold ##{pc.id}"}
+	commander_save_to_commander("cleanup", true)
+	commander_save_to_commander("piratehunter", true)
+	commander_clear_checkpoint
+	exit
+end
+
+# ------ Solo damage control (used when sailing without a crew) ------------------------------------------------------------
+
+
+def commander_get_wood
+	return if GameObj.left_hand.id && GameObj.right_hand.id
+	commander_cargo_hold
+	result = dothistimeout "get wood", 5, /You will need a free|You search through the salvaged wood and|You search through the salvaged wood only|\.\.\.wait/
+	if result.to_s =~ /You will need a free/
+		commander_get_wood
+	elsif result.to_s =~ /You search through the salvaged wood and/
+		waitrt?
+		commander_get_wood
+	elsif result.to_s =~ /You search through the salvaged wood only/
+		waitrt?
+		@out_of_wood = true
+	elsif result.to_s =~ /\.\.\.wait/
+		pause 1
+		waitrt?
+		commander_get_wood
+	end
+end
+
+def commander_fix_ship
+	return if @fixed == true
+	if !GameObj.left_hand.id && !GameObj.right_hand.id
+		waitrt?
+		commander_get_wood
+		return if @out_of_wood
+		commander_go(@repair_room)
+	end
+	result = dothistimeout "fix", 5, /\.\.\.wait|all the damage|some of the damage|This area does not look/
+	if result.to_s =~ /\.\.\.wait/
+		pause 1
+		waitrt?
+		commander_fix_ship
+	elsif result.to_s =~ /all the damage/
+		@fixed = true
+		waitrt?
+		commander_fix_ship
+	elsif result.to_s =~ /some of the damage/
+		@fixed = false
+		waitrt?
+		commander_fix_ship
+	elsif result.to_s =~ /This area does not look/
+		@fixed = true
+		waitrt?
+		commander_fix_ship
+	end
+end
+
+def commander_check_rooms
+	fput "assess"
+	while line = get
+		case line
+		when /Main Deck:  It appears to be/
+			@boatswain = true
+		when /Main Deck:  You cannot seem/
+			@boatswain = true
+			@repair_map.delete("main_deck")
+		when /Helm:  You cannot seem/
+			@repair_map.delete("helm")
+		when /Cargo Hold:  You cannot seem/
+			@repair_map.delete("cargo_hold")
+		when /Captain\'s Quarters:  You cannot seem/
+			@repair_map.delete("captains_quarters")
+		when /Forward Crow's Nest:  You cannot seem/
+			@repair_map.delete("forward_crows_nest")
+		when /Crow's Nest:  You cannot seem/
+			@repair_map.delete("crows_nest")
+		when /Mess Hall:  You cannot seem/
+			@repair_map.delete("mess_hall")
+		when /Mid Deck:  You cannot seem/
+			@repair_map.delete("mid_deck")
+		when /Crew Quarters:  You cannot seem/
+			@repair_map.delete("crew_quarters")
+		when /Bow:  You cannot seem/
+			@repair_map.delete("bow")
+		when /Social Room:  You cannot seem/
+			@repair_map.delete("social_room")
+		when /Forward Deck:  You cannot seem/
+			@repair_map.delete("forward_deck")
+		when /\[Health of your ship: (.*)\/(.*)\]/
+			if $1 == $2
+				waitrt?
+				@repairs_complete = true
+				return
+			end
+		when /Roundtime:/
+			return
+		end
+	end
+end
+
+def commander_begin_repairs
+	pause 0.5
+	@repairs_complete = false
+	@out_of_wood = false
+	@repair_map = Array.new
+	@commander_data = commander_osacommander_data
+	# A copy, since commander_check_rooms removes rooms that need no repairs
+	@repair_map = Array((COMMANDER_SHIPS[commander_current_ship_kind] || {})[:repair_order] || commander_osacrew_data["ship_map"]).dup
+	commander_check_rooms
+	@repair_map.each do |repair_room|
+		@fixed = false
+		@repair_room = repair_room
+		break if @out_of_wood
+		break if @repairs_complete
+		commander_go(@repair_room)
+		waitrt?
+		result = dothistimeout "assess", 5, /It appears to be|You cannot seem to find any damage/
+		if result.to_s =~ /It appears to be/
+			waitrt?
+			commander_fix_ship
+		elsif result.to_s =~ /You cannot seem to find any damage\./
+			if get.to_s =~ /\[Health of your ship: (.*)\/(.*)\]/ && $1 == $2
+				waitrt?
+				@repairs_complete = true
+				return
+			end
+		end
+	end
+end
+
+def commander_damage_control
+	wait_while { running?("osacombat") }
+	fput "store both" if !GameObj.left_hand.id.nil? || !GameObj.right_hand.id.nil?
+	commander_main_deck
+	commander_map_ship
+	commander_begin_repairs
+	# Return leftover wood to the salvage pile
+	if !GameObj.left_hand.id.nil? || !GameObj.right_hand.id.nil?
+		commander_cargo_hold
+		fput "put left in wood"  if !GameObj.left_hand.id.nil?
+		fput "put right in wood" if !GameObj.right_hand.id.nil?
+	end
+	commander_main_deck
+	if @out_of_wood
+		echo "The Hull Is Repaired As Much As Possible. However, We Are Out Of Shoring Planks!"
+	elsif @repairs_complete
+		echo "The Hull Is Repaired!"
+	end
+	commander_captains_quarters
+end
+
+# ------ End solo damage control ---------------------------------------------------------------------------------------------------------------------------------------------------------
+
+def reel_launcher
+	# Pull the net-launcher crank until the crate lands on deck or nothing to pull
+	loop do
+		waitrt?
+		result = dothistimeout "pull net-launcher", 5,
+			/crate gets closer!|crate comes plopping onto the deck|net-launcher emits a final clicking noise|You do not see a reason to pull the crank/
+		if result.to_s =~ /crate gets closer!/
+			waitrt?
+			next  # keep pulling
+		elsif result.to_s =~ /crate comes plopping onto the deck/
+			waitrt?
+			# Stow whatever landed
+			if GameObj.loot.any? { |item| item.name =~ /supply crate/ }
+				fput "take supply crate"
+				waitrt?
+				commander_cargo_hold
+				result2 = dothistimeout "put my crate in wood", 3, /You put|You cannot/
+				if result2.to_s =~ /You cannot/
+					dothistimeout "put my crate in balls", 3, /You put|You cannot/
+				end
+				pause 0.5
+				if GameObj.left_hand.noun.to_s == "crate" || GameObj.right_hand.noun.to_s == "crate"
+					fput "drop supply crate"
+				end
+				commander_main_deck
+			end
+			if GameObj.loot.any? { |item| item.name =~ /salvage crate/ }
+				fput "take salvage crate"
+				waitrt?
+				fput "stow salvage crate"
+				waitrt?
+			end
+			return  # crate handled, caller decides whether to fire again
+		elsif result.to_s =~ /net-launcher emits a final clicking noise|You do not see a reason to pull the crank/
+			return  # nothing to pull
+		else
+			waitrt?
+			return  # unexpected result, bail out
+		end
+	end
+end
+
+def fire_launcher
+	waitrt?
+	result = dothistimeout "fire net-launcher", 5,
+		/pretend to fire at an imaginary target|A clean miss!|A direct hit!|You need to PULL on the crank to retract the net first|\.\.\.wait/
+	if result.to_s =~ /pretend to fire at an imaginary target/
+		return false  # nothing in the water to hit
+	elsif result.to_s =~ /A direct hit!/
+		waitrt?
+		reel_launcher
+		return true
+	elsif result.to_s =~ /A clean miss!/
+		waitrt?
+		reel_launcher  # retract before firing again
+		return true    # still something out there, caller loops
+	elsif result.to_s =~ /You need to PULL on the crank to retract the net first/
+		waitrt?
+		reel_launcher  # net still out, reel it in
+		return true    # still something out there, caller loops
+	elsif result.to_s =~ /\.\.\.wait/
+		waitrt?
+		return true    # in RT, caller loops
+	else
+		return false
+	end
+end
+
+def check_for_crate
+	waitrt?
+	commander_main_deck
+	# Keep firing until nothing is left in the water
+	loop do
+		result = Lich::Util.quiet_command("look ocean", /\[(.*)]/,
+			end_pattern = /(Open waters: (.*)| Obvious paths: (.*))/,
+			include_end = false, timeout = 3, silent = true)
+		break unless result.to_s =~ /crate floating near enough to your ship/
+		waitrt?
+		# fire_launcher returns false when nothing left to hit
+		break unless fire_launcher
+	end
+end
+
+# Rest of ;osacommander start after blessings: General Quarters, osacombat, then the approach.
+# Also where ;osacommander resume picks up a "Detected" checkpoint.
+def commander_encounter_engage
+	commander_vessel_messaging
+	cleanup_on
+	if @commander_data["cannon_engage"]
+		commander_lnet_crew("Enemy Vessel Detected, #{@commander_data["enemyship"].split(/\b/).map(&:capitalize).join} Inbound. Sound General Quarters! Gunners Man Your Irons!")
+	else
+		commander_lnet_crew("Enemy Vessel Detected, #{@commander_data["enemyship"].split(/\b/).map(&:capitalize).join} Inbound. Sound General Quarters!")
+	end
+	@start_time = Time.now
+	commander_ensure_osacombat
+	commander_map_ship
+	commander_helm
+	commander_save_to_commander("helmsman_start_time", Time.now)
+	commander_check_role
+	enemy_counter
+end
+
+def commander_ensure_osacombat
+	return if running? "osacombat"
+	start_script "osacombat"
+	pause 3
+	commander_wait_rt
+	pause 0.1
+end
+
+# ---------- ENCOUNTER CHECKPOINTS ----------
+# Each stage of an encounter saves a checkpoint to osacommander.yaml as it starts, so a crash
+# or killed script can carry on with ;osacommander resume. "steps" records parts of a stage
+# that must not run twice (moving the supply crate, mooring, taking the starting bank balance).
+COMMANDER_CHECKPOINTS = {
+	1 => "Detected", 2 => "Approach", 3 => "Boarded", 4 => "Cleanup", 5 => "Repairs",
+	6 => "Treasure", 7 => "Raze", 8 => "Sell", 9 => "Crew Share", 10 => "Stats", 11 => "Sunk"
+} unless defined?(COMMANDER_CHECKPOINTS)
+COMMANDER_CHECKPOINT_STALE = 30 * 60 unless defined?(COMMANDER_CHECKPOINT_STALE)
+
+def commander_checkpoint(num)
+	commander_save_to_commander("encounter_checkpoint", {
+		"number" => num,
+		"name"   => COMMANDER_CHECKPOINTS[num],
+		"at"     => Time.now,
+		"enemy"  => @commander_data["enemyship"].to_s,
+		"steps"  => []
+	})
+end
+
+def commander_checkpoint_data
+	cp = (@commander_data || {})["encounter_checkpoint"]
+	(cp.is_a?(Hash) && cp["number"]) ? cp : nil
+end
+
+def commander_checkpoint_step(step)
+	cp = commander_checkpoint_data
+	return unless cp
+	commander_save_to_commander("encounter_checkpoint", cp.merge("steps" => (Array(cp["steps"]) | [step])))
+end
+
+def commander_checkpoint_step?(step)
+	cp = commander_checkpoint_data
+	!!(cp && Array(cp["steps"]).include?(step))
+end
+
+def commander_clear_checkpoint
+	commander_save_to_commander("encounter_checkpoint", nil)
+end
+
+def commander_checkpoint_label(cp)
+	num = cp["number"].to_i
+	num == 11 ? "S (#{cp["name"]})" : "#{num}/10 (#{cp["name"]})"
+end
+
+def commander_checkpoint_age(cp)
+	cp["at"].is_a?(Time) ? (Time.now - cp["at"]) : nil
+end
+
+def commander_show_checkpoint
+	cp = commander_osacommander_data["encounter_checkpoint"]
+	cp = nil unless cp.is_a?(Hash) && cp["number"]
+	if cp.nil?
+		respond "--- OSACommander: No encounter checkpoint is saved."
+		return
+	end
+	age = commander_checkpoint_age(cp)
+	age_text = age ? "#{(age / 60).floor} min #{(age % 60).floor} sec ago" : "at an unknown time"
+	enemy = cp["enemy"].to_s.empty? ? "unknown ship" : cp["enemy"].to_s.split(/\b/).map(&:capitalize).join
+	respond ""
+	respond "--- OSACommander: Encounter checkpoint #{commander_checkpoint_label(cp)}"
+	respond "    Enemy: #{enemy} | Saved #{age_text}"
+	respond "    Completed steps: #{Array(cp["steps"]).join(', ')}" unless Array(cp["steps"]).empty?
+	respond "    Use ;osacommander resume to continue from here."
+	respond ""
+end
+
+def commander_resume
+	cp = commander_checkpoint_data
+	if cp.nil?
+		respond "--- OSACommander: No encounter checkpoint is saved, nothing to resume."
+		return
+	end
+	age = commander_checkpoint_age(cp)
+	if age && age > COMMANDER_CHECKPOINT_STALE && variable[2].to_s !~ /force/i
+		commander_show_checkpoint
+		respond "--- OSACommander: This checkpoint is over #{COMMANDER_CHECKPOINT_STALE / 60} minutes old. Use ;osacommander resume force if you still want to continue it."
+		return
+	end
+	respond "--- OSACommander: Resuming from checkpoint #{commander_checkpoint_label(cp)}."
+	$osa_commander_resuming = true
+	case cp["number"].to_i
+	when 1
+		commander_encounter_engage
+	when 2
+		commander_ensure_osacombat
+		commander_helm
+		commander_check_role
+		enemy_counter
+	when 3
+		cleanup_on
+		commander_ensure_osacombat
+		enemy_counter
+		respond "--- OSACommander: Boarded. Cleanup starts when the enemy captain appears, or run ;osacommander cleanup."
+	when 4
+		cleanup_on
+		commander_ensure_osacombat
+		cleanup_begin_routine
+	when 5
+		commander_end_routine
+	when 6
+		if commander_checkpoint_step?("crate_moved")
+			commander_enemy_quarters
+			fput "stow set #{Vars.lootsack}"
+			commander_get_treasure
+		else
+			commander_enemy_main_deck
+			commander_prep_it
+		end
+	when 7
+		commander_enemy_main_deck
+		commander_raze_it
+	when 8
+		commander_checkpoint_step?("moored") ? commander_sell_loot : commander_after_raze
+	when 9
+		commander_crew_share
+	when 10
+		commander_crew_share_finish
+	when 11
+		commander_sunk_ship_finish
+	else
+		respond "--- OSACommander: Unknown checkpoint #{cp["number"].inspect}, clearing it."
+		commander_clear_checkpoint
+	end
+ensure
+	$osa_commander_resuming = false
+end
+
+def commander_begin_it
+	if variable[1] =~ /^resume/i
+		commander_resume
+		return
+	elsif variable[1] =~ /^checkpoint/i
+		commander_show_checkpoint
+		return
+	elsif variable[1] =~ /^help/i
+		commander_help_display
+		return
+	end
+	if variable[1] =~ /start/
+		commander_save_to_commander("straggler_boxes", Array.new)
+		commander_helm
+		determine_enemy_type
+		determine_to_engage
+		if @commander_data["engage"]
+			commander_checkpoint(1)
+			if commander_osacrew_data["enemy_type"] == "undead" && !@commander_data["no_bless"]
+				$whisper_message = "If you need any weapon blesses, speak now then let me know when you're all set"
+				if (@commander_data["crewsize"] || []).count == 0
+					get_self_bless
+					commander_stowaways
+				else
+					commander_begin_bless
+					commander_stowaways
+					pause 1
+				end
+			end	
+			commander_encounter_engage
+		else
+			do_not_board
+		end
+	elsif (Script.current.vars[1] =~ /profile/i)
+	self.profile(Script.current.vars)
+	exit
+	elsif variable[1] =~ /broadcast/
+		commander_broadcast_location
+	elsif variable[1] =~ /end/
+		commander_end_routine
+	elsif variable[1] =~ /silvers/
+		commander_give_coins
+	elsif variable[1] =~ /version/
+	respond ""
+	respond "OSACommander Version\: (#{@commander_data["commanderversion"]})"
+	respond ""
+	exit
+	elsif variable[1] =~ /stop/
+		commander_clear_checkpoint
+		commander_lnet_crew("Stop")
+		commander_save_to_commander("cleanup", false)
+		commander_save_to_commander("piratehunter", false)
+		commander_save_to_crew("boarding", false)
+		commander_save_to_crew("sunk_ship", false, push: false)
+			if running? "osacombat"
+				stop_script "osacombat"
+				wait_until {!running? "osacombat"}
+			end
+	elsif variable[1] =~ /spells/
+		commander_spell_up
+	elsif variable[1] =~ /spellup/
+		if variable[2]
+			commander_lnet_crew("Crew, Spell Up #{variable[2].capitalize}.")
+			if commander_osacrew_data["groupspellup"]
+				if !Feat.known?("Kroderine Soul")
+					echo "Spelling up, #{variable[2].capitalize}"
+					start_script("ewaggle", ['--start-at=181', '--stop-at=240', $pc])
+					commander_need_mana
+				end
+			end
+		else
+			commander_lnet_crew("Mana Spellup")
+			if (Stats.prof != "Warrior") and (Stats.prof != "Rogue")
+				fput "mana spellup"
+				pause 3
+			end
+		end
+	elsif variable[1] =~ /exit/
+		commander_save_to_crew("logging", true, push: false)
+		if Room.current.location == "Ships"
+			commander_main_deck
+			fput "push gangplank"
+			move "go gangplank"
+		end
+		fput "recite #{@commander_data["commander_ship_name"]}!;Attention To Quarters!"
+		pause 1.5
+		fput "snap attention"
+		pause 1.5
+		multifput "salute", "recite Post!"
+		pause 3
+		fput "exit"
+	elsif variable[1] =~ /repairs/
+		commander_lnet_crew("Make Repairs!")
+	elsif variable[1] =~ /status/
+		commander_lnet_crew("Status Report")
+		status_check
+	elsif variable[1] =~ /resource/
+		commander_lnet_crew("Resource Report")
+		commander_resource_check
+	elsif variable[1] =~ /gemstone/
+		commander_lnet_crew("Gemstone Report")
+		@weekly_gemstone_count = Array.new
+		@weekly_gemstone_count.clear
+		@monthly_gemstone_count = Array.new
+		@monthly_gemstone_count.clear
+		@gemstone_count = Array.new
+		@gemstone_count.clear
+		(@commander_data["crewsize"] || []).count.times {
+		result = matchtimeout 600, /^\[Private\]-GSIV:(.*)\: \"Weekly Gemstone: (.*) \| Monthly Gemstones:  (.*) \| Weekly Searches: (.*)\"$/
+		if result.to_s =~ /^\[Private\]-GSIV:(.*)\: \"Weekly Gemstone: (.*) \| Monthly Gemstones:  (.*) \| Weekly Searches: (.*)\"$/
+			@weekly_gemstone_count.push($2.to_i)
+			@monthly_gemstone_count.push($3.to_i)
+			@gemstone_count.push($4.to_i)
+		end}
+		commander_gemstone_check
+		commander_lnet_crew("Total Weekly Searches: #{($killtracker[:weekly_ascension_searches] + (@gemstone_count.sum))} | Total Gemstones Found This Week: #{($killtracker[:weekly_gemstone] + (@weekly_gemstone_count.sum))} | Total Gemstones Found This Month: #{($killtracker[:monthly_gemstones] + (@monthly_gemstone_count.sum))}")
+	elsif variable[1] =~ /bread/
+		commander_lnet_crew("Let Us Break Bread Together!")
+	elsif variable[1] =~ /hallowed/
+		medical_officer = commander_osacrew_data["medicalofficer"].to_s.strip
+		if medical_officer.empty?
+			respond "--- osacommander: No medical officer set. Please configure one in settings."
+		elsif !Spell[220].known?
+			commander_lnet_crew("Take Us To Hallowed Ground #{medical_officer}")
+			fput "group lead #{medical_officer}"
+			fput "send 20 #{medical_officer}"
+		else
+			commander_lnet_crew("Take Us To Hallowed Ground #{medical_officer}")
+			fput "group lead #{medical_officer}"
+			fput "send 20 #{medical_officer}"
+			waitrt?
+			waitcastrt?
+			fput "release"
+			waitrt?
+			waitcastrt?
+			Spell[220].cast
+		end
+	elsif variable[1] =~ /back/
+		medical_officer = commander_osacrew_data["medicalofficer"].to_s.strip
+		if medical_officer.empty?
+			respond "--- osacommander: No medical officer set. Please configure one in settings."
+		else
+			commander_lnet_crew("Take Us Back #{medical_officer}")
+			unpause_script("osacombat") if running?("osacombat")
+		end
+	elsif variable[1] =~ /detection/
+		if variable[2] =~ /on/
+			ph_on
+		end
+		if variable[2] =~ /off/
+			ph_off
+		end
+	elsif variable[1] =~ /noscript/
+		if variable[2] =~ /on/
+			no_script_on
+		end
+		if variable[2] =~ /off/
+			no_script_off
+		end
+	elsif variable[1] =~ /poaching/
+		if variable[2] =~ /on/
+			anti_poaching_off
+		end
+		if variable[2] =~ /off/
+			anti_poaching_on
+		end
+	elsif variable[1] =~ /scripted/
+		if variable[2] =~ /on/
+			scripted_crew_on
+		end
+		if variable[2] =~ /off/
+			scripted_crew_off
+		end
+	elsif variable[1] =~ /cleanup/
+		if variable[2] =~ /on/
+			cleanup_on
+		elsif variable[2] =~ /off/
+			cleanup_off
+		else
+			commander_checkpoint(4)
+			cleanup_begin_routine
+		end
+	elsif variable[1] =~ /unkick/
+		commander_lnet_crew("Crewman #{variable[2].capitalize}, Quarterdeck!")
+	elsif variable[1] =~ /kick/
+		commander_lnet_crew("Lay Below Crewman #{variable[2].capitalize}!")
+	elsif variable[1] =~ /reset/
+		do_client ";e stop_script 'osacrew';wait_while { running?('osacrew') };start_script 'osacrew'"
+		commander_save_to_crew("logging", true, push: false)
+		commander_lnet_crew("Reset")
+		pause 2
+		commander_save_to_crew("logging", false, push: false)
+	elsif variable[1] =~ /task/
+		if variable[2].nil?
+			commander_lnet_crew("Task Time!")
+			return
+		end
+		if !variable[2].include? "cou"
+			respond "
+					Please Select A Valid Task Option:
+						
+						Count:          Will Determine Who Hasn't Rogered Up
+						No Option:      Will Call For The Crew To Get A Task
+					"
+		end
+		if variable[2].include? "cou"
+			commander_roger_up
+			return
+		end
+	elsif variable[1] =~ /begin/
+		commander_save_to_crew("boarding", false)
+		commander_start_up
+	elsif variable[1] =~ /testcon/
+		commander_lnet_crew("Connection Test: #{variable[2].capitalize}")
+	elsif variable[1] =~ /summon/ && variable[2] =~ /force/
+		fput "group open"
+		commander_lnet_crew("Crew, Report To: #{Room.current.id}")
+	elsif variable[1] =~ /summon/
+		fput "group open"
+		crewsize = (@commander_data["crewsize"] || [])
+		if crewsize.empty?
+			respond ""
+			respond " ------ No Crew Roster Found, Calling Muster First ------ "
+			respond ""
+			commander_lnet_crew("Quarters! All Hands To Quarters For Muster, Instruction and Inspection!")
+			commander_take_muster
+			commander_save_to_commander("crewsize", (@commander_data["crewsize"] || []).flatten.uniq)
+			crew_count = (@commander_data["crewsize"] || []).count
+			crew_count = (@commander_data["crewsize"] || []).count
+		commander_lnet_crew("All Present And Accounted For! We Have #{crew_count} Crew Onboard For A Total Compliment of #{crew_count + 1} Personnel!")
+			pause 3
+			commander_lnet_crew("Crew, Report To: #{Room.current.id}")
+		else
+			missing = crewsize.reject { |n| (checkpcs || []).include?(n) }
+			group_members = Group.members.map(&:noun).map(&:downcase)
+			not_in_group = crewsize.select { |n| (checkpcs || []).include?(n) && !group_members.include?(n.downcase) }
+			if missing.empty? && not_in_group.empty?
+				respond ""
+				respond " ------ All Crew Present And In Group, Skipping Summon ------ "
+				respond ""
+			elsif missing.empty? && !not_in_group.empty?
+				respond ""
+				respond " ------ All Crew Present But #{not_in_group.count} Not In Group, Summoning ------ "
+				respond ""
+				commander_lnet_crew("Crew, Report To: #{Room.current.id}")
+			else
+				respond ""
+				respond " ------ #{missing.count} Crew Member(s) Not Present, Summoning ------ "
+				respond ""
+				commander_lnet_crew("Crew, Report To: #{Room.current.id}")
+			end
+		end
+	elsif variable[1] =~ /bless/
+		commander_begin_bless
+	elsif variable[1] =~ /unpause/
+		commander_lnet_crew("Unpause")
+		if running? "osacombat"
+			unpause_script "osacombat"
+		end
+	elsif variable[1] =~ /pause/
+		commander_lnet_crew("Pause")
+		if running? "osacombat"
+			pause_script "osacombat"
+		end
+	elsif variable[1] =~ /muster/
+		if variable[2].nil?
+			commander_save_to_commander("crewsize", [])
+			commander_lnet_crew("Quarters! All Hands To Quarters For Muster, Instruction and Inspection!")
+			commander_take_muster
+			commander_save_to_commander("crewsize", (@commander_data["crewsize"] || []).flatten.uniq)
+			crew_count = (@commander_data["crewsize"] || []).count
+			crew_count = (@commander_data["crewsize"] || []).count
+		commander_lnet_crew("All Present And Accounted For! We Have #{crew_count} Crew Onboard For A Total Compliment of #{crew_count + 1} Personnel!")
+			pause 3
+			return
+		end
+		if !variable[2].include? "cou"
+			respond "
+					Please Select A Valid Muster Option:
+						
+						Count:          Will Determine Who Present Is Not Of The Ships Company
+						No Option:      Will Call A Ships Muster
+					"
+		end
+		if variable[2].include? "cou"
+			commander_muster_up
+			return
+		end
+	elsif variable[1] =~ /crew/
+		commander_crew_menu
+	elsif variable[1] =~ /info/
+		if variable[2].to_s.downcase.include? "sloo"
+			commander_save_to_commander("commander_ship_type", "sloop")
+			commander_save_to_commander("commander_max_crew", 2)
+		elsif variable[2].to_s.downcase.include? "bri"
+		commander_save_to_commander("commander_ship_type", "brigantine")
+			commander_save_to_commander("commander_max_crew", 4)
+		elsif variable[2].to_s.downcase.include? "car"
+			commander_save_to_commander("commander_ship_type", "carrack")
+			commander_save_to_commander("commander_max_crew", 7)
+		elsif variable[2].to_s.downcase.include? "gal"
+			commander_save_to_commander("commander_ship_type", "galleon")
+			commander_save_to_commander("commander_max_crew", 11)
+		elsif variable[2].to_s.downcase.include? "fri"
+			commander_save_to_commander("commander_ship_type", "frigate")
+			commander_save_to_commander("commander_max_crew", 13)
+		elsif variable[2].to_s.downcase.include? "man"
+			commander_save_to_commander("commander_ship_type", "man o' war")
+			commander_save_to_commander("commander_max_crew", 19)
+		else
+			respond "
+						Please Select A Valid Ship Type From Your Fleet: Sloop, Brigantine, Carrack, Galleon, Frigate or Man O' War
+						"
+				return
+		end
+		@ship_type = variable[2]
+		commander_ship_info
+	elsif variable[1] =~ /helmsman/
+		commander_save_to_commander("helmsman_start_time", Time.now)
+		commander_check_role
+		enemy_counter
+	elsif variable[1] =~ /setup/i
+		self.commandersetup()
+		exit
+	elsif variable[1] =~ /anti_stow/
+		commander_save_to_commander("no_stow", true)
+		if (@commander_data["crewsize"] || []).count != 0
+			commander_call_muster
+		end
+		commander_save_to_crew("boarding", false)
+		commander_save_to_crew("sunk_ship", false, push: false)
+		if (@commander_data["crewsize"] || []).count != 0
+			commander_get_underway
+		else
+			commander_solo_get_underway
+		end
+		ph_off
+		commander_helm
+		commander_wait_rt
+		fput "turn wheel port"
+		waitfor /The (.*) drifts steadily toward the (.*) port/
+		commander_lnet_crew("Moored!")
+		waitrt?
+		fput "yell Moored!"
+		commander_broadcast_location
+		commander_captains_quarters
+		commander_save_to_commander("no_stow", false)
+	elsif variable[1] =~ /repairs/
+		begin_repairs
+	elsif variable[1] =~ /settings/
+		crew_display_settings
+	elsif variable[1] =~ /call/
+		(eval variable[2]).call
+	elsif variable[1] =~ /sever/
+		commander_spell_sever
+	elsif variable[1] =~ /sell/
+		commander_lnet_crew("Crew, Sell Your Loot!")
+	elsif variable[1] =~ /setup/
+		self.commandersetup()
+	elsif variable[1] =~ /return/
+		ph_off
+		commander_helm
+		commander_wait_rt
+		fput "turn wheel port"
+		waitfor /The (.*) drifts steadily toward the (.*) port/
+		commander_lnet_crew("Moored!")
+		waitrt?
+		fput "yell Moored!"
+		commander_broadcast_location
+		commander_captains_quarters
+	elsif variable[1] =~ /underway/
+		if (@commander_data["crewsize"] || []).count != 0
+			commander_call_muster
+		end
+		commander_save_to_crew("boarding", false)
+		commander_save_to_crew("sunk_ship", false, push: false)
+		if (@commander_data["crewsize"] || []).count != 0
+			commander_get_underway
+		else
+			commander_solo_get_underway
+		end
+	elsif variable[1] =~ /checkversion/
+		commander_lnet_crew("Current Version Are As Follows: Combat #{@commander_data["combatversion"]}, Crew #{commander_osacrew_data["crewversion"]} and Commander #{@commander_data["commanderversion"]}")
+	elsif variable[1] =~ /combat/
+		if variable[2].nil?
+			commander_lnet_crew("Steel Yourselves Crew!")
+			start_script "osacombat"
+		else
+			commander_lnet_crew("Steel Yourself, #{variable[2].capitalize}!")
+		end
+	elsif variable[1] =~ /loot/
+		if variable[2].nil?
+			commander_save_to_combat("osalooter", true)
+		else
+			commander_lnet_crew("Loot the Dead, #{variable[2].capitalize}!")
+		end
+	else
+		commander_help_display
+	end
+end
+
+# One helper to BUILD them all!
+def self.commander_ui(parent, type, **o)
+	@OSA_COMMANDER_ENTRY ||= {}
+	@commander_data ||= {}
+	@_ui_sizegroups ||= Hash.new { |h, k| h[k] = {} }  # { group_sym => { col_int => Gtk::SizeGroup } }
+	get_key = ->(v) { v.nil? ? nil : v.to_s }
+	get_val = ->(key) { key && @commander_data.key?(key) ? @commander_data[key] : nil }
+	set_widget_width = lambda do |widget, width|
+		return widget unless widget && width
+		widget.set_size_request(width, -1)
+		widget
+	end
+	case type
+	when :row
+		row = Gtk::Box.new(:horizontal, o.fetch(:spacing, 12))
+		row.set_halign(o[:halign]) if o[:halign]
+		row.set_hexpand(o.fetch(:hexpand, true))
+		parent.pack_start(row, false, false, o.fetch(:pad, 0)) if parent
+		return row
+	when :vrow
+		col = Gtk::Box.new(:vertical, o.fetch(:spacing, 8))
+		col.set_border_width(o[:border] || 0)
+		parent.pack_start(col, false, false, o.fetch(:pad, 0)) if parent
+		return col
+	when :header
+		outer = Gtk::Box.new(:vertical, o.fetch(:spacing, 4))
+		label = Gtk::Label.new
+		label.set_xalign(0.0)
+		label.set_tooltip_text(o[:tip]) if o[:tip] && !o[:tip].to_s.empty?
+		label.use_markup = true
+		text = o.fetch(:text).to_s
+		safe =
+			if GLib.respond_to?(:markup_escape_text)
+				GLib.markup_escape_text(text)
+			else
+				text.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
+			end
+		label.label = "<b>#{safe}</b>"
+		sep = Gtk::Separator.new(:horizontal)
+		outer.pack_start(label, false, false, 0)
+		outer.pack_start(sep, false, false, 0)
+		parent.pack_start(outer, false, false, o.fetch(:pad, 6)) if parent
+		return outer
+	when :blank
+		spacer = Gtk::Box.new(:vertical, 0)
+		spacer.set_size_request(-1, o.fetch(:height, 8))
+		parent.pack_start(spacer, false, false, 0) if parent
+		return spacer
+	when :sep
+		s = Gtk::Box.new(:horizontal, 0)
+		s.set_size_request(o.fetch(:width, 10), -1)
+		parent.pack_start(s, false, false, 0) if parent
+		return s
+	when :label
+		lab = Gtk::Label.new(o.fetch(:text, ""))
+		lab.set_xalign(o.fetch(:xalign, 0.0))
+		lab.set_tooltip_text(o[:tip]) if o[:tip] && !o[:tip].to_s.empty?
+		set_widget_width.call(lab, o[:width])
+		parent.pack_start(lab, false, false, o.fetch(:pad, 0)) if parent
+		return lab
+	when :entry
+		key = get_key.call(o[:var])
+		box = Gtk::Box.new(:horizontal, o.fetch(:spacing, 6))
+		lab = Gtk::Label.new(o.fetch(:label))
+		lab.set_xalign(0.0)
+		lab.set_tooltip_text(o[:tip]) if o[:tip] && !o[:tip].to_s.empty?
+		set_widget_width.call(lab, o[:label_width]) if o[:label_width]
+		ent = Gtk::Entry.new
+		if o[:width_chars]
+			ent.width_chars = o[:width_chars]
+			ent.max_width_chars = o[:max_width_chars] || o[:width_chars]
+		else
+			set_widget_width.call(ent, o[:entry_width] || o[:width])
+		end
+		ent.hexpand = false
+		ent.halign = :start
+		raw = get_val.call(key)
+		ent.text = (raw.nil? || raw.to_s.empty?) ? o.fetch(:default, "").to_s : raw.to_s
+		@OSA_COMMANDER_ENTRY[key] = ent if key
+		box.pack_start(lab, false, false, 0)
+		box.pack_start(ent, false, false, 0)
+		set_widget_width.call(box, o[:box_width] || o[:width]) if (o[:box_width] || o[:width])
+		parent.pack_start(box, false, false, o.fetch(:pad, 0)) if parent
+		return box
+	when :check
+		key = get_key.call(o[:var])
+		cb = Gtk::CheckButton.new(o.fetch(:label))
+		cb.tooltip_text = o[:tip] if o[:tip] && !o[:tip].to_s.empty?
+		raw = get_val.call(key)
+		cb.active = raw.nil? ? !!o.fetch(:default, false) : !!raw
+		@OSA_COMMANDER_ENTRY[key] = cb if key
+		cb.set_halign(:start)
+		cb.set_hexpand(false)
+		widget = cb
+		if o[:cell_width]
+			wrapper = Gtk::Box.new(:horizontal, 0)
+			wrapper.set_size_request(o[:cell_width], -1)
+			wrapper.set_halign(:start)
+			wrapper.pack_start(cb, false, false, 0)
+			widget = wrapper
+		end
+		if o[:group] && o[:col]
+			g = o[:group].to_sym
+			c = o[:col].to_i
+			@_ui_sizegroups[g][c] ||= Gtk::SizeGroup.new(:horizontal)
+			@_ui_sizegroups[g][c].add_widget(widget)
+		end
+		parent.pack_start(widget, false, false, o.fetch(:pad, 0)) if parent
+		return widget
+	when :check_box
+		key = get_key.call(o[:var])
+		cb = Gtk::CheckButton.new
+		cb.tooltip_text = o[:tip] if o[:tip] && !o[:tip].to_s.empty?
+		raw = get_val.call(key)
+		cb.active = raw.nil? ? !!o.fetch(:default, false) : !!raw
+		@OSA_COMMANDER_ENTRY[key] = cb if key
+		cb.set_halign(:start)
+		cb.set_hexpand(false)
+		parent.pack_start(cb, false, false, o.fetch(:pad, 0)) if parent
+		return cb
+	when :spell
+		r = commander_ui(parent, :row, spacing: o.fetch(:spacing, 10))
+		commander_ui(r, :entry,
+			label: o[:spell_label],
+			tip: o[:spell_tip],
+			var: o[:spell_var],
+			width_chars: 4,
+			entry_width: o.fetch(:spell_width, 50))
+		commander_ui(r, :entry,
+			label: "Min Stam:",
+			var: o[:stam_min_var],
+			width_chars: 4,
+			default: "0",
+			entry_width: o.fetch(:stam_width, 50))
+		commander_ui(r, :entry,
+			label: "Min Mana:",
+			var: o[:mana_min_var],
+			width_chars: 4,
+			default: "0",
+			entry_width: o.fetch(:mana_width, 50))
+		commander_ui(r, :entry,
+			label: "Min Enemy:",
+			var: o[:enemy_min_var],
+			width_chars: 4,
+			default: "0",
+			entry_width: o.fetch(:enemy_min_width, 50))
+		commander_ui(r, :entry,
+			label: "Max Enemy:",
+			var: o[:enemy_max_var],
+			width_chars: 4,
+			default: "10",
+			entry_width: o.fetch(:enemy_max_width, 50))
+		commander_ui(r, :check, label: "Warding", var: o[:ward_var])
+		commander_ui(r, :check, label: "Channel", var: o[:chan_var])
+		commander_ui(r, :check, label: "Evoke", var: o[:evoke_var])
+		commander_ui(r, :check, label: "Open", var: o[:open_var])
+	when :attack
+		r = commander_ui(parent, :row, spacing: o.fetch(:spacing, 10))
+		commander_ui(r, :dropdown,
+			label: o.fetch(:attack_label, "Attack:"),
+			tip: o.fetch(:attack_tip, ""),
+			var: o.fetch(:attack_var),
+			options: o.fetch(:options),
+			default_index: o.fetch(:default_index, 0),
+			combo_width: o.fetch(:attack_width, 520))
+		commander_ui(r, :entry,
+			label: o.fetch(:stam_label, "Min Stam:"),
+			tip: o.fetch(:stam_tip, ""),
+			var: o.fetch(:stam_min_var),
+			default: o.fetch(:stam_default, "0"),
+			width_chars: o.fetch(:stam_chars, 4),
+			entry_width: o.fetch(:stam_width, 50))
+		commander_ui(r, :entry,
+			label: o.fetch(:mana_label, "Min Mana:"),
+			tip: o.fetch(:mana_tip, ""),
+			var: o.fetch(:mana_min_var),
+			default: o.fetch(:mana_default, "0"),
+			width_chars: o.fetch(:mana_chars, 4),
+			entry_width: o.fetch(:mana_width, 50))
+		commander_ui(r, :entry,
+			label: o.fetch(:enemy_min_label, "Min Enemy:"),
+			tip: o.fetch(:enemy_min_tip, ""),
+			var: o.fetch(:enemy_min_var),
+			default: o.fetch(:enemy_min_default, "0"),
+			width_chars: o.fetch(:enemy_min_chars, 4),
+			entry_width: o.fetch(:enemy_min_width, 50))
+		commander_ui(r, :entry,
+			label: o.fetch(:enemy_max_label, "Max Enemy:"),
+			tip: o.fetch(:enemy_max_tip, ""),
+			var: o.fetch(:enemy_max_var),
+			default: o.fetch(:enemy_max_default, "10"),
+			width_chars: o.fetch(:enemy_max_chars, 4),
+			entry_width: o.fetch(:enemy_max_width, 50))
+			return r
+	when :ability
+		r = commander_ui(parent, :row, spacing: o.fetch(:spacing, 10))
+		label_w = o.fetch(:label_width, 175) # adjust once to taste
+		commander_ui(r, :label, text: o.fetch(:label), tip: o[:tip].to_s, width: label_w, xalign: 0.0)
+		commander_ui(r, :check_box,
+			var: o.fetch(:var),
+			tip: o[:tip].to_s,
+			default: o.fetch(:default, false))
+		commander_ui(r, :sep, width: o.fetch(:sep_width, 12))
+			fields = o.fetch(:fields, [])
+			fields.each do |f|
+				commander_ui(r, :entry,
+				label: f.fetch(:label),
+				tip:   f[:tip].to_s,
+				var:   f.fetch(:var),
+				default: f.fetch(:default, ""),
+				width_chars: f[:chars] || o[:chars] || 4,
+				max_width_chars: f[:max_chars] || f[:chars] || o[:chars] || 4,
+				entry_width: f[:entry_width] || o[:entry_width] || 90,
+				label_width: f[:label_width] || o[:label_width])
+			end
+		return r
+  when :dropdown
+		key = get_key.call(o[:var])
+		opts =
+			case o[:options]
+			when String then o[:options].split(/\s*,\s*/)
+			when Array  then o[:options]
+		else
+			raise ArgumentError, "dropdown options must be String or Array"
+		end
+		box = Gtk::Box.new(:horizontal, o.fetch(:spacing, 6))
+		lab = Gtk::Label.new(o.fetch(:label))
+		lab.set_xalign(0.0)
+		lab.set_tooltip_text(o[:tip]) if o[:tip] && !o[:tip].to_s.empty?
+		set_widget_width.call(lab, o[:label_width]) if o[:label_width]
+		combo = Gtk::ComboBoxText.new
+		opts.each { |x| combo.append_text(x.to_s) }
+			raw = get_val.call(key)
+			idx = if raw.nil? || raw.to_s.strip.empty?
+            o.fetch(:default_index, 0).to_i
+		else
+            raw.to_i
+		end
+		idx = 0 if idx < 0
+		idx = opts.length - 1 if idx >= opts.length
+		combo.set_active(idx)
+		set_widget_width.call(combo, o[:combo_width] || o[:width])
+		@OSA_COMMANDER_ENTRY[key] = combo if key
+		if o[:group] && o[:col]
+			g = o[:group].to_s
+			c = o[:col].to_i
+			@_ui_sizegroups[g][c] ||= Gtk::SizeGroup.new(:horizontal)
+			@_ui_sizegroups[g][c].add_widget(combo)
+		end
+		box.pack_start(lab, false, false, 0)
+		box.pack_start(combo, false, false, 0)
+		parent.pack_start(box, false, false, o.fetch(:pad, 0)) if parent
+			return box
+		else
+			raise ArgumentError, "unknown ui type: #{type.inspect}"
+		end
+end
+
+# ===== population =====
+def self.commander_populate_general(rows)
+	add_checks = lambda do |defs, cols: 4, group: :general_checks, spacing: 18|
+	defs.each_slice(cols).with_index do |slice, _row_i|
+			r = commander_ui(rows, :row, spacing: spacing)
+			slice.each_with_index do |d, col|
+				commander_ui(r, :check,
+				label: d[:label],
+				tip: d[:tip].to_s,
+				var: d[:var],
+				default: d.fetch(:default, false),
+				group: group,
+				col: col)
+			end
+		end
+	end
+	
+	commander_ui(rows, :header, text: "Enemy Types To Engage:", tip: "These are the sub-types of pirates that can be encountered. The script will engage only the sub-types you select. Those left unselected will be avoided by turning the ship back into port and then getting underway again.")
+	add_checks.call([
+    { label: "Pirates",  tip: "These are your base pirate sub-type. Pirates can have any race prefix and are re-skinned clones of bandits. They tend to have moderate treasure.", var: 'enemy_pirate',  default: false },
+    { label: "Krolvin",  tip: 'These pirates will only show with the "Krolvin" prefix. They are re-skinned clones of grimswarm enemies and they tend to have large amounts of treasure and boxes.', var: 'enemy_krolvin', default: false },
+    { label: "Ethereal", tip: 'These pirates will only show with the "Ethereal" prefix. They are non-coporeal undead and are re-skinned clones of Reim citizens. They tend to have little to no treasure.', var: 'enemy_undead', default: false }], cols: 3, group: :enemy_types)
+	commander_ui(rows, :blank, height: 8)
+	commander_ui(rows, :header, text: "Ship Types To Board:", tip: "Ship encounters will always reflect the size of your vessel. An encounter ship size can be your size category +1 or lower. In a storm this can be your size category +2.")
+	add_checks.call([
+    { label: "Sloop",      tip: "This is a 5 room vessel with an enemy range of 15-20 enemies.", var: 'board_sloop', default: false },
+    { label: "Brigantine", tip: "This is a 6 room vessel with an enemy range of 30-40 enemies.", var: 'board_brigantine', default: false },
+    { label: "Carrack",    tip: "This is a 7 room vessel with an enemy range of 35-45 enemies.", var: 'board_carrack', default: false },
+    { label: "Galleon",    tip: "This is a 7 room vessel with an enemy range of 50-60 enemies.", var: 'board_galleon', default: false },
+    { label: "Frigate",    tip: "This is a 6 room vessel with an enemy range of 60-80 enemies.", var: 'board_frigate', default: false },
+    { label: "Man O' War", tip: "This is a 9 room vessel with an enemy range of 90-120 enemies.", var: 'board_man', default: false }], cols: 3)
+	commander_ui(rows, :blank, height: 8)
+	commander_ui(rows, :header, text: "Ship Types To Cannon:")
+	add_checks.call([
+    { label: "Sloop", tip: "", var: 'fire_sloop', default: false },
+    { label: "Brigantine", tip: "", var: 'fire_brigantine', default: false },
+    { label: "Carrack",    tip: "", var: 'fire_carrack', default: false },
+
+    { label: "Galleon", tip: "", var: 'fire_galleon', default: false },
+    { label: "Frigate", tip: "", var: 'fire_frigate', default: false },
+    { label: "Man O' War", tip: "", var: 'fire_man', default: false }], cols: 3)
+	commander_ui(rows, :blank, height: 10)
+	commander_ui(rows, :header, text: "General Settings")
+	commander_ui(rows, :entry, label: "Security Officer:", tip: "This is a crew member who you are designating to be the ships locksmith.", var: 'securityofficer', default: "", width_chars: 24 )
+	commander_ui(rows, :entry, label: "Security Officer Room Number:", tip: "This is the designated room the Security Officer will reside in during lock picking. Please enter the room number numerically.", var: 'security_officer_location', default: "", width_chars: 11 )
+	commander_ui(rows, :entry, label: "Spellup Time Threshold", tip: "The script will determine the average time remaining on your spells and if less than the designated threshold, it will call for a spellup automatically at the end of an encounter.", var: 'time_left_setting', default: "65", width_chars: 18 )
+	commander_ui(rows, :entry, label: "Fossil Charm Adjective:", tip: "Please enter the adjective of your fossil charm if available.", var: 'charm_adjective', default: "", width_chars: 18 )
+	commander_ui(rows, :blank, height: 6)
+	add_checks.call([
+    { label: "Four Winds Access", tip: "Check this box if you are a premium account. Any premium transport will be handled via the script Go2 and it's settings.", var: 'fwi', default: false },
+    { label: "Use Net-Launcher",  tip: "Checking this enables the script to utilize the net-launcher on your ship for added supply and salvage crates.", var: 'netlauncher', default: false },
+    { label: "Use Mana Bread",    tip: "Checking this enables the Medical Officer to hand mana bread to the crew prior to performing a crew spellup session.", var: 'use_bread', default: false },
+    { label: "Skip Blessing Routine",         tip: "Checking this will skip blessing routines before an undead vessel encounter.", var: 'no_bless', default: false },
+    { label: "Use Security Officer For Boxes", tip: "Checking this will enable the use of your Security Officer for picking boxes.", var: 'use_security_officer', default: false },
+    { label: "Use Non-Scripting Picker",       tip: "Checking this will use a non-scripted lock picker. You will simply drop your boxes into the Captain's quarters for them to pick.", var: 'no_script_picking', default: false },
+    { label: "Use Fossil Charm",              tip: "Checking this will enable the use of a fossil charm for gathering coins from opened boxes.", var: 'fossil_charm', default: false },
+    { label: "Keep Ship From Being Stowed",   tip: "Checking this will prevent the ship from being stowed automatically when your time limit is expired on the pier. This is a triggered response and could be construed as AFK scripting. Please use with caution.", var: 'anti_stow', default: false },
+    { label: "Share Silvers With Crew",       tip: "Checking this will enable the script to calculate your earned silvers and share that amount with your crew at the end of an encounter", var: 'share_silvers', default: false },
+    { label: "Accept outside crew",           tip: "Checking this will enable the script to enroll the help of other players who are using OSACrew.", var: 'othersailors', default: false },
+    { label: "Accept non-scripted crew",      tip: "Checking this will enable the script to enroll the help of other players who are not using OSACrew by allowing pauses with manual confirmation before continuing.", var: 'stowaways', default: false }], cols: 3)
+end
+
+def self.commandersetup
+	if @OSA_COMMANDER_WINDOW
+		begin
+		@OSA_COMMANDER_WINDOW.present
+		return
+		rescue
+		@OSA_COMMANDER_WINDOW = nil
+		end
+	end
+	GLib::Idle.add do
+		begin
+			build_commandersetup_window
+			rescue => e
+			respond "--- OsaCrew GUI error: #{e.class}: #{e.message}"
+			respond e.backtrace.join("\n")
+		end
+		false
+	end
+	nil
+end
+
+def self.commander_save_settings!
+	file_path = File.join(DATA_DIR, XMLData.game, Char.name, "osacommander.yaml")
+	commander_file_keys = %w[
+		enemy_pirate enemy_krolvin enemy_undead
+		board_sloop board_brigantine board_carrack board_galleon board_frigate board_man
+		fire_sloop fire_brigantine fire_carrack fire_galleon fire_frigate fire_man
+		securityofficer security_officer_location time_left_setting charm_adjective
+		fwi netlauncher use_bread no_bless use_security_officer no_script_picking
+		fossil_charm anti_stow share_silvers othersailors stowaways
+	]
+	FileUtils.mkdir_p(File.dirname(file_path))
+	File.open(file_path, File::RDWR | File::CREAT, 0o644) do |file|
+		file.flock(File::LOCK_EX)
+		raw = file.read.to_s
+		data = begin
+			raw.strip.empty? ? {} : (YAML.safe_load(raw, permitted_classes: [Time, Symbol], aliases: true) || {})
+			rescue StandardError; {}
+			end
+		data = data.transform_keys(&:to_s)
+		commander_file_keys.each do |k|
+			data[k] = @commander_data[k] if @commander_data.key?(k)
+			@commander_data[k] = data[k]
+		end
+		file.rewind
+		YAML.dump(data, file)
+		file.flush
+		file.truncate(file.pos)
+	end
+	respond "--- OSACommander: Settings saved to #{file_path}"
+end
+
+def self.build_commandersetup_window
+	self.load_commander_yaml
+	@OSA_COMMANDER_WINDOW = Gtk::Window.new
+	@OSA_COMMANDER_WINDOW.set_default_size(1155, 900)
+	@OSA_COMMANDER_WINDOW.title = TITLE
+	@OSA_COMMANDER_WINDOW.set_border_width(10)
+	@OSA_COMMANDER_WINDOW.keep_above = true
+	@OSA_COMMANDER_WINDOW.signal_connect("destroy") do
+		@OSA_COMMANDER_WINDOW = nil
+	end
+	main_box = Gtk::Box.new(:vertical, 0)
+	main_box.set_border_width(5)
+	@OSA_COMMANDER_WINDOW.add(main_box)
+	notebook = Gtk::Notebook.new
+	notebook.set_show_border(true)
+	notebook.set_scrollable(true)
+	main_box.pack_start(notebook, true, true, 0)
+	@OSA_COMMANDER_ENTRY = {}
+	tab_names = ["General"]
+	tab_names.each.with_index(1) do |name, idx|
+		page_box = Gtk::Box.new(:vertical, 0)
+		scroller = Gtk::ScrolledWindow.new
+		scroller.set_policy(Gtk::POLICY_NEVER, Gtk::POLICY_AUTOMATIC)
+		scroller.hexpand = true
+		scroller.vexpand = true
+		rows = Gtk::Box.new(:vertical, 8)
+		rows.set_border_width(6)
+		scroller.add(rows)
+		page_box.pack_start(scroller, true, true, 0)
+		notebook.append_page(page_box, Gtk::Label.new(name))
+		instance_variable_set("@OSA_COMMANDER_ROWS#{idx}", rows)
+	end
+	commander_populate_general(@OSA_COMMANDER_ROWS1)
+	button_row = Gtk::Box.new(:horizontal, 12)
+	button_row.set_halign(:end)
+	save_btn  = Gtk::Button.new(label: "Save")
+	close_btn = Gtk::Button.new(label: "Close")
+	save_btn.signal_connect("clicked") do
+		@OSA_COMMANDER_ENTRY.each do |var_name, widget|
+			if widget.is_a?(Gtk::CheckButton)
+				@commander_data[var_name] = widget.active?
+			elsif widget.is_a?(Gtk::Entry)
+				@commander_data[var_name] = widget.text
+			elsif widget.is_a?(Gtk::ComboBoxText)
+				@commander_data[var_name] = widget.active 
+			end
+		end
+		self.commander_save_settings!
+	end
+	close_btn.signal_connect("clicked") do 
+		Gtk.queue do
+			@OSA_COMMANDER_WINDOW.hide
+			@OSA_COMMANDER_WINDOW.destroy
+		end
+	end
+	button_row.pack_start(save_btn, false, false, 0)
+	button_row.pack_start(close_btn, false, false, 0)
+	main_box.pack_start(button_row, false, false, 6)
+	@OSA_COMMANDER_WINDOW.show_all
+end
+
+def self.delete_script_data(key, value)
+	data = self.commander_osacommander_data
+	k = key.to_s
+	target = data[k]
+	if target.is_a?(Array)
+		target.delete(value)
+		self.commander_save_to_commander(k, target)
+	elsif target == value
+		data.delete(k)
+		self.commander_save_to_commander(k, nil)
+	end
+end
+
+def self.commander_save_to_commander(key, value, push: false)
+	full_path = File.join(DATA_DIR, XMLData.game, Char.name, "osacommander.yaml")
+	FileUtils.mkdir_p(File.dirname(full_path))
+	File.open(full_path, File::RDWR | File::CREAT, 0o644) do |file|
+		file.flock(File::LOCK_EX)
+		raw = file.read.to_s
+		data = begin
+			raw.strip.empty? ? {} : (YAML.safe_load(raw, permitted_classes: [Time, Symbol], aliases: true) || {})
+			rescue StandardError; {}
+			end
+		data = data.transform_keys(&:to_s)
+		k = key.to_s
+		if push
+			data[k] = [] unless data[k].is_a?(Array)
+			data[k] << value
+		else
+			data[k] = value
+		end
+		file.rewind
+		YAML.dump(data, file)
+		file.flush
+		file.truncate(file.pos)
+		@commander_data = data
+	end
+end
+
+def self.commander_save_to_crew(key, value, push: false)
+	full_path = File.join(DATA_DIR, XMLData.game, Char.name, "osacrew.yaml")
+	FileUtils.mkdir_p(File.dirname(full_path))
+	File.open(full_path, File::RDWR | File::CREAT, 0o644) do |file|
+		file.flock(File::LOCK_EX)
+		raw = file.read.to_s
+		data = begin
+			raw.strip.empty? ? {} : (YAML.safe_load(raw, permitted_classes: [Time, Symbol], aliases: true) || {})
+			rescue StandardError; {}
+			end
+		data = data.transform_keys(&:to_s)
+		k = key.to_s
+		if push
+			data[k] = [] unless data[k].is_a?(Array)
+			data[k] << value
+		else
+			data[k] = value
+		end
+		file.rewind
+		YAML.dump(data, file)
+		file.flush
+		file.truncate(file.pos)
+		@crew_data = data
+	end
+end
+
+def self.commander_save_to_combat(key, value, push: false)
+	full_path = File.join(DATA_DIR, XMLData.game, Char.name, "osacombat.yaml")
+	FileUtils.mkdir_p(File.dirname(full_path))
+	File.open(full_path, File::RDWR | File::CREAT, 0o644) do |file|
+		file.flock(File::LOCK_EX)
+		raw = file.read.to_s
+		data = begin
+			raw.strip.empty? ? {} : (YAML.safe_load(raw, permitted_classes: [Time, Symbol], aliases: true) || {})
+			rescue StandardError; {}
+			end
+		data = data.transform_keys(&:to_s)
+		k = key.to_s
+		if push
+			data[k] = [] unless data[k].is_a?(Array)
+			data[k] << value
+		else
+			data[k] = value
+		end
+		file.rewind
+		YAML.dump(data, file)
+		file.flush
+		file.truncate(file.pos)
+		@combat_data[k] = data[k] if @combat_data.is_a?(Hash)
+	end
+end
+
+def self.commander_osacommander_data
+	path = File.join(DATA_DIR, XMLData.game, Char.name, "osacommander.yaml")
+	return {} unless File.exist?(path)
+	raw = File.read(path)
+	return {} if raw.strip.empty?
+	(YAML.safe_load(raw, permitted_classes: [Time, Symbol], aliases: true) || {}).transform_keys(&:to_s)
+rescue StandardError
+	{}
+end
+
+def self.commander_osacrew_data
+	path = File.join(DATA_DIR, XMLData.game, Char.name, "osacrew.yaml")
+	return {} unless File.exist?(path)
+	raw = File.read(path)
+	return {} if raw.strip.empty?
+	(YAML.safe_load(raw, permitted_classes: [Time, Symbol], aliases: true) || {}).transform_keys(&:to_s)
+rescue StandardError
+	{}
+end
+
+def self.commander_osacombat_data
+	path = File.join(DATA_DIR, XMLData.game, Char.name, "osacombat.yaml")
+	return {} unless File.exist?(path)
+	raw = File.read(path)
+	return {} if raw.strip.empty?
+	(YAML.safe_load(raw, permitted_classes: [Time, Symbol], aliases: true) || {}).transform_keys(&:to_s)
+rescue StandardError
+	{}
+end
+
+def self.load_commander_yaml
+	Settings.load
+	dir = File.join(DATA_DIR, XMLData.game, Char.name)
+	FileUtils.mkdir_p(dir) unless Dir.exist?(dir)
+	path = File.join(dir, "osacommander.yaml")
+	data = {}
+	File.open(path, File::RDWR | File::CREAT, 0o644) do |file|
+		file.flock(File::LOCK_EX)
+		raw = file.read
+		if raw && !raw.strip.empty?
+			data = YAML.safe_load(raw, permitted_classes: [Time, Symbol], aliases: true) || {}
+		else
+			data = {}
+			file.rewind
+			file.write(YAML.dump(data))
+			file.flush
+			file.truncate(file.pos)
+		end
+	end
+	data = data.transform_keys(&:to_s)
+	@commander_data = data
+	Settings[Char.name]["osa_vars_yaml_file"] = path
+	Settings.save
+	path
+end
+
+commander_save_to_commander("commanderversion", "4.1.10 (November 7, 2026)", push: false)
+TITLE = "OSACommander: v. (#{@commander_data["commanderversion"]})"
+require "yaml"
+require "gtk3"
+require "fileutils"
+toggle_upstream
+self.load_commander_yaml
+
+commander_check_dependencies("OSACommander", [
+	{ name: "eloot",           author: "elanthia-online" },
+	{ name: "ewaggle",         author: "elanthia-online" },
+	{ name: "ecure",           author: "elanthia-online" },
+	{ name: "lnet",            author: "elanthia-online" },
+	{ name: "osasail_watch",   author: "peggyanne"       },
+	{ name: "osacannon_watch", author: "peggyanne"       },
+	{ name: "osa_migrate",     author: "peggyanne"       },
+])
+
+if commander_osacrew_data["crew"].empty?
+	respond "*********** Your Crew Channel Is Not Set, Please Set Your Crew Channel Before Proceeding (If You Do Not Have One Set, Use Your Character\'s First Name) ************"
+	exit
+end
+if commander_osacrew_data["commander"].empty?
+	respond "*********** Your Commander Is Not Set, Please Set Your Crew Channel Before Proceeding (If You Do Not Have One, Use Your Character\'s First Name) ************"
+	exit
+end
+@mana_watcher = nil
+
+# Typing "osacommander setup", "osacommander help" or "osacommander checkpoint" (no semicolon)
+# while osacommander is running is handled here instead of going to the game.
+$osa_commander_hook_name = "osa_commander_typed_commands"
+UpstreamHook.remove($osa_commander_hook_name)
+$osa_commander_interceptor = proc do |xml|
+	next xml unless xml.start_with?('<c>')
+	next xml if xml =~ /^<c>_/i
+	cmd = xml.sub(/\A<c>/i, '').sub(/<\/c>\z/i, '').strip
+	case cmd.downcase
+	when 'osacommander setup'
+		self.commandersetup
+		nil
+	when 'osacommander help', 'osacommander ?'
+		commander_help_display
+		nil
+	when 'osacommander checkpoint'
+		commander_show_checkpoint
+		nil
+	else
+		xml
+	end
+end
+UpstreamHook.add($osa_commander_hook_name, $osa_commander_interceptor)
+
+before_dying {
+	UpstreamHook.remove($osa_commander_hook_name)
+	# A ship move for Keep Ship From Being Stowed that was cut short must not leave no_stow set
+	commander_save_to_commander("no_stow", false) if variable[1].to_s =~ /anti_stow/
+	commander_stop_ambush_watch
+	@mana_watcher.kill if @mana_watcher&.alive?
+	commander_stop_task_progress
+	commander_stop_task_listener
+	@warning = false
+}
+@anchor_aweigh = false
+@commander_lowered_sail = false
+@warning = false
+@done_with_sec_off = false
+$osa_commander_resuming = false
+commander_save_to_commander("cleanup_type", nil) unless variable[1].to_s =~ /^(resume|checkpoint|help)/i
+commander_mana_share
+commander_start_task_listener
+commander_begin_it

@@ -1,0 +1,66 @@
+=begin
+  This script intercepts every downstream XML fragment destined for the Room window
+  and filters out the room description by replacing any
+    <compDef id='room desc'> ... </compDef>
+  with an empty tag:
+    <compDef id='room desc'></compDef>
+  
+  Additionally, when a room update is detected (by the presence of a 
+  <streamWindow id='room'> tag), if the @show_waytos option is enabled, the script retrieves
+  the current room's wayto information (via Room.current.wayto) and, after a short delay,
+  pushes it to the Room window using:
+    Lich::Messaging.stream_window(formatted, "room")
+  
+  Use the command `toggle_waytos` to enable/disable the room wayto output.
+  
+  Load this script (after any other XML-processing scripts) so that its hook is the final
+  processor for downstream XML.
+  
+  ;e toggle_waytos
+  Use this command to enable Lich Room# Wayto information in your Room Window or to disable it.
+  Default is disabled.
+
+author: Phocosoen, ChatGPT
+tags: filter, room, window, description, wayto
+  
+=end
+
+unless defined?(script)
+  echo "Your version of Lich is too old for this script."
+  exit
+end
+
+# Default setting: enable pushing room wayto info.
+@show_waytos = false
+
+# Toggle function: call "toggle_waytos" from the command line to enable/disable the room wayto output.
+def toggle_waytos
+  @show_waytos = !@show_waytos
+  echo "Room wayto info is now #{@show_waytos ? 'enabled' : 'disabled'}."
+end
+
+# Request that Lich passes downstream XML to our hook.
+script.want_downstream_xml = true
+
+DownstreamHook.add('filter_room_desc_only', proc { |data|
+  # Remove the room description by replacing its contents with an empty tag.
+  new_data = data.gsub(/<compDef id='room desc'>.*?<\/compDef>/, "<compDef id='room desc'></compDef>")
+  
+  # If this XML appears to be a room update and wayto output is enabled, push the current room's wayto info.
+  if @show_waytos && new_data.include?("<streamWindow id='room'")
+    Thread.new {
+      sleep 0.0004  # Wait briefly for Room.current to update to the new room.
+      if defined?(Room) && Room.current && Room.current.wayto
+        formatted = Room.current.wayto.map { |num, cmd| "#{num} -> #{cmd}" }.join("\n")
+        if formatted && !formatted.empty?
+          Lich::Messaging.stream_window(formatted, "room")
+        end
+      end
+    }
+  end
+  
+  # Return the modified XML for further processing.
+  new_data
+})
+
+echo "Room description filter active: Room descriptions are removed, and room wayto info is #{@show_waytos ? 'enabled' : 'disabled'}."

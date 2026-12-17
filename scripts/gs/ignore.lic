@@ -1,0 +1,58 @@
+#Ignore.lic
+
+=begin
+
+The help, lnet, merchant, and prime channels are being trolled on the daily.  Participate in the biggest #Anti-Trolling campaign to date by enabling this auto-ignore script. 
+-- ;repos download ignore --
+
+Current Ignore list include:
+- Maliku + Alts
+- Zachriel + Alts
+- Spoofed Lnet names (Not real in-game characters)
+
+=end
+
+# This is the list of names that will be ignored.
+ignore_list = [
+  # Zachriel names:
+  'Zachriel', 'Cascryre', 
+  # Maliku Names:
+  'Maliku', 'Kreek', 'Cordestar',
+  #Troll + Alts
+  'Khuru', 'Hazan', 'Mehdekar', 'Mostro', 'Quadie', 'Nicolesh',
+  #Troll + Alts
+  'Urlach','Mellindya',
+  #Troll + Alts
+  'Casinoe','Vandhal','Ychabod',
+  # Other oddballs:
+  'Gingivitis','Holbein', 'Jackanapery', 'Scumbaggery', 'Everyone', 'Implication',
+  #Troll + Alts
+  'Nalver','Coins','Petat','Lecrand',
+  # Misc. trolls:
+  'Peam', 'Umberteca',
+  #Random Annoying People
+  'Kaelyr', 'Loim', 'Waffler', 'Fropple', 'Carasynthia', 'Xte', 
+  #Flimbo and his Alts
+  'Flapjack','Waffler',
+  #Duffield & Alts
+#  'Upson','Hococo','Duffield','Brunoj',
+  #
+  'Omot','Tedore','Senpai'
+]
+
+#[OOC] Elanthil: "Nisugi, 90% of idiocy is caused by 10% of the population...theres a name for them too...we call them democrats."
+
+
+
+# This enables auto-update to ignore new names if they continue to spoof lnet names to harass people.
+#Script.run('repository', 'set-updatable ignore.lic', :quiet => true)
+#Script.start('autostart', 'add ignore', :quiet => true)
+
+# This is the code that sends names from the ignore_list to lnet to ignore those names.
+sleep(1) until defined?(LNet)
+ignore_list.each { |name|
+  unless LNet.options['ignore'].include?(name)
+    LNet.options['ignore'].push(name)
+  end
+  fput "esp ignore #{name}"
+}

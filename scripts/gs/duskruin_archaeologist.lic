@@ -1,0 +1,66 @@
+# Version 1.2.1 Taleph
+# I took "'kak strip'," out of the list because it's semi-rare. I find enough in the
+# end that I just sell them. Easy to add it back in or take it out though.
+
+silence_me
+
+item_list = ['white shard', 'white sphere', 'dreamstone sliver', 'platinum strip', 
+			'black fragment', 'red chunk', 'grey shard', 'iron strip',
+			'ur-barath stone', 'fire chunk', 'fire shard', 'kakore strip',
+			'moonstone sphere', 'golden shard', 'glimaerstone nugget',
+			'ur-barath totem', 
+			'alabaster crystal', 'dull crystal', 'sea crystal', 'dark crystal', 'ivory crystal', 'sky crystal', 'snow crystal', 'white crystal', 'blue crystal', 'cerulean crystal'
+			]
+
+silence = proc {
+	action = proc { |server_string|
+		if server_string.strip.length == 0
+			nil
+			next
+		end
+		if server_string =~ /^The .* looks at you and says|from in your|You exchange|from in his|from in her/
+			nil			
+		else
+			server_string
+		end
+	}
+	DownstreamHook.add("#{script.name}_silence", action)
+}
+
+before_dying { 
+	DownstreamHook.remove("#{script.name}_silence") 
+#	if display_post_stats
+#		CharSettings['seconds_digging'] += (Time.now - start_time).truncate
+#		digdig_display_overall_stats
+#	end
+}
+
+#Liabo Moon
+#'white shard', 'white sphere', 'dreamstone sliver', 'platinum strip', 
+#Lornon Moon
+#'black fragment', 'red chunk', 'grey shard', 'iron strip',
+#Tilaok Moon
+#'ur-barath totem', 'fire chunk', 'fire shard', 'kakore strip',
+
+def someting(item_to_sell)
+	loop {
+		fput "get #{item_to_sell} from my #{Vars.lootsack}"
+		test = matchwait "You remove", "You already", "Get what"
+		words = test.split(' ')
+		if words[0] == "You"
+			fput "give #{item_to_sell} to archaeologist"
+			waitfor "Just give me it again"
+			fput "give #{item_to_sell} to archaeologist"
+		elsif words[0] == "Get"
+			break
+		else
+		end
+		
+	}
+end
+
+silence.call
+
+item_list.each do |item|
+     someting(item)
+end

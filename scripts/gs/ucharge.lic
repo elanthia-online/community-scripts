@@ -1,0 +1,590 @@
+=begin
+
+		Author: Demandred
+		Version: 2024.12.14
+		Game: GS
+		Tags: Wizard,Charge Item,517
+
+		Charges items. Gives a report of what was charged at the end, and whether it greened.
+
+		UserVars:
+
+		Be sure to alter these one at a time!
+
+		itemstocharge -- A list of the items you want to charge and optionally how many charges you want minimum, in the following format
+			Examples:	;ucharge --itemstocharge=small statue,quartz orb,ruby amulet
+								;ucharge --itemstocharge=small statue 15,ruby amulet,quartz orb 17
+								;ucharge --itemstocharge=quartz orb 27,small statue
+
+					Note: The # of charges is a MINIMUM - this setting is only
+								recommend if you know exactly how many charges you
+								can safely infuse - it will keep trying for this
+								many until the item greens, the charges are reached,
+								or it gets a message about You cannot add more.
+
+		unchargeditembag -- Where you keep empty statues, quartz orbs, etc...
+			Example:  ;ucharge --unchargeditembag=satchel
+			Special Case: ;ucharge --unchargeditembag=ground
+				Will check the ground for items in your itemstocharge list
+				(** Not recommended to use with chargeditembag=drop)
+
+		chargeditembag -- Where you want the charged items put
+			Example:  ;ucharge --chargeditembag=pack
+			Special Case: ;ucharge --chargeditembag=drop
+				will drop items on the ground when you finish charging them
+				(** Not recommended to use with unchargeditembag=ground)
+
+		greeneditembag -- Where you want to put greened items
+			Example:  ;ucharge --greeneditembag=cloak
+
+		orbgembag -- Where you keep your pre-prepared orb gems(already grot poured - script assumes
+		any gem in this bag will be an orb gem)
+			Example:  ;ucharge --orbgembag=pouch
+
+	Changelog:
+
+	2024.12.14 - Fixed an issue with the uncharged item bag check.
+	2024.10.22 - cleaned up messaging and such, changed to new version number. No changes to actual logic/etc.
+
+	Contact Demandred in game or on the GS Discord to report issues.
+
+=end
+
+unless Spell[517].known?
+	Lich::Messaging.msg("bold","You uh, don't seem to know the necessary spell.")
+	Lich::Messaging.msg("bold","You should learn 517 and then try this.")
+	Lich::Messaging.msg("bold","Exiting ;ucharge")
+	exit
+end
+
+UserVars.ucharge ||= Hash.new
+
+UserVars.ucharge[:debug] = false if UserVars.ucharge[:debug].nil?
+
+items_to_charge_temp = Array.new
+items_to_charge = Array.new
+uc_items = Array.new
+orb_gems = Array.new
+charged_items = Array.new
+orbbag = nil
+uitembag = nil
+citembag = nil
+gitembag = nil
+new_porb = true
+porb_charged = false
+last_orb_gem = false
+current_charges = 0
+item_greened = false
+item_max = false
+need_mana = true
+last_item = false
+fresh_item = true
+count_flows = 0
+first_porb = true
+wanted_charges = nil
+
+display_help = proc do
+	echo ""
+	echo ""
+	Lich::Messaging.msg("info","Setting up ucharge to charge items:")
+	echo ""
+	Lich::Messaging.msg("info","Vars:")
+	Lich::Messaging.msg("info","(be sure to change vars one at a time(for now))")
+	echo ""
+	Lich::Messaging.msg("info","itemstocharge -- A list of the items you want to charge and optionally how many charges you want minimum, in the following format")
+	echo ""
+	Lich::Messaging.msg("info","Examples:")
+	Lich::Messaging.msg("info",";ucharge --itemstocharge=small statue,quartz orb,ruby amulet")
+	Lich::Messaging.msg("info",";ucharge --itemstocharge=small statue 15,ruby amulet,quartz orb 17")
+	Lich::Messaging.msg("info",";ucharge --itemstocharge=quartz orb 27,small statue")
+	echo ""
+	Lich::Messaging.msg("info","Note: The # of charges is a MINIMUM - this setting is only")
+	Lich::Messaging.msg("info","recommend if you know exactly how many charges you")
+	Lich::Messaging.msg("info","can safely infuse - it will keep trying for this")
+	Lich::Messaging.msg("info","many until the item greens, the charges are reached,")
+	Lich::Messaging.msg("info","or it gets a message about You cannot add more.")
+	echo ""
+	Lich::Messaging.msg("info","unchargeditembag -- Where you keep empty statues, quartz orbs, etc...")
+	echo ""
+	Lich::Messaging.msg("info","Example:")
+	Lich::Messaging.msg("info",";ucharge --unchargeditembag=satchel")
+	Lich::Messaging.msg("info","Special Case:")
+	Lich::Messaging.msg("info",";ucharge --unchargeditembag=ground")
+	Lich::Messaging.msg("info","Will check the ground for items in your itemstocharge list")
+	Lich::Messaging.msg("info","(** Not recommended to use with chargeditembag=drop)")
+	echo ""
+	Lich::Messaging.msg("info","chargeditembag -- Where you want the charged items put")
+	echo ""
+	Lich::Messaging.msg("info","Example:")
+	Lich::Messaging.msg("info",";ucharge --chargeditembag=pack")
+	Lich::Messaging.msg("info","Special Case:")
+	Lich::Messaging.msg("info",";ucharge --chargeditembag=drop")
+	Lich::Messaging.msg("info","will drop items on the ground when you finish charging them")
+	Lich::Messaging.msg("info","(** Not recommended to use with unchargeditembag=ground)")
+	echo ""
+	Lich::Messaging.msg("info","greeneditembag -- Where you want to put greened items")
+	echo ""
+	Lich::Messaging.msg("info","Example:")
+	Lich::Messaging.msg("info",";ucharge --greeneditembag=cloak")
+	echo ""
+	Lich::Messaging.msg("info","orbgembag -- Where you keep your pre-prepared orb gems(already grot poured - script assumes")
+	Lich::Messaging.msg("info","any gem in this bag will be an orb gem)")
+	echo ""
+	Lich::Messaging.msg("info","Example:")
+	Lich::Messaging.msg("info",";ucharge --orbgembag=pouch")
+	echo ""
+	Lich::Messaging.msg("info","Current settings:")
+	echo ""
+	Lich::Messaging.msg("info","   Items to charge: \"#{UserVars.ucharge[:items_to_charge]}\"")
+	Lich::Messaging.msg("info","Uncharged item bag: \"#{UserVars.ucharge[:uncharged_item_bag]}\"")
+	Lich::Messaging.msg("info","  Charged item bag: \"#{UserVars.ucharge[:charged_item_bag]}\"")
+	Lich::Messaging.msg("info","  Greened item bag: \"#{UserVars.ucharge[:greened_item_bag]}\"")
+	Lich::Messaging.msg("info","       Orb gem bag: \"#{UserVars.ucharge[:orb_gem_bag]}\"")
+end
+
+if script.vars[1] =~ /help|\?/
+	display_help.call
+	exit
+elsif script.vars[0] =~ /--itemstocharge=([ ,a-zA-Z\d]+)$/
+	UserVars.ucharge[:items_to_charge] = $1
+	Lich::Messaging.msg("info","Items to charge set to #{UserVars.ucharge[:items_to_charge]}")
+	exit
+elsif script.vars[0] =~ /--unchargeditembag=([ a-zA-Z]+)/
+	UserVars.ucharge[:uncharged_item_bag] = $1
+	Lich::Messaging.msg("info","Uncharged item bag set to #{UserVars.ucharge[:uncharged_item_bag]}")
+	exit
+elsif script.vars[0] =~ /--chargeditembag=([ ,a-zA-Z]+)/
+	UserVars.ucharge[:charged_item_bag] = $1
+	Lich::Messaging.msg("info","Charged item bag set to #{UserVars.ucharge[:charged_item_bag]}")
+	exit
+elsif script.vars[0] =~ /--greeneditembag=([ ,a-zA-Z]+)/
+	UserVars.ucharge[:greened_item_bag] = $1
+	Lich::Messaging.msg("info","Greend item bag set to #{UserVars.ucharge[:greened_item_bag]}")
+	exit
+elsif script.vars[0] =~ /--orbgembag=([ ,a-zA-Z]+)/
+	UserVars.ucharge[:orb_gem_bag] = $1
+	Lich::Messaging.msg("info","Orb gem bag set to #{UserVars.ucharge[:orb_gem_bag]}")
+	exit
+elsif script.vars[0] =~ /--debug/
+	if UserVars.ucharge[:debug] == true
+		UserVars.ucharge[:debug] = false
+		Lich::Messaging.msg("info","Debug set to false -- \"UserVars.ucharge[:debug] = true\" while running to change it while charging items")
+	else
+		UserVars.ucharge[:debug] = true
+		Lich::Messaging.msg("info","Debug set to true -- \"UserVars.ucharge[:debug] = false\" while running to change it while charging items")
+	end
+	exit
+end
+
+if UserVars.ucharge[:items_to_charge].nil? || UserVars.ucharge[:uncharged_item_bag].nil? || UserVars.ucharge[:charged_item_bag].nil? || UserVars.ucharge[:greened_item_bag].nil? || UserVars.ucharge[:orb_gem_bag].nil?
+	Lich::Messaging.msg("bold","You need to set your items to charge using ;ucharge --itemstocharge=<items>") if UserVars.ucharge[:items_to_charge].nil?
+	Lich::Messaging.msg("bold","You need to set your uncharged item bag using ;ucharge --unchargeditembag=<bag>") if UserVars.ucharge[:uncharged_item_bag].nil?
+	Lich::Messaging.msg("bold","You need to set your charged item bag using ;ucharge --chargeditembag=<bag>") if UserVars.ucharge[:charged_item_bag].nil?
+	Lich::Messaging.msg("bold","You need to set your greened item bag using ;ucharge --greeneditembag=<bag>") if UserVars.ucharge[:greened_item_bag].nil?
+	Lich::Messaging.msg("bold","You need to set your orb gem bag using ;ucharge --orbgembag=<bag>") if UserVars.ucharge[:orb_gem_bag].nil?
+	echo ""
+	Lich::Messaging.msg("bold","\";u ucharge\" to display help")
+	pause_script
+	display_help.call
+	exit
+end
+
+#if Room.current.tags !~ /workshop/
+#	Lich::Messaging.msg("info","You should go to a workshop for this script.")
+#	Lich::Messaging.msg("info","Exiting ;ucharge")
+#	exit
+#end
+
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: Creating item arrays") if UserVars.ucharge[:debug]
+# Create our array list of the types of items to charge
+items_to_charge_temp = UserVars.ucharge[:items_to_charge].split(",")
+if items_to_charge_temp == "" || items_to_charge_temp.empty? || items_to_charge_temp.nil?
+	Lich::Messaging.msg("bold","You need to set your items to charge using ;ucharge --itemstocharge=<items>")
+	Lich::Messaging.msg("bold","NOTE: no spaces after the commas")
+	exit
+else
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: before push to array for items_to_charge") if UserVars.ucharge[:debug]
+	items_to_charge_temp.each do |entry|
+		if entry =~ /([ a-zA-Z]+ [a-zA-Z]+) ?(\d+)?/
+			items_to_charge.push([$1, $2])
+		end
+	end
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: #{items_to_charge}") if UserVars.ucharge[:debug]
+end
+#echo items_to_charge # test echo
+
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: bag setup") if UserVars.ucharge[:debug]
+# Set up and ready the bags to access
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: orbbag") if UserVars.ucharge[:debug]
+orbbag = GameObj.inv.find { |b| UserVars.ucharge[:orb_gem_bag] =~ /#{b.noun}|#{b.name}/ }
+if orbbag == false || orbbag.empty? || orbbag.nil? || orbbag == ""
+	Lich::Messaging.msg("bold","You need to set your orb gem bag using ;ucharge --orbgembag=<bag>")
+	exit
+end
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: unchargeditembag") if UserVars.ucharge[:debug]
+uitembag_is_ground = false
+if UserVars.ucharge[:uncharged_item_bag] =~ /ground/
+	uitembag = "ground"
+	uitembag_is_ground = true
+else
+	uitembag = GameObj.inv.find { |b| UserVars.ucharge[:uncharged_item_bag] =~ /#{b.name}|#{b.noun}/ }
+end
+if uitembag == false || uitembag.empty? || uitembag.nil? || uitembag == ""
+	Lich::Messaging.msg("bold","You need to set your uncharged item bag using ;ucharge --unchargeditembag=<bag>")
+	exit
+end
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: chargeditembag") if UserVars.ucharge[:debug]
+if UserVars.ucharge[:charged_item_bag] =~ /drop/i
+	citembag = "dropitems"
+else
+	citembag = GameObj.inv.find { |b| UserVars.ucharge[:charged_item_bag] =~ /#{b.name}|#{b.noun}/ }
+end
+if citembag == false || citembag.empty? || citembag.nil? || citembag == ""
+	Lich::Messaging.msg("bold","You need to set your charged item bag using ;ucharge --chargeditembag=<bag>")
+	exit
+end
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: greeneditembag") if UserVars.ucharge[:debug]
+gitembag = GameObj.inv.find { |b| UserVars.ucharge[:greened_item_bag] =~ /#{b.name}|#{b.noun}/ }
+if gitembag == false || gitembag.empty? || gitembag.nil? || gitembag == ""
+	Lich::Messaging.msg("bold","You need to set your greened item bag using ;ucharge --greeneditembag=<bag>")
+	exit
+end
+Lich::Messaging.msg("info","orbbag is #{orbbag}") if UserVars.ucharge[:debug]
+Lich::Messaging.msg("info","uitembag is #{uitembag}") if UserVars.ucharge[:debug]
+Lich::Messaging.msg("info","citembag is #{citembag}") if UserVars.ucharge[:debug]
+
+# Create our actual item array
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: pre-actual items on hand creation") if UserVars.ucharge[:debug]
+if uitembag_is_ground == true
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: ground uitembag") if UserVars.ucharge[:debug]
+	GameObj.loot.each do |i|
+		items_to_charge.each do |j|
+			if i.name =~ /#{j[0]}/
+				uc_items.push(i)
+			end
+		end
+	end
+else
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: uitembag.contents") if UserVars.ucharge[:debug]
+	uitembag.contents.each do |i|
+		items_to_charge.each do |j|
+			if i.name =~ /#{j[0]}/
+				uc_items.push(i)
+			end
+		end
+	end
+end
+#echo uc_items # test echo
+
+# And now our orb array
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: orb array things") if UserVars.ucharge[:debug]
+orb_gems = orbbag.contents.find_all { |g| g.type =~ /gem/ }
+if !orb_gems || orb_gems == false || orb_gems.nil? || orb_gems.empty? || orb_gems == ""
+	Lich::Messaging.msg("bold","You have no orbs gems")
+	Lich::Messaging.msg("bold","Exiting ;ucharge")
+	exit
+end
+# test echo
+#echo orb_gems
+
+# Check if there's already a pulsating orb in the room - if so don't make one.
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: prelim pulsating orb check") if UserVars.ucharge[:debug]
+if GameObj.loot.any? { |i| i.name =~ /pulsating orb/ }
+	new_porb = false
+end
+
+#
+## Begin actual action procs
+#
+
+# Cast 517 on an orb gem, and delete it from the orbs array
+gem_to_porb = proc do
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: gem_to_porb proc") if UserVars.ucharge[:debug]
+	if first_porb == false
+		Lich::Messaging.msg("bold","Your pulsating orb has imploded and you need to make a new one.")
+		Lich::Messaging.msg("bold","If you would like to continue, please unpause ucharge by typing")
+		Lich::Messaging.msg("bold",";u ucharge")
+		Lich::Messaging.msg("bold","Otherwise, please kill ucharge by typing ;k ucharge")
+		pause_script
+	end
+	orb_gems = orbbag.contents.find_all { |g| g.type =~ /gem/ }
+	if !orb_gems || orb_gems == false || orb_gems.nil? || orb_gems.empty?
+		Lich::Messaging.msg("bold","Out of orb gems somehow, most likely moved something.")
+		Lich::Messaging.msg("bold","Session ending")
+		charged_items.push([uc_items[0].name, current_charges.to_s])
+		exit
+	end
+	wait_until { checkcastrt == 0 }
+	sleep 0.2
+	fput "get ##{orb_gems[0].id}"
+	wait_until { Spell[517].affordable? }
+	fput "prep 517"
+	fput "cast at ##{orb_gems[0].id}"
+	wait_until {GameObj.loot.any? { |i| i.name =~ /pulsating orb/i }}
+	orb_gems.delete(orb_gems[0])
+	if orb_gems.count == 0
+		last_orb_gem = true
+		Lich::Messaging.msg("bold","This is your last orb gem, session will end soon")
+	end
+	new_porb = false
+	if first_porb == true
+		first_porb = false
+	end
+end
+
+# Push the pulsating orb to ready to charge
+charge_porb = proc do
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: charge_porb proc") if UserVars.ucharge[:debug]
+	wait_until { Spell[517].affordable? }
+	if checkcastrt > 0
+		waitcastrt?
+		sleep 0.2
+	end
+	put "release" if !(prepped? == "Charge Item" || prepped? == "None")
+	until prepped? == "Charge Item"
+		fput "prep 517"
+	end
+	clear
+	put "cast at pulsating orb"
+	while line = get
+		if line =~ /grows in size/
+			next
+		elsif line =~ /quickly implodes into oblivion/
+			if last_orb_gem == true
+				Lich::Messaging.msg("bold","Your pulsating orb imploded and you have no more orb gems.")
+				Lich::Messaging.msg("bold","Session is done.")
+				Lich::Messaging.msg("bold","Exiting ;ucharge")
+				exit
+			else
+				new_porb = true
+			end
+			break
+		elsif line =~ /humming tones of enchantment|already prepared for charging/
+			porb_charged = true
+			next
+		elsif line =~ /Wait (\d) sec|You don\'t have a spell prepared\!/
+			waitcastrt?
+			sleep 0.2
+			break
+		elsif line =~ /Cast Roundtime \d Seconds\./
+			sleep 0.5
+			waitcastrt?
+			sleep 0.2
+			break
+		end
+	end
+end
+
+# Detect item for initial charge count
+detect_item = proc do
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: detect_item proc") if UserVars.ucharge[:debug]
+	wait_until { checkcastrt == 0 }
+	sleep 0.2
+	wait_until { Spell[405].affordable? }
+	fput "release" if prepped? !~ /None|Elemental Detection/
+	fput "prep 405" if prepped? == "None"
+	put "cast at ##{uc_items[0].id}"
+	while line = get
+		if line =~ /You sense that .+ with (\d+) charges?(?: .+)?\./
+			current_charges = $1.to_i
+			next
+		elsif line =~ /You estimate you\'re skilled enough to push this item to a maximum of (\d+) charges in a single session\./
+			wanted_charges = $1.to_i if wanted_charges.nil?
+			break
+		end
+	end
+	#result = dothistimeout "cast at ##{uc_items[0].id}", 5, /You sense that .+ with \d+ charges?(?: .+)?\./
+	#if result =~ /You sense that .+ with (\d+) charges?(?: .+)?\./
+	#	current_charges = $1.to_i
+	#end
+	if current_charges >= wanted_charges
+		item_max = true
+	end
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: detect_item current_charges = #{current_charges}") if UserVars.ucharge[:debug]
+	fresh_item = false
+	sleep 0.5
+	waitcastrt?
+end
+
+# rubbing the pulsating orb proc
+rub_porb = proc do
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: rub_porb proc") if UserVars.ucharge[:debug]
+	clear
+	put "rub pulsating orb"
+	while line = get
+		if line =~ /The orb isn\'t properly prepared for recharging\./
+			porb_charged = false
+			break
+		elsif line =~ /You successfully add (\d+) additional charges?/
+			current_charges += $1.to_i
+			Lich::Messaging.msg("info","#{Script.self.to_s} debug: in rub proc current_charges = #{current_charges}") if UserVars.ucharge[:debug]
+			if !wanted_charges.nil?
+				if current_charges >= wanted_charges
+					item_max = true
+				end
+			end
+			break
+		elsif line =~ /It flares a sickening green/
+			item_greened = true
+			break
+		elsif line =~ /You do not have enough mana\.|You feel terribly drained\!/
+			Lich::Messaging.msg("info","#{Script.self.to_s} debug: not enough mana in line get rub porb") if UserVars.ucharge[:debug]
+			need_mana = true
+			break
+		elsif line =~ /You are unable to add any more|Nothing else seems to happen\./
+			Lich::Messaging.msg("info","#{Script.self.to_s} debug: unable/nothing else in line get rub porb") if UserVars.ucharge[:debug]
+			item_max = true
+			break
+		elsif line =~ /You are unable to properly channel the flows/
+			if wanted_charges.nil?
+				count_flows += 1
+				if count_flows == 4
+					item_max = true
+					count_flows = 0
+				end
+			end
+			break
+		elsif line =~ /What were you referring to/
+			new_porb = true
+			break
+		end
+	end
+end
+
+before_dying do
+	Lich::Messaging.msg("bold","Items, charges, and whether they greened")
+	charged_items.each do |item|
+		if item.count == 2
+			Lich::Messaging.msg("info","#{item[0]} - #{item[1]}")
+		elsif item.count == 3
+			Lich::Messaging.msg("info","#{item[0]} - #{item[1]} - #{item[2]}")
+		end
+	end
+	Lich::Messaging.msg("bold","End of report")
+	Lich::Messaging.msg("bold","Thank you for using ucharge!")
+end
+
+#empty our hands
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: initial empty hands") if UserVars.ucharge[:debug]
+if GameObj.right_hand.name != "Empty" || GameObj.left_hand.name != "Empty"
+	Lich::Messaging.msg("info","#{Script.self.to_s} debug: hands not empty") if UserVars.ucharge[:debug]
+	fput "store both"
+	fput "stow all"
+	wait_until { GameObj.right_hand.name == "Empty" && GameObj.left_hand.name == "Empty" }
+end
+
+#
+## Our main logic loop
+#
+Lich::Messaging.msg("info","#{Script.self.to_s} debug: right before main logic loop") if UserVars.ucharge[:debug]
+loop do
+
+	lines = reget.reverse[0..5]
+	if lines.any? { |l| l =~ /The pulsating orb shrinks somewhat\./ }
+		porb_charged = false
+	end
+
+	if need_mana == true
+		Lich::Messaging.msg("info","#{Script.self.to_s} debug: need mana") if UserVars.ucharge[:debug]
+		wait_until { checkmana > 100 }
+		need_mana = false
+		next
+	end
+
+	if !(GameObj.loot.any? { |i| i.name =~ /pulsating orb/ })
+		Lich::Messaging.msg("info","#{Script.self.to_s} debug: new_porb is true!") if UserVars.ucharge[:debug]
+		new_porb = true
+	end
+
+	if new_porb == true
+		gem_to_porb.call
+		next
+	end
+
+	if porb_charged == false
+		charge_porb.call
+		next
+	end
+
+	if uc_items.count == 1 && last_item == false
+		Lich::Messaging.msg("info","#{Script.self.to_s} debug: last item") if UserVars.ucharge[:debug]
+		last_item = true
+	end
+
+	#if !checkright && !checkleft
+	if GameObj.right_hand.name == "Empty" && GameObj.left_hand.name == "Empty" && last_item == false
+		Lich::Messaging.msg("info","#{Script.self.to_s} debug: inside loop empty hands?") if UserVars.ucharge[:debug]
+		fput "get ##{uc_items[0].id}"
+		wait_until { checkright }
+		items_to_charge.each do |it|
+			if it[0] =~ /#{uc_items[0].name}/
+				wanted_charges = it[1].to_i
+				Lich::Messaging.msg("info","#{Script.self.to_s} debug: wanted_charges = #{wanted_charges}") if UserVars.ucharge[:debug]
+			end
+		end
+		fresh_item = true
+		next
+	end
+
+	if fresh_item == true
+		detect_item.call
+		next
+	end
+
+	if item_greened == true
+		Lich::Messaging.msg("info","#{Script.self.to_s} debug: item_greened == true") if UserVars.ucharge[:debug]
+		fput "put ##{uc_items[0].id} in ##{gitembag.id}"
+		wait_until { !checkright }
+		charged_items.push([uc_items[0].name, current_charges.to_s, "greened"])
+		uc_items.delete(uc_items[0])
+		wanted_charges = nil
+		if last_item
+			Lich::Messaging.msg("bold","Last item of the session")
+			Lich::Messaging.msg("bold","You're done.")
+			exit
+		end
+		item_greened = false
+		current_charges = 0
+		fput "get ##{uc_items[0].id}"
+		items_to_charge.each do |it|
+			if it[0] =~ /#{uc_items[0].name}/
+				wanted_charges = it[1].to_i
+			end
+		end
+		Lich::Messaging.msg("info","#{Script.self.to_s} debug: item_greened wanted_charges = #{wanted_charges}") if UserVars.ucharge[:debug]
+		fresh_item = true
+		next
+	end
+
+	if item_max == true
+		Lich::Messaging.msg("info","#{Script.self.to_s} debug: item_max == true") if UserVars.ucharge[:debug]
+		if citembag == "dropitems"
+			fput "drop ##{uc_items[0].id}"
+		else
+			fput "put ##{uc_items[0].id} in ##{citembag.id}"
+		end
+		wait_until { !checkright }
+		charged_items.push([uc_items[0].name, current_charges.to_s])
+		uc_items.delete(uc_items[0])
+		wanted_charges = nil
+		if last_item == true
+			Lich::Messaging.msg("bold","Last item of the session")
+			Lich::Messaging.msg("bold","You're done.")
+			exit
+		end
+		item_max = false
+		current_charges = 0
+		fput "get ##{uc_items[0].id}"
+		items_to_charge.each do |it|
+			if it[0] =~ /#{uc_items[0].name}/
+				wanted_charges = it[1].to_i
+			end
+		end
+		Lich::Messaging.msg("info","#{Script.self.to_s} debug: item_max wanted_charges = #{wanted_charges}") if UserVars.ucharge[:debug]
+		fresh_item = true
+		next
+	end
+
+	rub_porb.call
+
+end

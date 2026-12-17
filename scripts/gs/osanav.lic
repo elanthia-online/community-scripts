@@ -1,0 +1,145 @@
+UserVars.osacrew["navversion"] = '2.0.0 (March 3, 2025)'
+$TITLE = "OSANav: v. (#{UserVars.osacrew["crewversion"]})"
+$osanav = self
+		  $get_vBox = proc {
+        if Gtk.check_version(3,0,0).nil?
+          Gtk::Box.new(:vertical)
+        else
+          Gtk::VBox.new(false, 0)
+        end
+      }
+
+=begin
+                                       ..
+                                     .(  )`-._
+                                   .'  ||     `._
+                                 .'    ||        `.
+                              .'       ||          `._
+                            .'        _||_            `-.
+                         .'          |====|              `..
+                       .'             \__/               (  )
+                     ( )               ||          _      ||
+                     /|\               ||       .-` \     ||
+                   .' | '              ||   _.-'    |     ||
+                  /   |\ \             || .'   `.__.'     ||   _.-..
+                .'   /| `.            _.-'   _.-'       _.-.`-'`._`.`
+                \  .' |  |        .-.`    `./      _.-`.    `._.-'
+                 |.   |  `.   _.-'   `.   .'     .'  `._.`---`
+                .'    |   |  :   `._..-'.'        `._..'  ||
+               /      |   \  `-._.'    ||                 ||
+              |     .'|`.  |           ||_.--.-._         ||
+              '    /  |  \ \       __.--'\    `. :        ||
+               \  .'  |   \|   ..-'   \   `._-._.'        ||
+`.._            |/    |    `.  \  \    `._.-              ||
+    `-.._       /     |      \  `-.'_.--'                 ||
+         `-.._.'      |      |        | |         _ _ _  _'_ _ _ _ _
+              `-.._   |      \        | |        |_|_|_'|_|_|_|_|_|_|
+                  [`--^-..._.'        | |       /....../|  __   __  |
+                   \`---.._|`--.._    | |      /....../ | |__| |__| |
+                    \__  _ `-.._| `-._|_|_ _ _/_ _ _ /  | |__| |__| |
+                     \   _o_   _`-._|_|_|_|_|_|_|_|_/   '-----------/
+                      \_`.|.'  _  - .--.--.--.--.--.`--------------'
+      .```-._ ``-.._   \__   _    _ '--'--'--'--'--'  - _ - _  __/
+ .`-.```-._ ``-..__``.- `.      _     -  _  _  _ -    _-   _  __/(.``-._
+ _.-` ``--..  ..    _.-` ``--..  .. .._ _. __ __ _ __ ..--.._ / .( _..``
+`.-._  `._  `- `-._  .`-.```-._ ``-..__``.-  -._--.__---._--..-._`...```
+   _.-` ``--..  ..  `.-._  `._  `- `-._ .-_. ._.- -._ --.._`` _.-`-.
+
+--------------------------------------------------------------------------
+	OSANav Version: 2.0.0 (March 3, 2025)
+	
+	   Usage: 
+	
+	   ;osanav                                 Must be ran from your ship and will navigate from one port to another.
+	   
+	   Simple script to sail from one port to another. It doesn't (YET) have auto navigation from random locations (I'm working on it.) so the script cannot be interrupted.
+	   It will handle waves and wind though, so worry not about enviromental issues.
+	   In order for this to run, you must be using OSACrew. This is a slave script set to run methods from OSACrew.
+	   
+	   Enjoy 
+	
+	   ~Peggyanne 
+	 PS: feel free to send me any bugs via discord Bait#4376 and I'll try my best to fix them. 
+=end
+
+def nav_help_display
+	respond "                                       ..
+                                     .(  )`-._
+                                   .'  ||     `._
+                                 .'    ||        `.
+                              .'       ||          `._
+                            .'        _||_            `-.
+                         .'          |====|              `..
+                       .'             \__/               (  )
+                     ( )               ||          _      ||
+                     /|\               ||       .-` \     ||
+                   .' | '              ||   _.-'    |     ||
+                  /   |\ \             || .'   `.__.'     ||   _.-..
+                .'   /| `.            _.-'   _.-'       _.-.`-'`._`.`
+                \  .' |  |        .-.`    `./      _.-`.    `._.-'
+                 |.   |  `.   _.-'   `.   .'     .'  `._.`---`
+                .'    |   |  :   `._..-'.'        `._..'  ||
+               /      |   \  `-._.'    ||                 ||
+              |     .'|`.  |           ||_.--.-._         ||
+              '    /  |  \ \       __.--'\    `. :        ||
+               \  .'  |   \|   ..-'   \   `._-._.'        ||
+`.._            |/    |    `.  \  \    `._.-              ||
+    `-.._       /     |      \  `-.'_.--'                 ||
+         `-.._.'      |      |        | |         _ _ _  _'_ _ _ _ _
+              `-.._   |      \        | |        |_|_|_'|_|_|_|_|_|_|
+                  [`--^-..._.'        | |       /....../|  __   __  |
+                   \`---.._|`--.._    | |      /....../ | |__| |__| |
+                    \__  _ `-.._| `-._|_|_ _ _/_ _ _ /  | |__| |__| |
+                     \   _o_   _`-._|_|_|_|_|_|_|_|_/   '-----------/
+                      \_`.|.'  _  - .--.--.--.--.--.`--------------'
+      .```-._ ``-.._   \__   _    _ '--'--'--'--'--'  - _ - _  __/
+ .`-.```-._ ``-..__``.- `.      _     -  _  _  _ -    _-   _  __/(.``-._
+ _.-` ``--..  ..    _.-` ``--..  .. .._ _. __ __ _ __ ..--.._ / .( _..``
+`.-._  `._  `- `-._  .`-.```-._ ``-..__``.-  -._--.__---._--..-._`...```
+   _.-` ``--..  ..  `.-._  `._  `- `-._ .-_. ._.- -._ --.._`` _.-`-.
+
+--------------------------------------------------------------------------"
+respond "	OSANav Version: 2.0.0 (March 3, 2025)
+	
+	   Usage: 
+	
+	   ;osanav                                 Must be ran from your ship and will navigate from one port to another.
+	   
+	   Simple script to sail from one port to another. It doesn't (YET) have auto navigation from random locations (I'm working on it.) so the script cannot be interrupted.
+	   It will handle waves and wind though, so worry not about enviromental issues.
+	   In order for this to run, you must be using OSACrew. This is a slave script set to run methods from OSACrew.
+	   
+	   Enjoy 
+	
+	   ~Peggyanne 
+	 PS: feel free to send me any bugs via discord Bait#4376 and I'll try my best to fix them."
+end
+if script.vars[1].downcase == 'help'
+	nav_help_display
+	exit
+elsif script.vars[1] == '?'
+	nav_help_display
+	exit
+elsif script.vars[1] == 'version'
+	respond ""
+	respond "OSANav Version #{UserVars.osacrew["combatversion"]}"
+	respond ""
+	exit
+end
+if !running? "osacrew"
+respond ""
+respond ""
+respond "          ***** OSACrew is not running, please run OSACrew before using navigation ******"
+respond ""
+respond ""
+else
+	if Room.current.location != "Ships"
+		respond ""
+		respond "          Please Restart When You Are On Your Ship         "
+		respond ""
+	else
+		ship_map
+		crew_start_nav
+		UserVars.osacrew["piratehunter"] = false
+	end
+end

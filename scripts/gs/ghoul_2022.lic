@@ -1,0 +1,123 @@
+=begin
+  Auto-daubs all your bingo numbers! Win GS!
+  
+  Functions:
+    - daub numbers as they are called by:
+      ;ghoul_2022
+    - daub all the numbers already called by:
+      ;ghoul_2022 catchup
+    - auto yell GHOUL! when a certain number comes up by:
+      ;ghoul_2022 <letter> <number>
+        ex: ;ghoul_2022 o 37
+
+  original by: Drafix
+  
+  this one by: Xanlin
+
+  version: 9
+=end
+
+# Tselise pushes something on the cabinet.  The hatch at the bottom of the silver bin suddenly opens, allowing the wooden balls within to tumble back into the main hopper.  Then, the glowing runes on the callboard become dark.
+
+module Ghoul2022
+
+  def self.look_cabinet
+    status_tags
+    put "look runed cabinet"
+    cabinet_spots = []
+    while line = get
+      if line =~ /^\| ([GHOULSETIR]) \|~\| (.+)$/
+        letter = $1
+        line_numbers = $2
+        numbers = line_numbers.scan(/<pushBold\/>(\d\d) <popBold\/>/).flatten
+        spots = numbers.map{ |n| "#{letter} #{n}"}
+        cabinet_spots = spots + cabinet_spots
+        count = count + 1
+        break if count >= 5
+      end
+    end
+    status_tags
+    return cabinet_spots
+  end
+  
+  def self.look_card
+    status_tags
+    put "look my card"
+    not_daubed = []
+    already_daubed = []
+    all_spots = []
+    letters_pattern = /^\|  ([GHOULSETIR])   \|  ([GHOULSETIR])   \|  ([GHOULSETIR])   \|  ([GHOULSETIR])   \|  ([GHOULSETIR])   \|$/
+    numbers_start_pattern = /^\| (?: |<pushBold\/> )(\d\d)/
+    while line = get
+      if line =~ letters_pattern
+        letters = line.scan(letters_pattern).flatten
+      elsif line =~ numbers_start_pattern
+        numbers = line.scan(/(\d\d|FREE)/).flatten
+        daubed = line.scan(/<pushBold\/> *(\d\d|FREE)/).flatten
+        daubed_spots = []
+        open_spots   = []
+        numbers.each_with_index{ |n,index| 
+          all_spots  << "#{letters[index]} #{n}"
+          if daubed.include?(n)
+            daubed_spots << "#{letters[index]} #{n}"
+          else
+            open_spots << "#{letters[index]} #{n}"
+          end
+        }
+        not_daubed     = not_daubed + open_spots
+        already_daubed = already_daubed + daubed_spots
+        count = count + 1
+        break if count >= 5
+      end
+    end
+    status_tags
+    missing_spots = all_spots - (not_daubed + already_daubed)
+    respond "missing spots: #{missing_spots}" if !missing_spots.empty?
+    return not_daubed, already_daubed
+  end
+
+  def self.catchup()
+    cabinet_spots = self.look_cabinet
+    not_daubed, already_daubed = self.look_card
+    spots_to_daub = not_daubed & cabinet_spots
+    spots_to_daub.each { |spot| fput "daub my card #{spot}"}
+    if spots_to_daub.size == 0
+      return not_daubed, already_daubed
+    else 
+      return self.look_card
+    end
+  end
+  
+  if Script.current.vars[1].nil? or Script.current.vars[1].to_s =~ /catchup/i
+    not_daubed, already_daubed = self.catchup if Script.current.vars[1].to_s =~ /catchup/i
+	not_daubed, already_daubed = self.look_card if Script.current.vars.empty? or Script.current.vars[1].to_s !~ /catchup/i 
+    echo "#{not_daubed.size} of 25 spots remaining"
+    echo "watching for announcements"
+    while line = get
+      if line =~ /^A painted wooden ball floats out .*?An ethereal voice calls out, "([GHOULSETIR] \d\d)" before the ball drifts back into/
+        if not_daubed.include?($1)
+          put "daub my card #{$1}" 
+        elsif already_daubed.include?($1)
+          respond "#{$1} was already daubed?"
+        else
+          respond "#{$1} is not on this card."
+        end
+      elsif line =~ /The period of time for making the first mark on your game card has started.  If it was already daubed prior to this announcement, it will not be eligible to win this round./
+        put "daub my card o free"
+        put "daub my card o free"
+        not_daubed, already_daubed = self.look_card if already_daubed.size > 1
+      elsif line =~ /you daub a space on your card./
+        put "look my card"
+      end
+    end
+  elsif Script.current.vars[0].to_s =~ /^([GHOULSETIR] \d\d)/i
+    final_number = $1.upcase
+    echo "Waiting for \"#{final_number}\" before yelling GHOUL!"
+    while line = get
+      if line =~ /^A painted wooden ball floats out .*?An ethereal voice calls out, "(#{final_number})" before the ball drifts back into/i
+        put "say GHOUL!"
+        break
+      end
+    end
+  end
+end
