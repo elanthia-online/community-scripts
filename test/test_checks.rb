@@ -90,4 +90,9 @@ class TestChecks < Minitest::Test
     f = run_checks({ path: "data/gs/thing/notes.txt", status: "A", head: "x", base: nil })
     assert_empty f
   end
+
+  def test_repository_docs_are_allowed_paths
+    assert C.allowed_path?("docs/import-report.md")
+    refute C.allowed_path?("notes/foo.md")
+  end
 end

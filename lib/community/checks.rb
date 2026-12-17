@@ -74,7 +74,7 @@ module Community
       return true if path =~ DATA_RE
       # The repository's own files are allowed through here; automerge.yml
       # keeps any PR touching them out of auto-merge.
-      path =~ %r{\A(\.github/|bin/|lib/|test/|ref/|owners\.yaml\z|README|CONTRIBUTING|LICENSE|Gemfile|\.rubocop|\.gitattributes|\.gitignore)}
+      path =~ %r{\A(\.github/|bin/|lib/|test/|ref/|docs/|owners\.yaml\z|README|CONTRIBUTING|LICENSE|Gemfile|\.rubocop|\.gitattributes|\.gitignore)}
     end
 
     def script_findings(c, ruby:, archived: [])
