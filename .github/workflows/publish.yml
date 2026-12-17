@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  REVIEW_BOT_CLIENT_ID: "" # eo-review-bot's (public) Client ID; keep in step with automerge.yml
+  REVIEW_BOT_CLIENT_ID: "Iv23liM3GMlsfs53vJ6l" # eo-review-bot's (public) Client ID; keep in step with automerge.yml
 
 concurrency:
   group: pages
@@ -77,7 +77,7 @@ jobs:
   # hourly run. eo-review-bot mints a token for script-registry alone, with
   # Actions: write and nothing else, so this job can start the aggregator but
   # can't change registry.yaml. No personal access token anywhere. Skipped on
-  # forks and until REVIEW_BOT_CLIENT_ID is set.
+  # forks.
   notify-registry:
     needs: deploy
     if: github.repository_owner == 'elanthia-online'

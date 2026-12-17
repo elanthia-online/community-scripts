@@ -6,8 +6,8 @@
 # main, and the validation artifact as untrusted text.
 #
 # Phase 1: labels the PR `auto-merge-eligible` or `needs-review` and explains
-# why in a comment. Phase 2: once REVIEW_BOT_CLIENT_ID below is filled in and
-# the APP_PRIVATE_KEY secret holds eo-review-bot's private key, the bot approves
+# why in a comment. Phase 2: with REVIEW_BOT_CLIENT_ID below set and the
+# APP_PRIVATE_KEY secret holding eo-review-bot's private key, the bot approves
 # eligible PRs and turns on GitHub's auto-merge (squash); the ruleset on main
 # then merges once the required checks pass. A PR that stops being eligible
 # (a later push) has auto-merge turned off again.
@@ -25,9 +25,9 @@ permissions:
 
 env:
   # eo-review-bot's Client ID. It is public, so it lives here rather than in a
-  # secret; only the private key (APP_PRIVATE_KEY) is secret. Empty until the
-  # App exists, which keeps this workflow in phase 1.
-  REVIEW_BOT_CLIENT_ID: ""
+  # secret; only the private key (APP_PRIVATE_KEY) is secret. Emptying it puts
+  # this workflow back in phase 1 (label and explain, never approve).
+  REVIEW_BOT_CLIENT_ID: "Iv23liM3GMlsfs53vJ6l"
 
 jobs:
   decide:

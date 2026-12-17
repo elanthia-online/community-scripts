@@ -4,7 +4,7 @@
 #
 # The PR is opened by eo-review-bot, not the built-in token: a PR opened with
 # GITHUB_TOKEN starts no workflows, so `validate` (a required check) would
-# never run on it. Skipped until REVIEW_BOT_CLIENT_ID below is filled in.
+# never run on it. Skipped if REVIEW_BOT_CLIENT_ID below is emptied.
 name: codeowners
 
 on:
@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  REVIEW_BOT_CLIENT_ID: "" # eo-review-bot's (public) Client ID; keep in step with automerge.yml
+  REVIEW_BOT_CLIENT_ID: "Iv23liM3GMlsfs53vJ6l" # eo-review-bot's (public) Client ID; keep in step with automerge.yml
 
 jobs:
   regenerate:
