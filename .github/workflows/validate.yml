@@ -77,4 +77,4 @@ jobs:
       # automerge.cjs, the trusted auto-merge decision (Node's built-in runner;
       # the runner image has Node).
       - name: automerge.cjs tests
-        run: node --test test/
+        run: node --test test/automerge.test.cjs

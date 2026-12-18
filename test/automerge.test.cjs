@@ -1,4 +1,4 @@
-// Tests for .github/scripts/automerge.cjs: node --test test/
+// Tests for .github/scripts/automerge.cjs: node --test test/automerge.test.cjs
 'use strict'
 const { test } = require('node:test')
 const assert = require('node:assert')
