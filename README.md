@@ -28,8 +28,8 @@ The site this repository publishes is a [jinx](https://github.com/elanthia-onlin
 repository per game, in the same format as EO's curated repositories, so it works with the client you already have:
 
 ```
-;jinx repo add community-gs https://elanthia-online.github.io/community-scripts/gs
-;jinx repo add community-dr https://elanthia-online.github.io/community-scripts/dr
+;jinx repo add community-gs https://community-scripts.elanthia.online/gs
+;jinx repo add community-dr https://community-scripts.elanthia.online/dr
 ;jinx script install --repo=community-gs bigshot
 ```
 
