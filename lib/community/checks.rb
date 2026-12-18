@@ -59,8 +59,12 @@ module Community
         next if c[:status] == "D" && !SCRIPT_DIRS.any? { |d| path.start_with?("#{d}/") }
 
         case path
-        when %r{\A(scripts|archive)/(gs|dr)/([^/]+)\z}
+        when %r{\Ascripts/(gs|dr)/([^/]+)\z}
           findings.concat(script_findings(c, ruby: ruby, archived: archived))
+        when %r{\Aarchive/(gs|dr)/([^/]+)\z}
+          # Only archive_findings applies: an archived file must be the exact
+          # copy that left scripts/, so it is never judged as a new script
+          # (imported scripts would fail the header, name and ASCII rules).
         when DATA_RE
           findings << Finding.new(path, :size, :block, "data file over #{MAX_DATA / 1_000_000} MB") if c[:head] && c[:head].bytesize > MAX_DATA
         end

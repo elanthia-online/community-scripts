@@ -79,6 +79,15 @@ class TestChecks < Minitest::Test
     assert_empty f, "a delete paired with an identical archive copy is a valid archive move"
   end
 
+  def test_archiving_an_imported_script_skips_new_script_rules
+    # Imported scripts often lack a header, use mixed case or non-ASCII; the
+    # archive copy must not be judged as a new script.
+    old = "# no header\necho '\u2713 done'\n"
+    f = run_checks({ path: "scripts/gs/OldThing.lic", status: "D", head: nil, base: old },
+                   { path: "archive/gs/OldThing.lic", status: "A", head: old, base: nil })
+    assert_empty f
+  end
+
   def test_archive_requires_exact_copy
     f = run_checks({ path: "archive/gs/thing.lic", status: "A", head: GOOD, base: nil })
     assert_includes blocking(f), :archive
