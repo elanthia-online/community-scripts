@@ -47,12 +47,28 @@ function decide ({ author, files, owners, findings, validateConclusion }) {
   return { eligible: reasons.length === 0, reasons }
 }
 
-function body ({ eligible, reasons, author, phase2 }) {
+// What phase 2 managed to do, for the comment. null in phase 1.
+const OUTCOME = {
+  merged: 'eo-review-bot approved and merged it.',
+  'auto-merge': 'eo-review-bot approved it and turned on auto-merge, because GitHub would not merge it straight away. It should merge within a few minutes; if it is still open after that, check its review status',
+  unapproved: 'eo-review-bot approved it and turned on auto-merge, but GitHub had not counted that approval toward the required review yet. If it is still open in a few minutes, it needs a maintainer to approve it',
+  moved: 'eo-review-bot did not merge it: a newer commit arrived first, so its approval was withdrawn. That commit is checked on its own.',
+  pending: 'eo-review-bot approved it, but GitHub would not merge it yet. A maintainer can merge it',
+  failed: 'eo-review-bot could not approve or merge it. A maintainer can review and merge it'
+}
+
+// Outcomes a maintainer may need to follow up on; their text ends in a run link.
+const LINK_RUN = new Set(['auto-merge', 'unapproved', 'pending', 'failed'])
+
+function body ({ eligible, reasons, author, outcome, runUrl }) {
   const lines = [MARKER, '## Auto-merge', '']
   if (eligible) {
-    lines.push(`@${author} owns every script this PR touches and validate passed.`, '',
-      phase2 ? 'eo-review-bot has approved it and enabled auto-merge; it merges once the required checks pass.'
-        : 'Eligible for auto-merge. (Automatic approval is not switched on yet; a maintainer will merge.)')
+    let tail = 'Eligible for auto-merge. (Automatic approval is not switched on yet; a maintainer will merge.)'
+    if (outcome) {
+      tail = OUTCOME[outcome] || OUTCOME.failed
+      if (!OUTCOME[outcome] || LINK_RUN.has(outcome)) tail += runUrl ? `; see the [workflow run](${runUrl}).` : '.'
+    }
+    lines.push(`@${author} owns every script this PR touches and validate passed.`, '', tail)
   } else {
     lines.push('**Needs review.** Not eligible for auto-merge because:', '', ...reasons.map(r => `- ${clean(r)}`))
   }
@@ -60,7 +76,51 @@ function body ({ eligible, reasons, author, phase2 }) {
   return lines.join('\n')
 }
 
-module.exports = async function automerge ({ github, context, core, run, dir, phase2 }) {
+// Merges an approved PR, or arms auto-merge when it can't merge yet.
+//
+// automerge.yml runs after validate, which holds both required checks, so by
+// the time the bot approves, the approval is usually the last requirement and
+// the PR is already mergeable. GitHub refuses to arm auto-merge on a PR in
+// that "clean" state, so try a direct merge first (pinned to the head commit
+// that was checked) and arm auto-merge only when the merge isn't allowed yet.
+// Mergeability is recomputed asynchronously after the approval, so retry a
+// few times before giving up.
+// @returns {Promise<'merged'|'auto-merge'|'unapproved'|'moved'|'pending'>}
+async function land ({ github, core, owner, repo, pr, attempts = 4, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      await github.rest.pulls.merge({ owner, repo, pull_number: pr.number, sha: pr.head.sha, merge_method: 'squash', commit_title: `${pr.title} (#${pr.number})` })
+      return 'merged'
+    } catch (e) {
+      // 409: the head is no longer the commit that was checked.
+      if (e.status === 409) return 'moved'
+      core.info(`merge, attempt ${i}: ${e.message}`)
+    }
+    try {
+      // expectedHeadOid: refuse to arm if the head is no longer the checked commit.
+      await github.graphql('mutation($id: ID!, $head: GitObjectID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH, expectedHeadOid: $head}) { clientMutationId } }', { id: pr.node_id, head: pr.head.sha })
+      // Auto-merge also waits for a review, so arming it succeeds even when
+      // GitHub doesn't count the bot's approval. Say so when that's the case.
+      const decision = await reviewDecision({ github, owner, repo, pr }).catch(e => { core.info(`reviewDecision: ${e.message}`); return null })
+      return decision === 'REVIEW_REQUIRED' ? 'unapproved' : 'auto-merge'
+    } catch (e) {
+      core.info(`auto-merge, attempt ${i}: ${e.message}`)
+    }
+    if (i < attempts) await sleep(5000 * i)
+  }
+  return 'pending'
+}
+
+async function reviewDecision ({ github, owner, repo, pr }) {
+  const r = await github.graphql('query($owner: String!, $repo: String!, $n: Int!) { repository(owner: $owner, name: $repo) { pullRequest(number: $n) { reviewDecision } } }', { owner, repo, n: pr.number })
+  return r?.repository?.pullRequest?.reviewDecision ?? null
+}
+
+module.exports = async function automerge ({ github, context, core, run, dir, phase2, appSlug, sleep }) {
+  // Who this run acts as: the App's bot account in phase 2, github-actions
+  // otherwise. Only this account's own auto-merge and comment are touched.
+  const me = phase2 && appSlug ? `${appSlug}[bot]` : 'github-actions[bot]'
+
   const number = (read(dir, 'pr-number') || '').trim()
   if (!/^\d+$/.test(number)) { core.setFailed(`artifact has no usable PR number: ${JSON.stringify(number.slice(0, 20))}`); return }
   const { owner, repo } = context.repo
@@ -79,24 +139,62 @@ module.exports = async function automerge ({ github, context, core, run, dir, ph
   await github.rest.issues.addLabels({ owner, repo, issue_number: pr.number, labels: [want] }).catch(e => core.warning(`label: ${e.message}`))
   await github.rest.issues.removeLabel({ owner, repo, issue_number: pr.number, name: drop }).catch(() => {})
 
-  // Phase 2 only: `github` is then eo-review-bot (see automerge.yml), whose
-  // approval satisfies the ruleset on main.
-  if (decision.eligible && phase2) {
-    await github.rest.pulls.createReview({ owner, repo, pull_number: pr.number, event: 'APPROVE', body: 'Owner update; validate passed.' })
-    await github.graphql(`mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) { clientMutationId } }`, { id: pr.node_id })
-  } else if (phase2 && pr.auto_merge) {
-    // Eligible on an earlier push, not now (say, a push that also edits a
-    // workflow). The ruleset dismisses the stale approval; this stops a
-    // human's later approval from merging it unseen through auto-merge.
-    await github.graphql(`mutation($id: ID!) { disablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }`, { id: pr.node_id })
-      .catch(e => core.warning(`disable auto-merge: ${e.message}`))
+  let outcome = null
+  try {
+    // Phase 2 only: `github` is then eo-review-bot (see automerge.yml), whose
+    // approval satisfies the ruleset on main.
+    if (decision.eligible && phase2) {
+      outcome = 'failed'
+      // Pinned to the commit that was checked: without commit_id GitHub
+      // approves whatever the head is when the request arrives.
+      const { data: review } = await github.rest.pulls.createReview({ owner, repo, pull_number: pr.number, commit_id: pr.head.sha, event: 'APPROVE', body: 'Owner update; validate passed.' })
+      outcome = await land({ github, core, owner, repo, pr, ...(sleep ? { sleep } : {}) })
+      // Unless it merged, check whether a push landed meanwhile: GitHub may
+      // refuse the pinned merge with a 405 rather than a 409, and a stale
+      // expectedHeadOid ends the loop as 'pending'.
+      if (outcome !== 'merged' && outcome !== 'moved') {
+        const { data: now } = await github.rest.pulls.get({ owner, repo, pull_number: pr.number })
+        if (now.head.sha !== pr.head.sha) {
+          if (outcome === 'auto-merge' || outcome === 'unapproved') {
+            await github.graphql('mutation($id: ID!) { disablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }', { id: pr.node_id })
+              .catch(e => core.warning(`disable auto-merge: ${e.message}`))
+          }
+          outcome = 'moved'
+        }
+      }
+      if (outcome === 'moved') {
+        // The approval is on the checked commit; withdraw it so it can't
+        // stand in for a review of the new one.
+        await github.rest.pulls.dismissReview({ owner, repo, pull_number: pr.number, review_id: review.id, message: 'A newer commit arrived before this could merge; it is checked on its own.' })
+          .catch(e => core.warning(`dismiss approval: ${e.message}`))
+      }
+    } else if (phase2 && pr.auto_merge?.enabled_by?.login === me) {
+      // The bot armed auto-merge on an earlier push and this one isn't
+      // eligible (say, it also edits a workflow). The ruleset dismisses the
+      // stale approval; this stops a later human approval from merging it
+      // unseen. Auto-merge a maintainer armed is theirs, and is left alone.
+      await github.graphql('mutation($id: ID!) { disablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }', { id: pr.node_id })
+        .catch(e => core.warning(`disable auto-merge: ${e.message}`))
+    }
+  } catch (e) {
+    core.warning(`approve or merge: ${e.message}`)
+  } finally {
+    // Always leave the explanation, even when approving or merging failed.
+    const text = body({ ...decision, author: pr.user.login, outcome, runUrl: runPageUrl(context) })
+    const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 })
+    // Only this account's comment: another bot's (github-actions before the
+    // App was set up) can't be edited with this token, so a new one is posted.
+    const mine = comments.find(c => c.user?.login === me && c.body?.startsWith(MARKER))
+    if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body: text })
+    else await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: text })
   }
+}
 
-  const text = body({ ...decision, author: pr.user.login, phase2: decision.eligible && phase2 })
-  const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 })
-  const mine = comments.find(c => c.user?.type === 'Bot' && c.body?.startsWith(MARKER))
-  if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body: text })
-  else await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: text })
+// This automerge run's page (not validate's), where a failed merge is logged.
+function runPageUrl (context) {
+  return context.runId ? `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}` : null
 }
 module.exports.decide = decide
+module.exports.land = land
+module.exports.body = body
 module.exports.scriptKey = scriptKey

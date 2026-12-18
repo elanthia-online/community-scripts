@@ -86,8 +86,7 @@ see CONTRIBUTING.md.
 `eo-review-bot`, an Elanthia Online GitHub App, approves eligible pull requests, opens the CODEOWNERS
 pull request, and asks script-registry to rebuild. Its Client ID is public and written in
 `automerge.yml`, `codeowners.yml` and `publish.yml` (`REVIEW_BOT_CLIENT_ID`); only its private key is a
-secret (`APP_PRIVATE_KEY`). No personal access tokens are used. Until the Client ID is filled in, pull
-requests are labelled and explained, but a maintainer merges them.
+secret (`APP_PRIVATE_KEY`). No personal access tokens are used.
 
 ## License
 

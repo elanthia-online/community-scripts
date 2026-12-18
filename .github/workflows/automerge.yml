@@ -6,11 +6,13 @@
 # main, and the validation artifact as untrusted text.
 #
 # Phase 1: labels the PR `auto-merge-eligible` or `needs-review` and explains
-# why in a comment. Phase 2: once REVIEW_BOT_CLIENT_ID below is filled in and
-# the APP_PRIVATE_KEY secret holds eo-review-bot's private key, the bot approves
-# eligible PRs and turns on GitHub's auto-merge (squash); the ruleset on main
-# then merges once the required checks pass. A PR that stops being eligible
-# (a later push) has auto-merge turned off again.
+# why in a comment. Phase 2: with REVIEW_BOT_CLIENT_ID below set and the
+# APP_PRIVATE_KEY secret holding eo-review-bot's private key, the bot approves
+# eligible PRs, pinned to the commit that was checked, and squash-merges them,
+# or turns on auto-merge (pinned to that commit too) when GitHub won't merge
+# yet. If a newer commit arrives first, the approval is withdrawn and the new
+# commit is checked on its own. A later push that isn't eligible turns off
+# auto-merge the bot itself turned on; a maintainer's is left alone.
 name: automerge
 
 on:
@@ -25,9 +27,9 @@ permissions:
 
 env:
   # eo-review-bot's Client ID. It is public, so it lives here rather than in a
-  # secret; only the private key (APP_PRIVATE_KEY) is secret. Empty until the
-  # App exists, which keeps this workflow in phase 1.
-  REVIEW_BOT_CLIENT_ID: ""
+  # secret; only the private key (APP_PRIVATE_KEY) is secret. Emptying it puts
+  # this workflow back in phase 1 (label and explain, never approve).
+  REVIEW_BOT_CLIENT_ID: "Iv23liM3GMlsfs53vJ6l"
 
 jobs:
   decide:
@@ -60,14 +62,15 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
       # With the App token the step acts as eo-review-bot (labels, comment,
-      # approval, auto-merge); without it, as github-actions with labels and
-      # the comment only.
+      # approval, then a merge or auto-merge); without it, as github-actions
+      # with labels and the comment only.
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           RESULTS_DIR: ${{ runner.temp }}/validation
           PHASE2: ${{ steps.app-token.outputs.token != '' }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
         with:
           github-token: ${{ steps.app-token.outputs.token || github.token }}
           script: |
             const run = context.payload.workflow_run
-            await require('./.github/scripts/automerge.cjs')({ github, context, core, run, dir: process.env.RESULTS_DIR, phase2: process.env.PHASE2 === 'true' })
+            await require('./.github/scripts/automerge.cjs')({ github, context, core, run, dir: process.env.RESULTS_DIR, phase2: process.env.PHASE2 === 'true', appSlug: process.env.APP_SLUG })
