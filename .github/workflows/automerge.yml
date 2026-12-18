@@ -8,9 +8,11 @@
 # Phase 1: labels the PR `auto-merge-eligible` or `needs-review` and explains
 # why in a comment. Phase 2: with REVIEW_BOT_CLIENT_ID below set and the
 # APP_PRIVATE_KEY secret holding eo-review-bot's private key, the bot approves
-# eligible PRs and turns on GitHub's auto-merge (squash); the ruleset on main
-# then merges once the required checks pass. A PR that stops being eligible
-# (a later push) has auto-merge turned off again.
+# eligible PRs, pinned to the commit that was checked, and squash-merges them,
+# or turns on auto-merge (pinned to that commit too) when GitHub won't merge
+# yet. If a newer commit arrives first, the approval is withdrawn and the new
+# commit is checked on its own. A later push that isn't eligible turns off
+# auto-merge the bot itself turned on; a maintainer's is left alone.
 name: automerge
 
 on:

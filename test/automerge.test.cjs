@@ -13,7 +13,7 @@ const OWNERS = 'scripts:\n  gs/foo.lic:\n    owners: [alice]\n'
 
 // Runs automerge with a recording fake of the GitHub client.
 async function run ({ files = ['scripts/gs/foo.lic'], author = 'alice', phase2 = true, autoMerge = null,
-  merge = [], enable = [], approve = null, comments = [], decision = 'APPROVED' } = {}) {
+  merge = [], enable = [], approve = null, comments = [], decision = 'APPROVED', later = 's' } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-'))
   fs.writeFileSync(path.join(dir, 'pr-number'), '7')
   fs.writeFileSync(path.join(dir, 'results.json'), '{"findings":[]}')
@@ -22,6 +22,7 @@ async function run ({ files = ['scripts/gs/foo.lic'], author = 'alice', phase2 =
   fs.writeFileSync(path.join(work, 'owners.yaml'), OWNERS)
   process.chdir(work)
   const calls = []
+  let gets = 0
   const next = (list, name) => {
     const r = list.shift()
     if (r instanceof Error) { calls.push(`${name}:fail`); throw r }
@@ -31,7 +32,8 @@ async function run ({ files = ['scripts/gs/foo.lic'], author = 'alice', phase2 =
   const github = {
     rest: {
       pulls: {
-        get: async () => ({ data: { number: 7, node_id: 'N', title: 'fix(foo): v1.0.1', head: { sha: 's' }, user: { login: author }, auto_merge: autoMerge } }),
+        // The first read is the checked commit; later reads see `later`.
+        get: async () => ({ data: { number: 7, node_id: 'N', title: 'fix(foo): v1.0.1', head: { sha: gets++ ? later : 's' }, user: { login: author }, auto_merge: autoMerge } }),
         listFiles: 'listFiles',
         createReview: async (a) => {
           assert.strictEqual(a.commit_id, 's')
@@ -51,9 +53,11 @@ async function run ({ files = ['scripts/gs/foo.lic'], author = 'alice', phase2 =
       }
     },
     paginate: async (fn) => fn === 'listFiles' ? files.map(f => ({ filename: f })) : comments,
-    graphql: async (q) => {
+    graphql: async (q, v) => {
       if (q.includes('disablePullRequestAutoMerge')) { calls.push('disable'); return }
       if (q.includes('reviewDecision')) return { repository: { pullRequest: { reviewDecision: decision } } }
+      assert.match(q, /expectedHeadOid: \$head/)
+      assert.strictEqual(v.head, 's')
       next(enable, 'enable')
     }
   }
@@ -84,7 +88,7 @@ test('auto-merge is armed when the PR cannot merge yet', async () => {
 test("the comment says so when GitHub doesn't count the bot's approval", async () => {
   const { calls } = await run({ merge: [err(405, 'At least 1 approving review is required')], decision: 'REVIEW_REQUIRED' })
   assert.deepStrictEqual(calls.slice(1, 4), ['approve', 'merge:fail', 'enable'])
-  assert.match(comment(calls)[1], /does not count that approval.*once a maintainer approves it/s)
+  assert.match(comment(calls)[1], /had not counted that approval.*needs a maintainer to approve it/s)
 })
 
 test('a "clean status" refusal is retried until the merge goes through', async () => {
@@ -135,4 +139,26 @@ test('phase 1 labels and explains, and never approves', async () => {
   const { calls } = await run({ phase2: false })
   assert.ok(!calls.includes('approve') && !calls.includes('merge'))
   assert.match(comment(calls)[1], /not switched on yet/)
+})
+
+test('a push refused with a 405 instead of a 409 is caught by re-reading the head', async () => {
+  const { calls } = await run({ merge: [err(405, 'Required status check is expected')], later: 's2' })
+  assert.deepStrictEqual(calls.slice(1, 6), ['approve', 'merge:fail', 'enable', 'disable', 'dismiss:55'])
+  assert.match(comment(calls)[1], /approval was withdrawn/)
+})
+
+test('a pending outcome with a moved head withdraws the approval', async () => {
+  const no = () => err(405, 'no')
+  const stale = () => new Error('expected head oid did not match')
+  const { calls } = await run({ merge: [no(), no(), no(), no()], enable: [stale(), stale(), stale(), stale()], later: 's2' })
+  assert.ok(calls.includes('dismiss:55') && !calls.includes('disable'))
+  assert.match(comment(calls)[1], /approval was withdrawn/)
+})
+
+test('an unmoved head keeps the approval', async () => {
+  const no = () => err(405, 'no')
+  const clean = () => new Error('clean status')
+  const pending = await run({ merge: [no(), no(), no(), no()], enable: [clean(), clean(), clean(), clean()] })
+  const armed = await run({ merge: [err(405, 'no')] })
+  for (const { calls } of [pending, armed]) assert.ok(!calls.some(c => String(c).startsWith('dismiss')) && !calls.includes('disable'))
 })

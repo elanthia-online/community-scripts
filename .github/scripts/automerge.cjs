@@ -51,7 +51,7 @@ function decide ({ author, files, owners, findings, validateConclusion }) {
 const OUTCOME = {
   merged: 'eo-review-bot approved and merged it.',
   'auto-merge': 'eo-review-bot approved it and turned on auto-merge, because GitHub would not merge it straight away. It should merge within a few minutes; if it is still open after that, check its review status',
-  unapproved: 'eo-review-bot approved it, but GitHub does not count that approval toward the required review, so it cannot merge. Auto-merge is on: it merges once a maintainer approves it',
+  unapproved: 'eo-review-bot approved it and turned on auto-merge, but GitHub had not counted that approval toward the required review yet. If it is still open in a few minutes, it needs a maintainer to approve it',
   moved: 'eo-review-bot did not merge it: a newer commit arrived first, so its approval was withdrawn. That commit is checked on its own.',
   pending: 'eo-review-bot approved it, but GitHub would not merge it yet. A maintainer can merge it',
   failed: 'eo-review-bot could not approve or merge it. A maintainer can review and merge it'
@@ -97,7 +97,8 @@ async function land ({ github, core, owner, repo, pr, attempts = 4, sleep = ms =
       core.info(`merge, attempt ${i}: ${e.message}`)
     }
     try {
-      await github.graphql('mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) { clientMutationId } }', { id: pr.node_id })
+      // expectedHeadOid: refuse to arm if the head is no longer the checked commit.
+      await github.graphql('mutation($id: ID!, $head: GitObjectID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH, expectedHeadOid: $head}) { clientMutationId } }', { id: pr.node_id, head: pr.head.sha })
       // Auto-merge also waits for a review, so arming it succeeds even when
       // GitHub doesn't count the bot's approval. Say so when that's the case.
       const decision = await reviewDecision({ github, owner, repo, pr }).catch(e => { core.info(`reviewDecision: ${e.message}`); return null })
@@ -148,9 +149,22 @@ module.exports = async function automerge ({ github, context, core, run, dir, ph
       // approves whatever the head is when the request arrives.
       const { data: review } = await github.rest.pulls.createReview({ owner, repo, pull_number: pr.number, commit_id: pr.head.sha, event: 'APPROVE', body: 'Owner update; validate passed.' })
       outcome = await land({ github, core, owner, repo, pr, ...(sleep ? { sleep } : {}) })
+      // Unless it merged, check whether a push landed meanwhile: GitHub may
+      // refuse the pinned merge with a 405 rather than a 409, and a stale
+      // expectedHeadOid ends the loop as 'pending'.
+      if (outcome !== 'merged' && outcome !== 'moved') {
+        const { data: now } = await github.rest.pulls.get({ owner, repo, pull_number: pr.number })
+        if (now.head.sha !== pr.head.sha) {
+          if (outcome === 'auto-merge' || outcome === 'unapproved') {
+            await github.graphql('mutation($id: ID!) { disablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }', { id: pr.node_id })
+              .catch(e => core.warning(`disable auto-merge: ${e.message}`))
+          }
+          outcome = 'moved'
+        }
+      }
       if (outcome === 'moved') {
-        // A push landed after the check. The approval is on the checked commit,
-        // but withdraw it so it can't stand in for a review of the new one.
+        // The approval is on the checked commit; withdraw it so it can't
+        // stand in for a review of the new one.
         await github.rest.pulls.dismissReview({ owner, repo, pull_number: pr.number, review_id: review.id, message: 'A newer commit arrived before this could merge; it is checked on its own.' })
           .catch(e => core.warning(`dismiss approval: ${e.message}`))
       }
