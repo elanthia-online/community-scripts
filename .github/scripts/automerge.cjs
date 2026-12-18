@@ -50,11 +50,15 @@ function decide ({ author, files, owners, findings, validateConclusion }) {
 // What phase 2 managed to do, for the comment. null in phase 1.
 const OUTCOME = {
   merged: 'eo-review-bot approved and merged it.',
-  'auto-merge': 'eo-review-bot approved it and turned on auto-merge; it merges once the required checks pass.',
-  moved: 'eo-review-bot approved it, but a newer commit arrived before it could merge; that commit is checked on its own.',
+  'auto-merge': 'eo-review-bot approved it and turned on auto-merge, because GitHub would not merge it straight away. It should merge within a few minutes; if it is still open after that, check its review status',
+  unapproved: 'eo-review-bot approved it, but GitHub does not count that approval toward the required review, so it cannot merge. Auto-merge is on: it merges once a maintainer approves it',
+  moved: 'eo-review-bot did not merge it: a newer commit arrived first, so its approval was withdrawn. That commit is checked on its own.',
   pending: 'eo-review-bot approved it, but GitHub would not merge it yet. A maintainer can merge it',
   failed: 'eo-review-bot could not approve or merge it. A maintainer can review and merge it'
 }
+
+// Outcomes a maintainer may need to follow up on; their text ends in a run link.
+const LINK_RUN = new Set(['auto-merge', 'unapproved', 'pending', 'failed'])
 
 function body ({ eligible, reasons, author, outcome, runUrl }) {
   const lines = [MARKER, '## Auto-merge', '']
@@ -62,7 +66,7 @@ function body ({ eligible, reasons, author, outcome, runUrl }) {
     let tail = 'Eligible for auto-merge. (Automatic approval is not switched on yet; a maintainer will merge.)'
     if (outcome) {
       tail = OUTCOME[outcome] || OUTCOME.failed
-      if (outcome === 'pending' || outcome === 'failed' || !OUTCOME[outcome]) tail += runUrl ? `; see the [workflow run](${runUrl}).` : '.'
+      if (!OUTCOME[outcome] || LINK_RUN.has(outcome)) tail += runUrl ? `; see the [workflow run](${runUrl}).` : '.'
     }
     lines.push(`@${author} owns every script this PR touches and validate passed.`, '', tail)
   } else {
@@ -81,7 +85,7 @@ function body ({ eligible, reasons, author, outcome, runUrl }) {
 // that was checked) and arm auto-merge only when the merge isn't allowed yet.
 // Mergeability is recomputed asynchronously after the approval, so retry a
 // few times before giving up.
-// @returns {Promise<'merged'|'auto-merge'|'moved'|'pending'>}
+// @returns {Promise<'merged'|'auto-merge'|'unapproved'|'moved'|'pending'>}
 async function land ({ github, core, owner, repo, pr, attempts = 4, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   for (let i = 1; i <= attempts; i++) {
     try {
@@ -94,13 +98,21 @@ async function land ({ github, core, owner, repo, pr, attempts = 4, sleep = ms =
     }
     try {
       await github.graphql('mutation($id: ID!) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH}) { clientMutationId } }', { id: pr.node_id })
-      return 'auto-merge'
+      // Auto-merge also waits for a review, so arming it succeeds even when
+      // GitHub doesn't count the bot's approval. Say so when that's the case.
+      const decision = await reviewDecision({ github, owner, repo, pr }).catch(e => { core.info(`reviewDecision: ${e.message}`); return null })
+      return decision === 'REVIEW_REQUIRED' ? 'unapproved' : 'auto-merge'
     } catch (e) {
       core.info(`auto-merge, attempt ${i}: ${e.message}`)
     }
     if (i < attempts) await sleep(5000 * i)
   }
   return 'pending'
+}
+
+async function reviewDecision ({ github, owner, repo, pr }) {
+  const r = await github.graphql('query($owner: String!, $repo: String!, $n: Int!) { repository(owner: $owner, name: $repo) { pullRequest(number: $n) { reviewDecision } } }', { owner, repo, n: pr.number })
+  return r?.repository?.pullRequest?.reviewDecision ?? null
 }
 
 module.exports = async function automerge ({ github, context, core, run, dir, phase2, appSlug, sleep }) {
@@ -132,8 +144,16 @@ module.exports = async function automerge ({ github, context, core, run, dir, ph
     // approval satisfies the ruleset on main.
     if (decision.eligible && phase2) {
       outcome = 'failed'
-      await github.rest.pulls.createReview({ owner, repo, pull_number: pr.number, event: 'APPROVE', body: 'Owner update; validate passed.' })
+      // Pinned to the commit that was checked: without commit_id GitHub
+      // approves whatever the head is when the request arrives.
+      const { data: review } = await github.rest.pulls.createReview({ owner, repo, pull_number: pr.number, commit_id: pr.head.sha, event: 'APPROVE', body: 'Owner update; validate passed.' })
       outcome = await land({ github, core, owner, repo, pr, ...(sleep ? { sleep } : {}) })
+      if (outcome === 'moved') {
+        // A push landed after the check. The approval is on the checked commit,
+        // but withdraw it so it can't stand in for a review of the new one.
+        await github.rest.pulls.dismissReview({ owner, repo, pull_number: pr.number, review_id: review.id, message: 'A newer commit arrived before this could merge; it is checked on its own.' })
+          .catch(e => core.warning(`dismiss approval: ${e.message}`))
+      }
     } else if (phase2 && pr.auto_merge?.enabled_by?.login === me) {
       // The bot armed auto-merge on an earlier push and this one isn't
       // eligible (say, it also edits a workflow). The ruleset dismisses the
