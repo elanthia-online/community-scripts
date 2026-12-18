@@ -74,3 +74,7 @@ jobs:
           ruby-version: "4.0.10"
       - name: Tests
         run: for t in test/test_*.rb; do ruby -Ilib "$t" || exit 1; done
+      # automerge.cjs, the trusted auto-merge decision (Node's built-in runner;
+      # the runner image has Node).
+      - name: automerge.cjs tests
+        run: node --test test/

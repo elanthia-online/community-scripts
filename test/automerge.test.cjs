@@ -1,0 +1,123 @@
+// Tests for .github/scripts/automerge.cjs: node --test test/
+'use strict'
+const { test } = require('node:test')
+const assert = require('node:assert')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+
+const ROOT = path.join(__dirname, '..')
+const automerge = require(path.join(ROOT, '.github/scripts/automerge.cjs'))
+
+const OWNERS = 'scripts:\n  gs/foo.lic:\n    owners: [alice]\n'
+
+// Runs automerge with a recording fake of the GitHub client.
+async function run ({ files = ['scripts/gs/foo.lic'], author = 'alice', phase2 = true, autoMerge = null,
+  merge = [], enable = [], approve = null, comments = [] } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-'))
+  fs.writeFileSync(path.join(dir, 'pr-number'), '7')
+  fs.writeFileSync(path.join(dir, 'results.json'), '{"findings":[]}')
+  const cwd = process.cwd()
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-main-'))
+  fs.writeFileSync(path.join(work, 'owners.yaml'), OWNERS)
+  process.chdir(work)
+  const calls = []
+  const next = (list, name) => {
+    const r = list.shift()
+    if (r instanceof Error) { calls.push(`${name}:fail`); throw r }
+    calls.push(name)
+  }
+  const err = (status, message) => Object.assign(new Error(message), { status })
+  const github = {
+    rest: {
+      pulls: {
+        get: async () => ({ data: { number: 7, node_id: 'N', title: 'fix(foo): v1.0.1', head: { sha: 's' }, user: { login: author }, auto_merge: autoMerge } }),
+        listFiles: 'listFiles',
+        createReview: async () => { if (approve) { calls.push('approve:fail'); throw approve } calls.push('approve') },
+        merge: async (a) => { assert.strictEqual(a.sha, 's'); assert.strictEqual(a.merge_method, 'squash'); next(merge, 'merge') }
+      },
+      issues: {
+        addLabels: async (a) => calls.push(`label:${a.labels[0]}`),
+        removeLabel: async () => {},
+        listComments: 'listComments',
+        createComment: async (a) => calls.push(['create', a.body]),
+        updateComment: async (a) => calls.push(['update', a.comment_id, a.body])
+      }
+    },
+    paginate: async (fn) => fn === 'listFiles' ? files.map(f => ({ filename: f })) : comments,
+    graphql: async (q) => {
+      if (q.includes('disablePullRequestAutoMerge')) { calls.push('disable'); return }
+      next(enable, 'enable')
+    }
+  }
+  const core = { info () {}, warning () {}, setFailed (m) { calls.push(`setFailed:${m}`) } }
+  const context = { repo: { owner: 'o', repo: 'r' }, serverUrl: 'https://github.com', runId: 99 }
+  try {
+    await automerge({ github, context, core, run: { head_sha: 's', conclusion: 'success' }, dir, phase2, appSlug: 'eo-review-bot', sleep: async () => {} })
+  } finally { process.chdir(cwd) }
+  return { calls, err }
+}
+const err = (status, message) => Object.assign(new Error(message), { status })
+const comment = calls => calls.find(c => Array.isArray(c))
+
+test('an eligible PR is approved and merged straight away when GitHub allows it', async () => {
+  const { calls } = await run()
+  assert.deepStrictEqual(calls.slice(0, 3), ['label:auto-merge-eligible', 'approve', 'merge'])
+  assert.ok(!calls.includes('enable'))
+  assert.match(comment(calls)[1], /approved and merged it/)
+})
+
+test('auto-merge is armed when the PR cannot merge yet', async () => {
+  const { calls } = await run({ merge: [err(405, 'Required status check is expected')] })
+  assert.deepStrictEqual(calls.slice(1, 4), ['approve', 'merge:fail', 'enable'])
+  assert.match(comment(calls)[1], /turned on auto-merge/)
+})
+
+test('a "clean status" refusal is retried until the merge goes through', async () => {
+  const { calls } = await run({ merge: [err(405, 'not mergeable')], enable: [new Error('Pull request is in clean status')] })
+  assert.deepStrictEqual(calls.slice(1, 5), ['approve', 'merge:fail', 'enable:fail', 'merge'])
+  assert.match(comment(calls)[1], /approved and merged it/)
+})
+
+test('when nothing works, the comment says so and links the run', async () => {
+  const no = () => err(405, 'no')
+  const clean = () => new Error('clean status')
+  const { calls } = await run({ merge: [no(), no(), no(), no()], enable: [clean(), clean(), clean(), clean()] })
+  assert.strictEqual(calls.filter(c => c === 'merge:fail').length, 4)
+  assert.match(comment(calls)[1], /would not merge it yet.*actions\/runs\/99/s)
+})
+
+test('a head that moved on stops the merge', async () => {
+  const { calls } = await run({ merge: [err(409, 'Head branch was modified')] })
+  assert.ok(!calls.includes('enable'))
+  assert.match(comment(calls)[1], /newer commit arrived/)
+})
+
+test('a failed approval still leaves the comment', async () => {
+  const { calls } = await run({ approve: err(422, 'Review cannot be requested') })
+  assert.ok(calls.includes('approve:fail'))
+  assert.match(comment(calls)[1], /could not approve or merge it.*actions\/runs\/99/s)
+})
+
+test('the bot disarms only its own auto-merge on an ineligible PR', async () => {
+  const files = ['scripts/gs/foo.lic', '.github/workflows/x.yml']
+  const mine = await run({ files, autoMerge: { enabled_by: { login: 'eo-review-bot[bot]' } } })
+  assert.ok(mine.calls.includes('disable'))
+  const human = await run({ files, autoMerge: { enabled_by: { login: 'a-maintainer' } } })
+  assert.ok(!human.calls.includes('disable'))
+})
+
+test("another bot's marker comment is not edited; the bot posts its own", async () => {
+  const theirs = { id: 1, user: { login: 'github-actions[bot]', type: 'Bot' }, body: '<!-- community-scripts-automerge -->\nold' }
+  const { calls } = await run({ comments: [theirs] })
+  assert.strictEqual(comment(calls)[0], 'create')
+  const ours = { id: 2, user: { login: 'eo-review-bot[bot]', type: 'Bot' }, body: '<!-- community-scripts-automerge -->\nold' }
+  const again = await run({ comments: [theirs, ours] })
+  assert.deepStrictEqual(comment(again.calls).slice(0, 2), ['update', 2])
+})
+
+test('phase 1 labels and explains, and never approves', async () => {
+  const { calls } = await run({ phase2: false })
+  assert.ok(!calls.includes('approve') && !calls.includes('merge'))
+  assert.match(comment(calls)[1], /not switched on yet/)
+})
