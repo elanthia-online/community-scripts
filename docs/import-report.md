@@ -12,8 +12,11 @@ Every imported file is byte for byte the mirror's copy. The numbers match the tr
 | Imported | 2,160 | 169 | 2,329 |
 | With a header author (recorded as `legacy_author`) | | | 1,219 |
 
-The 48 DR skips are older copies of scripts that live in `elanthia-online/dr-scripts` today. GS scripts
-were checked against `elanthia-online/scripts`; none collided, because the mirror already drops those.
+The 48 DR skips are older copies of scripts EO's curated repositories ship today: 41 are in
+`elanthia-online/dr-scripts` only (`OM.lic` matches its `om.lic` only when case is ignored), 5 are in
+`elanthia-online/scripts` only (`ebounty`, `invoker`, `lnet`, `repository`, `showexits`), and 2 are in
+both (`alchemy`, `noop`). DR names were checked against both repositories, GS names against `scripts`;
+no GS name collided, because the mirror already drops those.
 The mirror's `skip_list` (three re-uploads of other people's work, two capitalisation duplicates, one
 script with a security problem) had already been applied upstream.
 
