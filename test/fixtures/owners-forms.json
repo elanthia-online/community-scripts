@@ -135,6 +135,27 @@
       "valid": true,
       "owned": true,
       "text": "---\nscripts:\n  gs/foo.lic:\n    owners: [alice]\n"
+    },
+    {
+      "name": "lone CR before a field",
+      "valid": false,
+      "owned": true,
+      "reader_fails_closed": false,
+      "text": "scripts:\n  gs/foo.lic:\n    legacy_author: x\r    owners: [alice]\n"
+    },
+    {
+      "name": "lone CR inside a comment",
+      "valid": false,
+      "owned": true,
+      "reader_fails_closed": false,
+      "text": "scripts:\n# c\r  gs/foo.lic:\r    owners: [alice]\n"
+    },
+    {
+      "name": "colon on a wrapped author line",
+      "valid": false,
+      "owned": true,
+      "reader_fails_closed": false,
+      "text": "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    header_author: A long name\n      owners:[]\n"
     }
   ]
 }

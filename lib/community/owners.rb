@@ -52,8 +52,11 @@ module Community
     # refused here rather than read differently there.
     FIELD_LINE = /\A    (#{FIELDS.join('|')}):(?: (.*))?\z/
     def check_layout(text)
-      # Psych breaks lines at these too; yaml.cjs splits on \n only
-      raise Invalid, "owners.yaml contains a Unicode line break (U+0085, U+2028 or U+2029)" if text.b.match?(/\xC2\x85|\xE2\x80[\xA8\xA9]/n)
+      # Psych breaks lines at these too; this check and yaml.cjs split on
+      # \n (and \r\n) only
+      if text.b.match?(/\xC2\x85|\xE2\x80[\xA8\xA9]|\r(?!\n)/n)
+        raise Invalid, "owners.yaml contains a line break other than LF or CRLF (a lone CR, U+0085, U+2028 or U+2029)"
+      end
 
       started = false # "---" only before the first content line: one document
       section = nil
@@ -67,6 +70,8 @@ module Community
         started = true
         bad = ->(why) { raise Invalid, "owners.yaml line #{n}#{" (#{current})" if current}: #{why}; use the layout of the existing entries (owners: [alice] or a block list)" }
         if wrapped && line =~ /\A {6,}\S/
+          # yaml.cjs reads any line with a colon as a field
+          bad.("a wrapped author line can't contain \":\" (automerge would read it as a field); keep the name on one line") if line.include?(":")
           next
         end
         wrapped = false
