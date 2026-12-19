@@ -2744,7 +2744,7 @@ scripts:
     legacy_author: Nairdin
   gs/gracemon.lic:
     owners: []
-    legacy_author: nobody
+    legacy_author: Gwrawr
     header_author: Gwrawr (stayrange)
   gs/graveyard_fix.lic:
     owners: []
