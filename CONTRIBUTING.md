@@ -40,6 +40,9 @@ These look only at lines the change adds, so long-standing code never trips them
 - Lines over 1000 characters.
 - Rewriting 80% or more of a script in one change.
 
+Deleting a file under `archive/` is flagged too, whatever the lines: archived scripts stay, so a
+deletion is for the team to review.
+
 RuboCop is not run. Community scripts come in many styles, and lint should not stand between an
 author and publishing.
 
