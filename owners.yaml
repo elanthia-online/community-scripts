@@ -7036,8 +7036,7 @@ scripts:
     legacy_author: Dartellum
   dr/burst.lic:
     owners: []
-    legacy_author: nobody
-    header_author: Alastir
+    legacy_author: Alastir
   dr/chat.lic:
     owners: []
     legacy_author: Raelok
@@ -7147,8 +7146,7 @@ scripts:
     legacy_author: Xinphinity
   dr/ghoul.lic:
     owners: []
-    legacy_author: nobody
-    header_author: Alastir
+    legacy_author: Alastir
   dr/gondola.lic:
     owners: []
     legacy_author: Kalinandra
@@ -7218,7 +7216,7 @@ scripts:
     legacy_author: Paloria
   dr/mail.lic:
     owners: []
-    legacy_author: nobody
+    legacy_author: Alastir
   dr/mechanical.lic:
     owners: []
     legacy_author: nobody
@@ -7290,7 +7288,7 @@ scripts:
     legacy_author: nobody
   dr/pop.lic:
     owners: []
-    legacy_author: nobody
+    legacy_author: Alastir
   dr/predict.lic:
     owners: []
     legacy_author: nobody
@@ -7302,8 +7300,7 @@ scripts:
     legacy_author: Damiza Nihshyde
   dr/queen.lic:
     owners: []
-    legacy_author: nobody
-    header_author: Selema
+    legacy_author: Selema
   dr/raelok.lic:
     owners: []
     legacy_author: Raelok
@@ -7343,8 +7340,7 @@ scripts:
     legacy_author: Slarc
   dr/roomexits.lic:
     owners: []
-    legacy_author: nobody
-    header_author: Tysong
+    legacy_author: Tysong
   dr/roomnumbers.lic:
     owners: []
     legacy_author: Etreu
@@ -7414,7 +7410,7 @@ scripts:
     legacy_author: nobody
   dr/stormsync.lic:
     owners: []
-    legacy_author: nobody
+    legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
   dr/substest.lic:
     owners: []
