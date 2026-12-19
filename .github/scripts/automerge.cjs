@@ -7,9 +7,9 @@ const path = require('path')
 const yaml = require('./yaml.cjs')
 
 const MARKER = '<!-- community-scripts-automerge -->'
-const SCRIPT = /^scripts\/(gs|dr)\/[^/]+\.lic$/
-const ARCHIVE = /^archive\/(gs|dr)\/[^/]+\.lic$/
-const DATA = /^data\/(gs|dr)\/([^/]+)\/.+$/
+const SCRIPT = /^scripts\/(gs|dr|any)\/[^/]+\.lic$/
+const ARCHIVE = /^archive\/(gs|dr|any)\/[^/]+\.lic$/
+const DATA = /^data\/(gs|dr|any)\/([^/]+)\/.+$/
 
 function read (dir, name) {
   const f = path.join(dir, name)

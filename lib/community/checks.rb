@@ -21,9 +21,11 @@ module Community
       def to_h = { "file" => file, "kind" => kind.to_s, "level" => level.to_s, "message" => message }
     end
 
-    SCRIPT_DIRS  = %w[scripts/gs scripts/dr].freeze
-    ARCHIVE_DIRS = %w[archive/gs archive/dr].freeze
-    DATA_RE      = %r{\Adata/(gs|dr)/([^/]+)/.+\z}
+    # any/ holds scripts that run in both games
+    GAMES        = %w[gs dr any].freeze
+    SCRIPT_DIRS  = GAMES.map { |g| "scripts/#{g}" }.freeze
+    ARCHIVE_DIRS = GAMES.map { |g| "archive/#{g}" }.freeze
+    DATA_RE      = %r{\Adata/(gs|dr|any)/([^/]+)/.+\z}
     NEW_NAME_RE  = /\A[a-z0-9][a-z0-9_-]*\.lic\z/
     MAX_SCRIPT   = 1_000_000
     MAX_DATA     = 5_000_000
@@ -49,31 +51,35 @@ module Community
     # were already live for players, and most predate the header rules, so only
     # where they go and whose they are is checked, not their contents.
     # @return [Array<Finding>]
-    def run_sync(changed, base_owners: {})
+    def run_sync(changed, base_owners: {}, tree: nil)
       claimed = (base_owners || {}).fetch("scripts", {}).select { |_, e| Array(e && e["owners"]).any? }.keys.to_set
       changed.flat_map do |c|
         path = c[:path]
-        m = path.match(%r{\A(?:scripts|archive)/(gs|dr)/([^/]+\.lic)\z}) || path.match(DATA_RE)
+        m = path.match(%r{\A(?:scripts|archive)/(gs|dr|any)/([^/]+\.lic)\z}) || path.match(DATA_RE)
         unless m
           next [Finding.new(path, :path, :block, "a server sync may only change scripts/, archive/ and data/")]
         end
 
         key = path.start_with?("data/") ? "#{m[1]}/#{m[2]}.lic" : "#{m[1]}/#{m[2]}"
-        if claimed.include?(key)
-          [Finding.new(path, :claimed, :block, "#{key} has an owner; a server sync only touches unclaimed scripts")]
-        else
-          []
-        end
+        f = []
+        f << Finding.new(path, :claimed, :block, "#{key} has an owner; a server sync only touches unclaimed scripts") if claimed.include?(key)
+        # The same one-name-per-game rule as any other new script
+        f.concat(name_findings(c, tree)) if tree && path.start_with?("scripts/") && c[:base].nil? && c[:head]
+        f
       end
     end
 
     # @param changed [Array<Hash>] {path:, status: "A"|"M"|"D"|"R", head: String|nil, base: String|nil}
     #   head/base are file contents (nil when the file is absent on that side)
     # @param base_owners [Hash] owners.yaml from the base branch (never the PR's copy)
+    # @param tree [Array<String>] every scripts/<game>/*.lic path on head, for
+    #   the name check across folders (nil skips it)
     # @return [Array<Finding>]
-    def run(changed, base_owners: {}, ruby: RbConfig.ruby)
+    def run(changed, base_owners: {}, ruby: RbConfig.ruby, tree: nil)
       findings = []
-      archived = changed.select { |c| c[:path].start_with?("archive/") && c[:head] }.map { |c| c[:path].sub(%r{\Aarchive/}, "scripts/") }
+      moved = moves_to_any(changed)
+      archived = changed.select { |c| c[:path].start_with?("archive/") && c[:head] }.map { |c| c[:path].sub(%r{\Aarchive/}, "scripts/") } +
+                 moved.values.flatten
       changed.each do |c|
         path = c[:path]
         unless allowed_path?(path)
@@ -99,9 +105,13 @@ module Community
         next if c[:status] == "D" && !SCRIPT_DIRS.any? { |d| path.start_with?("#{d}/") }
 
         case path
-        when %r{\Ascripts/(gs|dr)/([^/]+)\z}
-          findings.concat(script_findings(c, ruby: ruby, archived: archived))
-        when %r{\Aarchive/(gs|dr)/([^/]+)\z}
+        when %r{\Ascripts/(gs|dr|any)/([^/]+)\z}
+          # A script moved unchanged into any/ is not a new script: it keeps
+          # the header it had, like an archive move. Its name is still
+          # checked: a twin left behind in gs/ or dr/ would clash with it.
+          findings.concat(script_findings(c, ruby: ruby, archived: archived)) unless moved.key?(path)
+          findings.concat(name_findings(c, tree)) if tree && c[:base].nil? && c[:head]
+        when %r{\Aarchive/(gs|dr|any)/([^/]+)\z}
           # Only archive_findings applies: an archived file must be the exact
           # copy that left scripts/, so it is never judged as a new script
           # (imported scripts would fail the header, name and ASCII rules).
@@ -114,7 +124,7 @@ module Community
     end
 
     def allowed_path?(path)
-      return true if path =~ %r{\A(scripts|archive)/(gs|dr)/[^/]+\.lic\z}
+      return true if path =~ %r{\A(scripts|archive)/(gs|dr|any)/[^/]+\.lic\z}
       return true if path =~ DATA_RE
       # The repository's own files are allowed through here; automerge.yml
       # keeps any PR touching them out of auto-merge.
@@ -195,11 +205,43 @@ module Community
       head.lines - base.lines
     end
 
+    # Scripts moved into scripts/any/ from gs/ or dr/, byte for byte:
+    # { "scripts/any/x.lic" => ["scripts/gs/x.lic", ...] }. Both copies of a
+    # script that was in gs/ and dr/ may go in one move, if each is identical.
+    def moves_to_any(changed)
+      by_path = changed.to_h { |c| [c[:path], c] }
+      changed.each_with_object({}) do |c, out|
+        next unless c[:status] == "A" && c[:head] && (m = c[:path].match(%r{\Ascripts/any/([^/]+)\z}))
+
+        srcs = %w[gs dr].map { |g| by_path["scripts/#{g}/#{m[1]}"] }.compact.select { |s| s[:status] == "D" }
+        out[c[:path]] = srcs.map { |s| s[:path] } if srcs.any? && srcs.all? { |s| s[:base] == c[:head] }
+      end
+    end
+
+    # One name per game: a script in any/ is offered to both games, so its
+    # name may not also be in gs/ or dr/, and no folder may hold two names
+    # that differ only by case (;repository and the site would have two
+    # scripts of that name for one game).
+    def name_findings(c, tree)
+      game, name = c[:path].match(%r{\Ascripts/(gs|dr|any)/([^/]+)\z}).captures
+      # Folders whose scripts a game sees alongside this one: its own (a
+      # case-only twin, AscCalc.lic beside asccalc.lic) and any/, or for
+      # any/ all three. gs/x and dr/x are two games and may coexist.
+      folders = game == "any" ? %w[any gs dr] : [game, "any"]
+      clash = tree.find do |t|
+        t != c[:path] && folders.any? { |g| t.casecmp?("scripts/#{g}/#{name}") }
+      end
+      return [] unless clash
+
+      why = clash.split("/")[1] == game ? "names differ only by case" : "a name is either in any/ (both games) or in gs/ and dr/, not both"
+      [Finding.new(c[:path], :name, :block, "#{clash} already exists; #{why}")]
+    end
+
     # A move to archive/ must keep the script's contents and its source must go.
     def archive_findings(changed)
       by_path = changed.to_h { |c| [c[:path], c] }
       changed.select { |c| c[:path].start_with?("archive/") && c[:head] }.flat_map do |c|
-        game, name = c[:path].match(%r{\Aarchive/(gs|dr)/([^/]+)\z}).captures
+        game, name = c[:path].match(%r{\Aarchive/(gs|dr|any)/([^/]+)\z}).captures
         src = by_path["scripts/#{game}/#{name}"]
         if src.nil? || src[:status] != "D"
           [Finding.new(c[:path], :archive, :block, "archiving #{name} must delete scripts/#{game}/#{name} in the same change")]

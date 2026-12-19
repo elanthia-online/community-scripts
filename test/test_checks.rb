@@ -88,6 +88,87 @@ class TestChecks < Minitest::Test
     assert_empty f
   end
 
+  def test_moving_a_script_into_any_is_a_move
+    old = "# no header\necho '\u2713'\n"
+    f = run_checks({ path: "scripts/gs/Queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/dr/Queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/any/Queen.lic", status: "A", head: old, base: nil })
+    assert_empty f, "an unchanged move (from gs/, dr/ or both) keeps the script as it was"
+
+    f = run_checks({ path: "scripts/gs/queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/any/queen.lic", status: "A", head: old + "x = 1\n", base: nil })
+    assert_includes blocking(f), :delete, "a changed copy is not a move"
+    assert_includes blocking(f), :header, "and is judged as a new script"
+
+    f = run_checks({ path: "scripts/gs/queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/dr/queen.lic", status: "D", head: nil, base: old + "y\n" },
+                   { path: "scripts/any/queen.lic", status: "A", head: old, base: nil })
+    assert_includes blocking(f), :delete, "every copy removed must be identical to the any/ one"
+
+    f = run_checks({ path: "scripts/any/queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/gs/queen.lic", status: "A", head: old, base: nil })
+    assert_includes blocking(f), :delete, "only moves into any/ are allowed this way"
+  end
+
+  def test_a_partial_move_into_any_is_blocked_by_the_twin_left_behind
+    gs = "# gs drag\n"
+    f = C.run([{ path: "scripts/gs/drag.lic", status: "D", head: nil, base: gs },
+               { path: "scripts/any/drag.lic", status: "A", head: gs, base: nil }],
+              tree: %w[scripts/any/drag.lic scripts/dr/drag.lic])
+    assert_equal [:name], blocking(f), "the dr/ twin is a different script and stays"
+    f = C.run([{ path: "scripts/gs/drag.lic", status: "D", head: nil, base: gs },
+               { path: "scripts/dr/drag.lic", status: "D", head: nil, base: gs },
+               { path: "scripts/any/drag.lic", status: "A", head: gs, base: nil }],
+              tree: %w[scripts/any/drag.lic])
+    assert_empty f, "moving both identical copies is fine"
+  end
+
+  def test_a_case_only_twin_in_the_same_folder_is_blocked
+    f = C.run([{ path: "scripts/gs/asccalc.lic", status: "A", head: GOOD, base: nil }],
+              tree: %w[scripts/gs/AscCalc.lic scripts/gs/asccalc.lic])
+    assert_equal [:name], blocking(f)
+    assert_match(%r{scripts/gs/AscCalc\.lic already exists; names differ only by case}, f.first.message)
+    f = C.run_sync([{ path: "scripts/gs/asccalc.lic", status: "A", head: "x", base: nil }], base_owners: {},
+                   tree: %w[scripts/gs/AscCalc.lic scripts/gs/asccalc.lic])
+    assert_equal [:name], blocking(f), "a sync too"
+    f = C.run([{ path: "scripts/gs/AscCalc.lic", status: "D", head: nil, base: GOOD },
+               { path: "scripts/gs/asccalc.lic", status: "A", head: GOOD, base: nil }],
+              tree: %w[scripts/gs/asccalc.lic])
+    assert_equal [:delete], blocking(f), "a case-only rename is judged on the tree it leaves: no name clash"
+    f = C.run([{ path: "scripts/any/x.lic", status: "A", head: GOOD.sub("game: gs", "game: any"), base: nil }],
+              tree: %w[scripts/any/x.lic])
+    assert_empty f, "a script never clashes with itself"
+  end
+
+  def test_a_sync_may_not_add_a_name_that_clashes_across_folders
+    f = C.run_sync([{ path: "scripts/dr/queen.lic", status: "A", head: "x", base: nil }], base_owners: {},
+                   tree: %w[scripts/any/queen.lic scripts/dr/queen.lic])
+    assert_equal [:name], blocking(f)
+    f = C.run_sync([{ path: "scripts/dr/queen.lic", status: "M", head: "x", base: "y" }], base_owners: {},
+                   tree: %w[scripts/any/queen.lic scripts/dr/queen.lic])
+    assert_empty f, "only additions are checked"
+  end
+
+  def test_a_name_is_in_any_or_in_a_game_folder_not_both
+    any = GOOD.sub("game: gs", "game: any")
+    f = C.run([{ path: "scripts/any/thing.lic", status: "A", head: any, base: nil }],
+              tree: %w[scripts/gs/Thing.lic scripts/any/thing.lic])
+    assert_equal [:name], blocking(f)
+    f = C.run([{ path: "scripts/dr/thing.lic", status: "A", head: GOOD, base: nil }],
+              tree: %w[scripts/any/thing.lic scripts/dr/thing.lic])
+    assert_equal [:name], blocking(f)
+    f = C.run([{ path: "scripts/dr/thing.lic", status: "A", head: GOOD, base: nil }],
+              tree: %w[scripts/gs/thing.lic scripts/dr/thing.lic])
+    assert_empty f, "gs/ and dr/ may share a name"
+    f = C.run([{ path: "scripts/any/thing.lic", status: "A", head: any, base: nil }], tree: %w[scripts/any/thing.lic])
+    assert_empty f
+  end
+
+  def test_sync_allows_any
+    f = C.run_sync([{ path: "scripts/any/free.lic", status: "M", head: "x", base: "y" }], base_owners: {})
+    assert_empty f
+  end
+
   def test_sync_skips_content_rules_for_unclaimed_scripts
     old = "# no header\necho '\u2713'\n"
     owners = { "scripts" => { "gs/mine.lic" => { "owners" => ["alice"] }, "gs/free.lic" => { "owners" => [] } } }
@@ -133,6 +214,7 @@ class TestChecks < Minitest::Test
       "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    claimed: soon\n" => /claimed must be a date/,
       "scripts:\n  gs/foo.lic: alice\n" => /line 2: unexpected line "gs\/foo\.lic: alice"/,
       "scripts:\n  foo.lic:\n    owners: []\n" => /"foo\.lic" is not a game\/name\.lic key/,
+      "scripts:\n  both/foo.lic:\n    owners: []\n" => /"both\/foo\.lic" is not a game\/name\.lic key/,
       "script:\n  gs/foo.lic:\n    owners: []\n" => /unknown top-level key "script"/,
       "imported_from: {}\n" => /scripts: section is missing/
     }
@@ -141,7 +223,7 @@ class TestChecks < Minitest::Test
       assert_equal [:owners], blocking(f), text
       assert_match message, f.first.message, text
     end
-    ok = "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n    - bob-2\n    claimed: 2026-11-02\n    legacy_author: x\n    header_author: y\n  dr/bar.lic:\n    owners: []\n"
+    ok = "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n    - bob-2\n    claimed: 2026-11-02\n    legacy_author: x\n    header_author: y\n  dr/bar.lic:\n    owners: []\n  any/baz.lic:\n    owners: []\n"
     assert_empty run_checks({ path: "owners.yaml", status: "M", head: ok, base: base })
   end
 

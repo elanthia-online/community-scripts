@@ -13,7 +13,7 @@ module Community
 
     module_function
 
-    GAMES    = %w[gs dr].freeze
+    GAMES    = %w[gs dr any].freeze
     KEY_RE   = %r{\A(?:#{GAMES.join('|')})/[^/]+\.lic\z}
     # A key as check_layout accepts it: plain or double-quoted, and only
     # characters both readers treat the same (no escapes, quotes or " #")
@@ -104,7 +104,7 @@ module Community
     end
 
     def check_entry(key, entry)
-      raise Invalid, "owners.yaml: #{key.inspect} is not a game/name.lic key (gs/... or dr/...)" unless key.is_a?(String) && key =~ KEY_RE
+      raise Invalid, "owners.yaml: #{key.inspect} is not a game/name.lic key (gs/..., dr/... or any/...)" unless key.is_a?(String) && key =~ KEY_RE
       raise Invalid, "owners.yaml: #{key}: must be a mapping (owners:, legacy_author:, ...)" unless entry.is_a?(Hash)
 
       extra = entry.keys - FIELDS

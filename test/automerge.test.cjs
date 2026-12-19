@@ -316,3 +316,11 @@ test("automerge's reader agrees with validation on every owners.yaml layout it a
     if (form.valid || form.reader_fails_closed) assert.strictEqual(got, form.owned, form.name)
   }
 })
+
+test('any/ scripts, data and archive copies map to any/ owners keys', () => {
+  const { scriptKey } = require('../.github/scripts/automerge.cjs')
+  assert.equal(scriptKey('scripts/any/queen.lic'), 'any/queen.lic')
+  assert.equal(scriptKey('archive/any/queen.lic'), 'any/queen.lic')
+  assert.equal(scriptKey('data/any/queen/x.yaml'), 'any/queen.lic')
+  assert.equal(scriptKey('scripts/other/queen.lic'), null)
+})

@@ -5,6 +5,7 @@
 # symlink that upload-pages-artifact dereferences):
 #   /gs/manifest.json  /gs/headers/  /gs/assets/<name>.lic    ;jinx repo add community-gs <url>/gs
 #   /dr/manifest.json  /dr/headers/  /dr/assets/<name>.lic    ;jinx repo add community-dr <url>/dr
+#   /gs/any-assets/<name>.lic, /dr/any-assets/<name>.lic          scripts/any/, listed in both games
 #   /index.json                                              ;depot and the registry
 name: publish
 
@@ -28,6 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       scripts: ${{ steps.any.outputs.scripts }}
+      held: ${{ steps.build.outputs.held }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +40,7 @@ jobs:
       - name: Any scripts yet?
         id: any
         run: |
-          n=$(git ls-files 'scripts/gs/*.lic' 'scripts/dr/*.lic' | wc -l)
+          n=$(git ls-files 'scripts/gs/*.lic' 'scripts/dr/*.lic' 'scripts/any/*.lic' | wc -l)
           echo "scripts=$n" >> "$GITHUB_OUTPUT"
           echo "$n scripts"
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -46,12 +48,15 @@ jobs:
         with:
           ruby-version: "4.0.10"
       - name: Build manifests and index
+        id: build
         if: steps.any.outputs.scripts != '0'
         run: |
           ruby bin/manifest dist
+          mkdir -p scripts/any
           for game in gs dr; do
             mkdir -p "dist/$game" "scripts/$game"
             ln -s "../../scripts/$game" "dist/$game/assets"
+            ln -s ../../scripts/any "dist/$game/any-assets"
           done
           test -s dist/index.json
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -72,6 +77,19 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # A name clash (see bin/manifest) is left out of the site, which still
+  # deploys; this makes the run red so a maintainer archives one twin.
+  report-held:
+    needs: [build, deploy]
+    if: needs.build.outputs.held != '' && needs.build.outputs.held != '0'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          HELD: ${{ needs.build.outputs.held }}
+        run: |
+          echo "::error::$HELD script(s) were left out of the site because another script of the same name is listed for the same game; the build job's summary names them."
+          exit 1
 
   # Ask script-registry to rebuild index.json now instead of at its next
   # hourly run. eo-review-bot mints a token for script-registry alone, with

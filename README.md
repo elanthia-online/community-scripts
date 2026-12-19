@@ -11,8 +11,9 @@ on their own once the checks pass; new scripts and changes to someone else's scr
 ## Layout
 
 ```
-scripts/gs/<name>.lic     GemStone IV and game-agnostic scripts
+scripts/gs/<name>.lic     GemStone IV scripts
 scripts/dr/<name>.lic     DragonRealms scripts
+scripts/any/<name>.lic    scripts that run in both games
 data/<game>/<name>/...    files a script ships with (optional)
 archive/<game>/<name>.lic retired scripts; nothing is deleted
 owners.yaml               who may publish which script (source of truth)
@@ -20,7 +21,8 @@ owners.yaml               who may publish which script (source of truth)
 
 The old server kept one namespace per game, and 32 names exist in both (`forge`, `pick`, `burst`,
 `healme` ...), so the games have separate directories here as well. Lich picks the directory for the
-game you are logged in to.
+game you are logged in to. A script for both games goes in `scripts/any/`, once: `;repository` and
+both jinx repositories list it for either game. A name in `any/` can't also be in `gs/` or `dr/`.
 
 
 ## Uploads to the old server
@@ -52,7 +54,8 @@ repository per game, in the same format as EO's curated repositories, so it work
 
 ## Publishing a script
 
-1. Fork, branch, add or change `scripts/<game>/<name>.lic` (and `data/<game>/<name>/` if needed).
+1. Fork, branch, add or change `scripts/<game>/<name>.lic` (and `data/<game>/<name>/` if needed),
+   where `<game>` is `gs`, `dr` or `any`.
 2. Give the script a header. The fields the checks read, in a `=begin ... =end` block or leading `#` lines:
 
    ```

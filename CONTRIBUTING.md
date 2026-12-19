@@ -12,7 +12,14 @@ ruby -Ilib test/test_checks.rb        # the rules' own tests
 **Blocking** (the pull request cannot merge):
 
 - Only `scripts/<game>/*.lic`, `data/<game>/<script>/**` and `archive/<game>/*.lic` change, where
-  `<game>` is `gs` or `dr`. Changes to anything else are for the team.
+  `<game>` is `gs`, `dr` or `any` (both games). Changes to anything else are for the team.
+- **One name per game.** A script added to `scripts/` (by hand, by a move or by a server sync) can't
+  share its name, ignoring case, with a script the same game already sees: a name in `any/` can't
+  also be in `gs/` or `dr/`, and no folder holds two names that differ only by case ("names differ
+  only by case"). `gs/x` and `dr/x` may coexist. Moving a script unchanged from `gs/` or `dr/` (or
+  both) into `any/` is a move, like archiving, and keeps the script as it was. If two pull requests
+  that each passed still merge into a clash, the site keeps listing the script that was there first,
+  leaves the other out, and the publish run fails until one is archived.
 - A **new** script's name matches `^[a-z0-9][a-z0-9_-]*\.lic$`. Imported scripts keep the names they
   had, mixed case included, so that `;name` keeps working for the people who use them.
 - A **new** script has a header with `author`, `game` (`gs`, `dr` or `any`), `tags` and a `version`
