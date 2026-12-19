@@ -110,6 +110,28 @@ class TestChecks < Minitest::Test
     assert_includes blocking(f), :delete, "only moves into any/ are allowed this way"
   end
 
+  def test_a_partial_move_into_any_is_blocked_by_the_twin_left_behind
+    gs = "# gs drag\n"
+    f = C.run([{ path: "scripts/gs/drag.lic", status: "D", head: nil, base: gs },
+               { path: "scripts/any/drag.lic", status: "A", head: gs, base: nil }],
+              tree: %w[scripts/any/drag.lic scripts/dr/drag.lic])
+    assert_equal [:name], blocking(f), "the dr/ twin is a different script and stays"
+    f = C.run([{ path: "scripts/gs/drag.lic", status: "D", head: nil, base: gs },
+               { path: "scripts/dr/drag.lic", status: "D", head: nil, base: gs },
+               { path: "scripts/any/drag.lic", status: "A", head: gs, base: nil }],
+              tree: %w[scripts/any/drag.lic])
+    assert_empty f, "moving both identical copies is fine"
+  end
+
+  def test_a_sync_may_not_add_a_name_that_clashes_across_folders
+    f = C.run_sync([{ path: "scripts/dr/queen.lic", status: "A", head: "x", base: nil }], base_owners: {},
+                   tree: %w[scripts/any/queen.lic scripts/dr/queen.lic])
+    assert_equal [:name], blocking(f)
+    f = C.run_sync([{ path: "scripts/dr/queen.lic", status: "M", head: "x", base: "y" }], base_owners: {},
+                   tree: %w[scripts/any/queen.lic scripts/dr/queen.lic])
+    assert_empty f, "only additions are checked"
+  end
+
   def test_a_name_is_in_any_or_in_a_game_folder_not_both
     any = GOOD.sub("game: gs", "game: any")
     f = C.run([{ path: "scripts/any/thing.lic", status: "A", head: any, base: nil }],
@@ -175,6 +197,7 @@ class TestChecks < Minitest::Test
       "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    claimed: soon\n" => /claimed must be a date/,
       "scripts:\n  gs/foo.lic: alice\n" => /line 2: unexpected line "gs\/foo\.lic: alice"/,
       "scripts:\n  foo.lic:\n    owners: []\n" => /"foo\.lic" is not a game\/name\.lic key/,
+      "scripts:\n  both/foo.lic:\n    owners: []\n" => /"both\/foo\.lic" is not a game\/name\.lic key/,
       "script:\n  gs/foo.lic:\n    owners: []\n" => /unknown top-level key "script"/,
       "imported_from: {}\n" => /scripts: section is missing/
     }
@@ -183,7 +206,7 @@ class TestChecks < Minitest::Test
       assert_equal [:owners], blocking(f), text
       assert_match message, f.first.message, text
     end
-    ok = "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n    - bob-2\n    claimed: 2026-11-02\n    legacy_author: x\n    header_author: y\n  dr/bar.lic:\n    owners: []\n"
+    ok = "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n    - bob-2\n    claimed: 2026-11-02\n    legacy_author: x\n    header_author: y\n  dr/bar.lic:\n    owners: []\n  any/baz.lic:\n    owners: []\n"
     assert_empty run_checks({ path: "owners.yaml", status: "M", head: ok, base: base })
   end
 

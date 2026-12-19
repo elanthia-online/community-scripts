@@ -44,12 +44,12 @@ changed =
     end
   end
 
+tree = `git ls-tree -r --name-only #{opts[:head]} -- scripts`.lines(chomp: true)
 findings =
   if opts[:sync]
     owners = Community::Owners.parse(show(opts[:base], "owners.yaml"))
-    Community::Checks.run_sync(changed, base_owners: owners)
+    Community::Checks.run_sync(changed, base_owners: owners, tree: tree)
   else
-    tree = `git ls-tree -r --name-only #{opts[:head]} -- scripts`.lines(chomp: true)
     Community::Checks.run(changed, ruby: RbConfig.ruby, tree: tree)
   end
 blocking = findings.select(&:blocking?)

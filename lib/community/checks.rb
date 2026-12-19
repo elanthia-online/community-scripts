@@ -51,7 +51,7 @@ module Community
     # were already live for players, and most predate the header rules, so only
     # where they go and whose they are is checked, not their contents.
     # @return [Array<Finding>]
-    def run_sync(changed, base_owners: {})
+    def run_sync(changed, base_owners: {}, tree: nil)
       claimed = (base_owners || {}).fetch("scripts", {}).select { |_, e| Array(e && e["owners"]).any? }.keys.to_set
       changed.flat_map do |c|
         path = c[:path]
@@ -61,11 +61,11 @@ module Community
         end
 
         key = path.start_with?("data/") ? "#{m[1]}/#{m[2]}.lic" : "#{m[1]}/#{m[2]}"
-        if claimed.include?(key)
-          [Finding.new(path, :claimed, :block, "#{key} has an owner; a server sync only touches unclaimed scripts")]
-        else
-          []
-        end
+        f = []
+        f << Finding.new(path, :claimed, :block, "#{key} has an owner; a server sync only touches unclaimed scripts") if claimed.include?(key)
+        # The same one-name-per-game rule as any other new script
+        f.concat(name_findings(c, tree)) if tree && path.start_with?("scripts/") && c[:base].nil? && c[:head]
+        f
       end
     end
 
@@ -107,10 +107,9 @@ module Community
         case path
         when %r{\Ascripts/(gs|dr|any)/([^/]+)\z}
           # A script moved unchanged into any/ is not a new script: it keeps
-          # the header it had, like an archive move
-          next if moved.key?(path)
-
-          findings.concat(script_findings(c, ruby: ruby, archived: archived))
+          # the header it had, like an archive move. Its name is still
+          # checked: a twin left behind in gs/ or dr/ would clash with it.
+          findings.concat(script_findings(c, ruby: ruby, archived: archived)) unless moved.key?(path)
           findings.concat(name_findings(c, tree)) if tree && c[:base].nil? && c[:head]
         when %r{\Aarchive/(gs|dr|any)/([^/]+)\z}
           # Only archive_findings applies: an archived file must be the exact

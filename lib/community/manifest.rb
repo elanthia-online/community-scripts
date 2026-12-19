@@ -49,6 +49,12 @@ module Community
       %w[gs dr].each do |game|
         next unless File.directory?(File.join(root, "scripts", game)) || found["any"].any?
 
+        # One name per game: validate refuses a name in any/ and gs/ or dr/,
+        # but a site must never list two scripts under one name (they would
+        # also share one header file), so stop the build instead
+        dupes = (found[game] + found["any"]).group_by { |s| s[:name].downcase }.select { |_, v| v.size > 1 }
+        raise "#{game}: #{dupes.keys.sort.join(', ')} in both scripts/#{game}/ and scripts/any/" unless dupes.empty?
+
         headers_dir = File.join(out, game, "headers")
         FileUtils.mkdir_p(headers_dir)
         assets = (found[game] + found["any"]).map do |s|

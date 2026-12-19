@@ -38,6 +38,16 @@ class TestManifest < Minitest::Test
     end
   end
 
+  def test_a_name_in_any_and_a_game_folder_stops_the_build
+    Dir.mktmpdir do |root|
+      %w[dr any].each { |g| FileUtils.mkdir_p(File.join(root, "scripts", g)) }
+      File.write(File.join(root, "scripts", "dr", "drag.lic"), "# a\n")
+      File.write(File.join(root, "scripts", "any", "Drag.lic"), "# b\n")
+      e = assert_raises(RuntimeError) { Community::Manifest.build(root: root, out: File.join(root, "dist"), now: 5, tree_commit: "c" * 40) }
+      assert_match(/dr: drag\.lic in both scripts\/dr\/ and scripts\/any\//, e.message)
+    end
+  end
+
   # An old upload with a single-byte (Latin-1) author line reaches the build
   # through a server sync; the catalog must still build, the script unchanged
   def test_a_latin1_author_does_not_stop_the_build
