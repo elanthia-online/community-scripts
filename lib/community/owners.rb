@@ -13,7 +13,11 @@ module Community
 
     module_function
 
-    KEY_RE   = %r{\A(?:gs|dr)/[^/]+\.lic\z}
+    GAMES    = %w[gs dr].freeze
+    KEY_RE   = %r{\A(?:#{GAMES.join('|')})/[^/]+\.lic\z}
+    # A key as check_layout accepts it: plain or double-quoted, and only
+    # characters both readers treat the same (no escapes, quotes or " #")
+    KEY_LINE = %r{\A  ("?)((?:#{GAMES.join('|')})/[A-Za-z0-9_.+-]+\.lic)\1:\z}
     LOGIN_RE = /\A[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\z/
     TOP      = %w[scripts imported_from].freeze
     FIELDS   = %w[owners legacy_author header_author claimed].freeze
@@ -48,14 +52,19 @@ module Community
     # refused here rather than read differently there.
     FIELD_LINE = /\A    (#{FIELDS.join('|')}):(?: (.*))?\z/
     def check_layout(text)
+      # Psych breaks lines at these too; yaml.cjs splits on \n only
+      raise Invalid, "owners.yaml contains a Unicode line break (U+0085, U+2028 or U+2029)" if text.b.match?(/\xC2\x85|\xE2\x80[\xA8\xA9]/n)
+
+      started = false # "---" only before the first content line: one document
       section = nil
       in_list = false
       wrapped = false # a long author name continues on deeper lines
       current = nil
       text.each_line.with_index(1) do |raw, n|
         line = raw.chomp.sub(/\r\z/, "")
-        next if line.strip.empty? || line.lstrip.start_with?("#") || line == "---"
+        next if line.strip.empty? || line.lstrip.start_with?("#") || (line == "---" && !started)
 
+        started = true
         bad = ->(why) { raise Invalid, "owners.yaml line #{n}#{" (#{current})" if current}: #{why}; use the layout of the existing entries (owners: [alice] or a block list)" }
         if wrapped && line =~ /\A {6,}\S/
           next
@@ -65,9 +74,12 @@ module Community
           section = Regexp.last_match(1)
           bad.("unknown top-level key #{section.inspect} (expected scripts: or imported_from:)") unless TOP.include?(section)
           in_list = false
-        elsif section == "scripts" && line =~ /\A  ("?)([^\s?&*!{\[#"][^:"]*)\1:\z/
-          current = Regexp.last_match(2)
+        elsif section == "scripts" && (k = line.match(KEY_LINE))
+          current = k[2]
           in_list = false
+        elsif section == "scripts" && line =~ /\A  (\S.*):\z/
+          bad.("#{Regexp.last_match(1).inspect} is not a game/name.lic key (#{GAMES.map { |g| "#{g}/..." }.join(', ')}, " \
+               "plain or in double quotes, using only A-Z a-z 0-9 _ . + -)")
         elsif section == "scripts" && (m = line.match(FIELD_LINE))
           value = m[2].to_s.strip
           in_list = m[1] == "owners" && value.empty?

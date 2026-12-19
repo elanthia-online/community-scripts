@@ -311,7 +311,8 @@ test("automerge's reader agrees with validation on every owners.yaml layout it a
   const { forms } = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'owners-forms.json'), 'utf8'))
   for (const form of forms) {
     const got = automerge.owned(yaml.parse(form.text)?.scripts?.['gs/foo.lic'])
-    // validation refuses the explicit-key layout, so it never reaches main
-    if (form.valid || form.name !== 'explicit key') assert.strictEqual(got, form.owned, form.name)
+    // a refused layout never reaches main; where the reader can tell it's
+    // unreadable it also fails closed
+    if (form.valid || form.reader_fails_closed) assert.strictEqual(got, form.owned, form.name)
   }
 })

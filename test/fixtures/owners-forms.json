@@ -1,20 +1,140 @@
 {
-  "_comment": "owners.yaml layouts and whether gs/foo.lic counts as claimed. test_checks.rb checks Ruby's validation; automerge.test.cjs checks that automerge's reader agrees on every layout validation accepts.",
+  "_comment": "owners.yaml layouts and whether gs/foo.lic counts as claimed. test_checks.rb checks Ruby's validation; automerge.test.cjs checks that automerge's reader agrees on every layout validation accepts, and on refused ones where it can read them (reader_fails_closed).",
   "forms": [
-    { "name": "inline list", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [alice]\n" },
-    { "name": "inline, quoted", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [\"alice\", 'bob']\n" },
-    { "name": "inline, comment", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [alice] # verified\n" },
-    { "name": "block list", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n" },
-    { "name": "block list, indented", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners:\n      - alice\n" },
-    { "name": "block list with a date", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n    claimed: 2026-11-02\n" },
-    { "name": "quoted key", "valid": true, "owned": true, "text": "scripts:\n  \"gs/foo.lic\":\n    owners: [alice]\n" },
-    { "name": "CRLF", "valid": true, "owned": true, "text": "scripts:\r\n  gs/foo.lic:\r\n    owners: [alice]\r\n" },
-    { "name": "empty list", "valid": true, "owned": false, "text": "scripts:\n  gs/foo.lic:\n    owners: []\n" },
-    { "name": "no owners field", "valid": true, "owned": false, "text": "scripts:\n  gs/foo.lic:\n    legacy_author: someone\n" },
-    { "name": "wrapped author", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    header_author: A very long name (with notes), and\n      more after the wrap\n" },
-    { "name": "flow mapping entry", "valid": false, "owned": true, "text": "scripts:\n  gs/foo.lic: {owners: [alice]}\n" },
-    { "name": "list over several lines", "valid": false, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [\n      alice\n    ]\n" },
-    { "name": "explicit key", "valid": false, "owned": true, "text": "scripts:\n  ? gs/foo.lic\n  : owners: [alice]\n" },
-    { "name": "tagged list", "valid": false, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: !!seq [alice]\n" }
+    {
+      "name": "inline list",
+      "valid": true,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic:\n    owners: [alice]\n"
+    },
+    {
+      "name": "inline, quoted",
+      "valid": true,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic:\n    owners: [\"alice\", 'bob']\n"
+    },
+    {
+      "name": "inline, comment",
+      "valid": true,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic:\n    owners: [alice] # verified\n"
+    },
+    {
+      "name": "block list",
+      "valid": true,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n"
+    },
+    {
+      "name": "block list, indented",
+      "valid": true,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic:\n    owners:\n      - alice\n"
+    },
+    {
+      "name": "block list with a date",
+      "valid": true,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n    claimed: 2026-11-02\n"
+    },
+    {
+      "name": "quoted key",
+      "valid": true,
+      "owned": true,
+      "text": "scripts:\n  \"gs/foo.lic\":\n    owners: [alice]\n"
+    },
+    {
+      "name": "CRLF",
+      "valid": true,
+      "owned": true,
+      "text": "scripts:\r\n  gs/foo.lic:\r\n    owners: [alice]\r\n"
+    },
+    {
+      "name": "empty list",
+      "valid": true,
+      "owned": false,
+      "text": "scripts:\n  gs/foo.lic:\n    owners: []\n"
+    },
+    {
+      "name": "no owners field",
+      "valid": true,
+      "owned": false,
+      "text": "scripts:\n  gs/foo.lic:\n    legacy_author: someone\n"
+    },
+    {
+      "name": "wrapped author",
+      "valid": true,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    header_author: A very long name (with notes), and\n      more after the wrap\n"
+    },
+    {
+      "name": "flow mapping entry",
+      "valid": false,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic: {owners: [alice]}\n",
+      "reader_fails_closed": true
+    },
+    {
+      "name": "list over several lines",
+      "valid": false,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic:\n    owners: [\n      alice\n    ]\n",
+      "reader_fails_closed": true
+    },
+    {
+      "name": "explicit key",
+      "valid": false,
+      "owned": true,
+      "text": "scripts:\n  ? gs/foo.lic\n  : owners: [alice]\n",
+      "reader_fails_closed": false
+    },
+    {
+      "name": "tagged list",
+      "valid": false,
+      "owned": true,
+      "text": "scripts:\n  gs/foo.lic:\n    owners: !!seq [alice]\n",
+      "reader_fails_closed": true
+    },
+    {
+      "name": "single-quoted key",
+      "valid": false,
+      "owned": true,
+      "reader_fails_closed": false,
+      "text": "scripts:\n  'gs/foo.lic':\n    owners: [alice]\n"
+    },
+    {
+      "name": "escape in a quoted key",
+      "valid": false,
+      "owned": true,
+      "reader_fails_closed": false,
+      "text": "scripts:\n  \"gs/fo\\x6f.lic\":\n    owners: [alice]\n"
+    },
+    {
+      "name": "second document",
+      "valid": false,
+      "owned": true,
+      "reader_fails_closed": false,
+      "text": "scripts:\n  gs/foo.lic:\n    owners: [alice]\n---\nscripts:\n  gs/foo.lic:\n    owners: []\n"
+    },
+    {
+      "name": "Unicode line break in a value",
+      "valid": false,
+      "owned": true,
+      "reader_fails_closed": false,
+      "text": "scripts:\n  gs/foo.lic:\n    legacy_author: x\u2028    owners: [alice]\n"
+    },
+    {
+      "name": "comment marker in a quoted key",
+      "valid": false,
+      "owned": true,
+      "reader_fails_closed": false,
+      "text": "scripts:\n  \"gs/foo #x.lic\":\n    owners: [alice]\n"
+    },
+    {
+      "name": "document start at the top",
+      "valid": true,
+      "owned": true,
+      "text": "---\nscripts:\n  gs/foo.lic:\n    owners: [alice]\n"
+    }
   ]
 }
