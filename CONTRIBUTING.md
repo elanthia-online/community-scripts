@@ -45,9 +45,10 @@ Conventional Commits, with the script as the scope and the new version first in 
 
 `owners.yaml` says who may publish each script. The `@elanthia-online/community-scripts-reviewers` team edits it; pull requests that touch it are never
 merged automatically. To claim a script you wrote on the old server, open an issue with the
-"Claim a script" template. Verification is by whatever the team can check: the author name in the
-header, a character or Discord name the author has used publicly, a known third-party copy of the
-script, or a recent change only the author could know. Ownership can also be transferred or shared.
+"Claim a script" template. Verification is by whatever the team can check: the account the script
+was uploaded under (`legacy_author` in `owners.yaml`) and the author name in its header
+(`header_author`, when different), a character or Discord name the author has used publicly, a known
+third-party copy of the script, or a recent change only the author could know. Ownership can also be transferred or shared.
 
 ## Removing a script
 
