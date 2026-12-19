@@ -56,7 +56,6 @@ These look only at lines the change adds, so long-standing code never trips them
 - `require` of a gem outside Ruby's standard library.
 - Lines over 1000 characters.
 - Rewriting 80% or more of a script (over 20 lines) in one change.
-- Deleting an archived script.
 
 RuboCop is not run. Community scripts come in many styles, and lint should not stand between an
 author and publishing.
