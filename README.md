@@ -27,7 +27,9 @@ game you are logged in to.
 
 While the old repository server still takes uploads, `elanthia-online/lich_repo_mirror` (private)
 copies them here every three hours as a pull request from `eo-review-bot` on a `sync/` branch:
-updates and new scripts go to `scripts/`, and scripts deleted from the server move to `archive/`.
+updates and new uploads go to `scripts/`. A script from the original import moves to `archive/` when
+the server stops listing it; a script first uploaded after the import is not archived automatically
+when it leaves the server, and a maintainer archives it if it should go.
 Only scripts nobody has claimed are touched; a claimed script is updated by its owner here. The
 bot merges these PRs itself once `validate` passes. `validate` only checks their paths and
 ownership, because what authors uploaded to the server was already live for players and most of

@@ -80,18 +80,22 @@ module Community
           findings << Finding.new(path, :path, :block, "only scripts/<game>/*.lic, data/<game>/<script>/**, archive/<game>/*.lic and the repository's own files may change")
           next
         end
-        next if c[:status] == "D" && !SCRIPT_DIRS.any? { |d| path.start_with?("#{d}/") }
-
         # A claim edit must leave owners.yaml readable by every tool, or the
-        # next sync, CODEOWNERS run and site build would stop on it
-        if path == "owners.yaml" && c[:head]
+        # next sync, CODEOWNERS run and site build would stop on it. Deleting
+        # or emptying it would drop every claim at once.
+        if path == "owners.yaml"
           begin
-            Owners.parse(c[:head])
+            if c[:base] && (c[:head].nil? || Owners.parse(c[:head]).empty?)
+              findings << Finding.new(path, :owners, :block, "owners.yaml can't be deleted or emptied; it holds every claim")
+            elsif c[:head]
+              Owners.parse(c[:head])
+            end
           rescue Owners::Invalid => e
             findings << Finding.new(path, :owners, :block, e.message)
           end
           next
         end
+        next if c[:status] == "D" && !SCRIPT_DIRS.any? { |d| path.start_with?("#{d}/") }
 
         case path
         when %r{\Ascripts/(gs|dr)/([^/]+)\z}

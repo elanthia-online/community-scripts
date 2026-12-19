@@ -70,8 +70,10 @@ async function run ({ files = ['scripts/gs/foo.lic'], author = 'alice', phase2 =
 }
 const err = (status, message) => Object.assign(new Error(message), { status })
 
+const BOT_COMMIT = { sha: 'abc1234', author: { login: 'eo-review-bot[bot]' }, committer: { login: 'eo-review-bot[bot]' } }
+
 // A sync PR: opened by the bot from its own sync/ branch
-async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'], conclusion = 'success', merge = [], comments = [], owners = OWNERS }) {
+async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'], conclusion = 'success', merge = [], comments = [], owners = OWNERS, mainOwners = [], commits = [BOT_COMMIT] }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-'))
   fs.writeFileSync(path.join(dir, 'pr-number'), '8')
   const cwd = process.cwd()
@@ -82,11 +84,15 @@ async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'
   const github = {
     rest: {
       pulls: {
-        get: async () => ({ data: { number: 8, node_id: 'N', title: 'sync: server uploads', head: { sha: 's', ref: 'sync/2026-12-19', repo: { full_name: 'o/r' } }, user: { login: 'eo-review-bot[bot]' } } }),
+        get: async () => ({ data: { number: 8, node_id: 'N', title: 'sync: server uploads', base: { ref: 'main' }, head: { sha: 's', ref: 'sync/2026-12-19', repo: { full_name: 'o/r' } }, user: { login: 'eo-review-bot[bot]' } } }),
         listFiles: 'listFiles',
+        listCommits: 'listCommits',
         createReview: async () => { calls.push('approve'); return { data: { id: 1 } } },
         merge: async () => { const r = merge.shift(); if (r) { calls.push('merge:fail'); throw r } calls.push('merge') }
       },
+      // main's owners.yaml at each merge attempt: the next of mainOwners, or
+      // the same file the run checked out
+      repos: { getContent: async () => { calls.push('recheck'); return { data: { encoding: 'base64', content: Buffer.from(mainOwners.length ? mainOwners.shift() : owners).toString('base64') } } } },
       issues: {
         addLabels: async () => {},
         removeLabel: async () => {},
@@ -95,7 +101,7 @@ async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'
         updateComment: async (a) => calls.push(['update', a.comment_id, a.body])
       }
     },
-    paginate: async (fn) => fn === 'listFiles' ? files.map(f => typeof f === 'string' ? { filename: f } : f) : comments,
+    paginate: async (fn) => fn === 'listFiles' ? files.map(f => typeof f === 'string' ? { filename: f } : f) : fn === 'listCommits' ? commits : comments,
     graphql: async (q) => { calls.push(q.includes('enablePullRequestAutoMerge') ? 'enable' : 'graphql') }
   }
   const core = { info () {}, warning () {}, setFailed (m) { calls.push(`setFailed:${m}`) } }
@@ -212,7 +218,7 @@ test('a server sync that touches a claimed script, or failed validate, is not me
 })
 
 test("a sync/ branch opened by anyone but the bot, or from a fork, is an ordinary PR", () => {
-  const base = { me: 'eo-review-bot[bot]', owner: 'o', repo: 'r', files: [], owners: {}, validateConclusion: 'success' }
+  const base = { me: 'eo-review-bot[bot]', owner: 'o', repo: 'r', files: [], owners: {}, validateConclusion: 'success', commits: [BOT_COMMIT] }
   const pr = (login, full) => ({ user: { login }, head: { ref: 'sync/x', repo: { full_name: full } } })
   assert.strictEqual(automerge.decideSync({ ...base, pr: pr('alice', 'o/r') }).sync, false)
   assert.strictEqual(automerge.decideSync({ ...base, pr: pr('eo-review-bot[bot]', 'alice/r') }).sync, false)
@@ -271,4 +277,31 @@ test('a sync merged after an earlier refusal updates the status comment; a first
   assert.ok(!later.calls.some(c => String(c).startsWith('setFailed:')))
   const first = await runSync({})
   assert.strictEqual(comment(first.calls), undefined)
+})
+
+test('a claim landing on main while a sync waits to merge stops the merge', async () => {
+  const claimed = 'scripts:\n  gs/other.lic:\n    owners: [bob]\n'
+  // first attempt: GitHub not ready; before the retry, the claim is on main
+  const { calls } = await runSync({ merge: [err(405, 'not mergeable yet')], mainOwners: [OWNERS, claimed] })
+  assert.deepStrictEqual(calls.filter(c => /^(merge|recheck)/.test(c)), ['recheck', 'merge:fail', 'recheck'])
+  assert.ok(calls.some(c => /^setFailed:.*gs\/other\.lic has an owner/.test(String(c))))
+  assert.match(comment(calls)[1], /gs\/other\.lic has an owner \(claimed on main after this sync was checked\)/)
+})
+
+test('an unrelated change to main between attempts still merges', async () => {
+  const other = 'scripts:\n  gs/foo.lic:\n    owners: [alice]\n  gs/zzz.lic:\n    owners: [carol]\n'
+  const { calls } = await runSync({ merge: [err(405, 'not mergeable yet')], mainOwners: [OWNERS, other] })
+  assert.deepStrictEqual(calls.filter(c => /^(merge|recheck)/.test(c)), ['recheck', 'merge:fail', 'recheck', 'merge'])
+})
+
+test("a sync with a commit that isn't the bot's own gets a normal review", async () => {
+  const pushed = { sha: 'def5678', author: { login: 'mallory' }, committer: { login: 'mallory' } }
+  const spoofed = { sha: 'fed8765', author: { login: 'eo-review-bot[bot]' }, committer: { login: 'mallory' } }
+  for (const extra of [pushed, spoofed]) {
+    const { calls } = await runSync({ commits: [BOT_COMMIT, extra] })
+    assert.ok(!calls.includes('merge'))
+    assert.match(comment(calls)[1], /commit (def5678|fed8765) is not eo-review-bot\[bot\]'s own/)
+  }
+  const none = await runSync({ commits: [] })
+  assert.ok(!none.calls.includes('merge'))
 })

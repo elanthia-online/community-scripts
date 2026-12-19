@@ -121,6 +121,36 @@ class TestChecks < Minitest::Test
     assert_equal [:owners], blocking(f)
   end
 
+  # Shapes that parse as YAML but that a downstream reader (automerge,
+  # CODEOWNERS, the manifest, the mirror's sync) would trip on
+  def test_owners_yaml_entries_are_checked_and_the_message_names_the_entry
+    base = "scripts:\n  gs/foo.lic:\n    owners: []\n"
+    bad = {
+      "scripts:\n  gs/foo.lic:\n    owners: alice\n" => /gs\/foo\.lic: owners must be a list/,
+      "scripts:\n  gs/foo.lic:\n    owners: [alice]\n  claimed: 2026-11-02\n" => /"claimed" is not a game\/name\.lic key/,
+      "scripts:\n  gs/foo.lic:\n    owner: [alice]\n" => /gs\/foo\.lic: unknown field "owner"/,
+      "scripts:\n  gs/foo.lic:\n    owners: [\"not a login\"]\n" => /owners must be a list of GitHub logins/,
+      "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    claimed: soon\n" => /claimed must be a date/,
+      "scripts:\n  gs/foo.lic: alice\n" => /gs\/foo\.lic: must be a mapping/,
+      "scripts:\n  foo.lic:\n    owners: []\n" => /"foo\.lic" is not a game\/name\.lic key/,
+      "script:\n  gs/foo.lic:\n    owners: []\n" => /unknown top-level key "script"/,
+      "imported_from: {}\n" => /scripts: section is missing/
+    }
+    bad.each do |text, message|
+      f = run_checks({ path: "owners.yaml", status: "M", head: text, base: base })
+      assert_equal [:owners], blocking(f), text
+      assert_match message, f.first.message, text
+    end
+    ok = "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n    - bob-2\n    claimed: 2026-11-02\n    legacy_author: x\n    header_author: y\n  dr/bar.lic:\n    owners: []\n"
+    assert_empty run_checks({ path: "owners.yaml", status: "M", head: ok, base: base })
+  end
+
+  def test_owners_yaml_cannot_be_deleted_or_emptied
+    base = "scripts:\n  gs/foo.lic:\n    owners: [alice]\n"
+    assert_equal [:owners], blocking(run_checks({ path: "owners.yaml", status: "D", head: nil, base: base }))
+    assert_equal [:owners], blocking(run_checks({ path: "owners.yaml", status: "M", head: "", base: base }))
+  end
+
   def test_archive_requires_exact_copy
     f = run_checks({ path: "archive/gs/thing.lic", status: "A", head: GOOD, base: nil })
     assert_includes blocking(f), :archive
