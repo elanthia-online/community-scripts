@@ -63,6 +63,7 @@ module Community
         key = path.start_with?("data/") ? "#{m[1]}/#{m[2]}.lic" : "#{m[1]}/#{m[2]}"
         f = []
         f << Finding.new(path, :claimed, :block, "#{key} has an owner; a server sync only touches unclaimed scripts") if claimed.include?(key)
+        f.concat(sync_archive_findings(c, changed))
         # The same one-name-per-game rule as any other new script
         f.concat(name_findings(c, tree)) if tree && path.start_with?("scripts/") && c[:base].nil? && c[:head]
         f
@@ -100,6 +101,12 @@ module Community
           rescue Owners::Invalid => e
             findings << Finding.new(path, :owners, :block, e.message)
           end
+          next
+        end
+        # Scripts leave scripts/ only by moving to archive/; an archived one is
+        # removed only by the team, on request, so its deletion is reviewed
+        if c[:status] == "D" && ARCHIVE_DIRS.any? { |d| path.start_with?("#{d}/") }
+          findings << Finding.new(path, :archive_delete, :flag, "deletes an archived script; the team removes archived scripts on request")
           next
         end
         next if c[:status] == "D" && !SCRIPT_DIRS.any? { |d| path.start_with?("#{d}/") }
@@ -235,6 +242,23 @@ module Community
 
       why = clash.split("/")[1] == game ? "names differ only by case" : "a name is either in any/ (both games) or in gs/ and dr/, not both"
       [Finding.new(c[:path], :name, :block, "#{clash} already exists; #{why}")]
+    end
+
+    # What a sync may do with archive/: add a script there (one it moves out
+    # of scripts/, unchanged, or one never published), never edit or delete
+    # one; and a script leaves scripts/ only by that move.
+    def sync_archive_findings(c, changed)
+      path = c[:path]
+      if path.start_with?("archive/")
+        return [Finding.new(path, :archive, :block, "a server sync never deletes an archived script")] if c[:status] == "D"
+        return [Finding.new(path, :archive, :block, "a server sync never changes an archived script")] if c[:base]
+      elsif path.start_with?("scripts/") && c[:status] == "D"
+        moved = changed.find { |x| x[:path] == path.sub(%r{\Ascripts/}, "archive/") }
+        unless moved && moved[:base].nil? && moved[:head] == c[:base]
+          return [Finding.new(path, :delete, :block, "a server sync removes a script only by moving it unchanged to archive/")]
+        end
+      end
+      []
     end
 
     # A move to archive/ must keep the script's contents and its source must go.

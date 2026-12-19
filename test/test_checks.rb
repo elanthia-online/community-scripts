@@ -174,8 +174,31 @@ class TestChecks < Minitest::Test
     owners = { "scripts" => { "gs/mine.lic" => { "owners" => ["alice"] }, "gs/free.lic" => { "owners" => [] } } }
     f = C.run_sync([{ path: "scripts/gs/free.lic", status: "M", head: old, base: "x" },
                     { path: "archive/gs/new.lic", status: "A", head: old, base: nil },
-                    { path: "scripts/gs/Gone.lic", status: "D", head: nil, base: old }], base_owners: owners)
+                    { path: "scripts/gs/Gone.lic", status: "D", head: nil, base: old },
+                    { path: "archive/gs/Gone.lic", status: "A", head: old, base: nil }], base_owners: owners)
     assert_empty f
+  end
+
+  # A sync adds to archive/ (a script it moves there unchanged, or one never
+  # published) but never edits or deletes an archived script, and removes a
+  # script from scripts/ only by that move
+  def test_a_sync_only_moves_scripts_into_archive
+    old = "# x\n"
+    bad = [
+      [{ path: "scripts/gs/a.lic", status: "D", head: nil, base: old }],
+      [{ path: "scripts/gs/a.lic", status: "D", head: nil, base: old }, { path: "archive/gs/a.lic", status: "A", head: "# changed\n", base: nil }],
+      [{ path: "archive/gs/a.lic", status: "D", head: nil, base: old }],
+      [{ path: "archive/gs/a.lic", status: "M", head: "# new\n", base: old }]
+    ]
+    bad.each { |change| refute_empty blocking(C.run_sync(change, base_owners: {})), change.inspect }
+  end
+
+  # An archived script is removed only by the team, on request: an owner's
+  # PR deleting one is flagged for review rather than auto-merged
+  def test_deleting_an_archived_script_is_flagged_for_review
+    f = run_checks({ path: "archive/gs/cartographer.lic", status: "D", head: nil, base: "x" })
+    assert_equal [:archive_delete], flags(f)
+    assert_empty blocking(f)
   end
 
   def test_sync_blocks_claimed_scripts_and_other_paths
