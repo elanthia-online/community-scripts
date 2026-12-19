@@ -14,10 +14,15 @@ body:
   - type: input
     id: legacy
     attributes:
-      label: Author name on the old repository
-      description: The name you uploaded under (the header's author line, if it has one).
+      label: Account you uploaded under on the old repository
+      description: The old repository account the script was uploaded with. owners.yaml lists it as legacy_author ("nobody" when the old server no longer listed the script).
     validations:
       required: true
+  - type: input
+    id: header
+    attributes:
+      label: Author name in the script's header, if different (optional)
+      description: The name on the script's author line, when it isn't the upload account. owners.yaml keeps it as header_author.
   - type: textarea
     id: proof
     attributes:
