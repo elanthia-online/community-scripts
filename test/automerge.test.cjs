@@ -71,12 +71,12 @@ async function run ({ files = ['scripts/gs/foo.lic'], author = 'alice', phase2 =
 const err = (status, message) => Object.assign(new Error(message), { status })
 
 // A sync PR: opened by the bot from its own sync/ branch
-async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'], conclusion = 'success', merge = [], comments = [] }) {
+async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'], conclusion = 'success', merge = [], comments = [], owners = OWNERS }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-'))
   fs.writeFileSync(path.join(dir, 'pr-number'), '8')
   const cwd = process.cwd()
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-main-'))
-  fs.writeFileSync(path.join(work, 'owners.yaml'), OWNERS)
+  fs.writeFileSync(path.join(work, 'owners.yaml'), owners)
   process.chdir(work)
   const calls = []
   const github = {
@@ -95,7 +95,7 @@ async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'
         updateComment: async (a) => calls.push(['update', a.comment_id, a.body])
       }
     },
-    paginate: async (fn) => fn === 'listFiles' ? files.map(f => ({ filename: f })) : comments,
+    paginate: async (fn) => fn === 'listFiles' ? files.map(f => typeof f === 'string' ? { filename: f } : f) : comments,
     graphql: async (q) => { calls.push(q.includes('enablePullRequestAutoMerge') ? 'enable' : 'graphql') }
   }
   const core = { info () {}, warning () {}, setFailed (m) { calls.push(`setFailed:${m}`) } }
@@ -238,4 +238,37 @@ test("a refused sync updates the bot's one status comment instead of adding anot
   const mine = { id: 5, user: { login: 'eo-review-bot[bot]' }, body: '<!-- community-scripts-automerge -->\nold' }
   const { calls } = await runSync({ files: ['scripts/gs/foo.lic'], comments: [mine] })
   assert.deepStrictEqual(comment(calls).slice(0, 2), ['update', 5])
+})
+
+test('a sync is refused for a claim written as a block list, which yaml.cjs reads as {}', async () => {
+  const { calls } = await runSync({ files: ['scripts/gs/foo.lic'], owners: 'scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n' })
+  assert.ok(!calls.includes('merge'))
+  assert.match(comment(calls)[1], /gs\/foo\.lic has an owner/)
+  assert.strictEqual(automerge.owned({ owners: [] }), false)
+  assert.strictEqual(automerge.owned({}), false)
+  assert.strictEqual(automerge.owned(undefined), false)
+  assert.strictEqual(automerge.owned({ owners: null }), true, 'unreadable counts as owned')
+})
+
+test('a sync renaming a claimed script is refused under its old name', async () => {
+  const { calls } = await runSync({ files: [{ filename: 'scripts/gs/newname.lic', previous_filename: 'scripts/gs/foo.lic' }] })
+  assert.ok(!calls.includes('merge'))
+  assert.match(comment(calls)[1], /gs\/foo\.lic has an owner/)
+})
+
+test('a refused sync fails the run, so it is not only a comment', async () => {
+  const { calls } = await runSync({ files: ['scripts/gs/foo.lic'] })
+  assert.ok(calls.some(c => /^setFailed:.*gs\/foo\.lic has an owner/.test(String(c))))
+  assert.match(comment(calls)[1], /opens no new sync while this PR is open/)
+})
+
+test('a sync merged after an earlier refusal updates the status comment; a first-try merge posts none', async () => {
+  const mine = { id: 5, user: { login: 'eo-review-bot[bot]' }, body: '<!-- community-scripts-automerge -->\nNot merged' }
+  const later = await runSync({ comments: [mine] })
+  assert.ok(later.calls.includes('merge'))
+  assert.deepStrictEqual(comment(later.calls).slice(0, 2), ['update', 5])
+  assert.match(comment(later.calls)[2], /Merged by eo-review-bot\[bot\]/)
+  assert.ok(!later.calls.some(c => String(c).startsWith('setFailed:')))
+  const first = await runSync({})
+  assert.strictEqual(comment(first.calls), undefined)
 })

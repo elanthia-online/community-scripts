@@ -31,7 +31,9 @@ updates and new scripts go to `scripts/`, and scripts deleted from the server mo
 Only scripts nobody has claimed are touched; a claimed script is updated by its owner here. The
 bot merges these PRs itself once `validate` passes. `validate` only checks their paths and
 ownership, because what authors uploaded to the server was already live for players and most of
-it predates this repository's header rules.
+it predates this repository's header rules. A sync it refuses (one that touches a claimed script,
+or fails `validate`) gets a red check and a comment saying why; no new sync is opened until that PR
+is merged or closed.
 
 ## Installing scripts
 
