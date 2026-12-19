@@ -246,7 +246,7 @@ test("a refused sync updates the bot's one status comment instead of adding anot
   assert.deepStrictEqual(comment(calls).slice(0, 2), ['update', 5])
 })
 
-test('a sync is refused for a claim written as a block list, which yaml.cjs reads as {}', async () => {
+test('a sync is refused for a claim written as a block list, as Ruby\'s to_yaml writes it', async () => {
   const { calls } = await runSync({ files: ['scripts/gs/foo.lic'], owners: 'scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n' })
   assert.ok(!calls.includes('merge'))
   assert.match(comment(calls)[1], /gs\/foo\.lic has an owner/)

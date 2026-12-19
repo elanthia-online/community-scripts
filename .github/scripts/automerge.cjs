@@ -128,8 +128,8 @@ async function reviewDecision ({ github, owner, repo, pr }) {
 
 // Whether an owners.yaml entry is claimed. Fails closed: anything but a
 // missing entry, a missing `owners` or an empty list counts as owned, so an
-// `owners:` this parser can't read (yaml.cjs reads inline lists only; Ruby's
-// to_yaml writes block lists) still keeps a sync away from the script.
+// `owners:` this parser can't read (a {flow} mapping, or an `owners:` with no
+// items, which yaml.cjs reads as {}) still keeps a sync away from the script.
 function owned (entry) {
   if (entry === undefined || entry === null) return false
   // An entry the reader got as text (a {flow} mapping, say) is unreadable
