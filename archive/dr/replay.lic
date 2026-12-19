@@ -1,0 +1,180 @@
+
+=begin
+
+ A bard script that will replay your enchante as long as you do not manually stop it or it ends in RT
+
+=end
+
+main:
+match "CRY", "Since you've reached the end of the song, you stop performing the Eillie"
+match "LILT", "Since you've reached the end of the song, you stop performing the Hodierna"
+match "FAE", "Since you've reached the end of the song, you stop performing the Faenella"
+match "RAGE", "Since you've reached the end of the song, you stop performing the Rage"
+match "CARE", "Since you've reached the end of the song, you stop performing the Caress"
+match "MISDIRECTION",  "Since you've reached the end of the song, you stop performing the Misdirect"
+match "NEXUS", "Since you've reached the end of the song, you stop performing the Nexus"
+match "ABAN", "Since you've reached the end of the song, you stop performing the Abandoned"
+match "BALM", "Since you've reached the end of the song, you stop performing the Albreda"
+match "MADM", "Since you've reached the end of the song, you stop performing the Chorus"
+match "AURA", "Since you've reached the end of the song, you stop performing the Aura"
+match "TEAR", "Since you've reached the end of the song, you stop performing the Naming"
+match "DEMA", "Since you've reached the end of the song, you stop performing the Desert"
+match "MERE", "Since you've reached the end of the song, you stop performing the Merelew"
+match "DMRS", "Since you've reached the end of the song, you stop performing the Demrris' Resol"
+match "SANC", "Since you've reached the end of the song, you stop performing the Sanct"
+match "NAGA", "Since you've reached the end of the song, you stop performing the Naga"
+match "SIRE", "Since you've reached the end of the song, you stop performing the Call"
+match "DALU", "Since you've reached the end of the song, you stop performing the Damrris' Lull"
+match "RESO", "Since you've reached the end of the song, you stop performing the Resonance"
+match "REPR", "Since you've reached the end of the song, you stop performing the Redeemer"
+match "PYRE", "Since you've reached the end of the song, you stop performing the Phoenix"
+match "DRUM", "Since you've reached the end of the song, you stop performing the Drums"
+match "AEWO", "Since you've reached the end of the song, you stop performing the Aether"
+match "EYE", "Since you've reached the end of the song, you stop performing the Eye"
+match "JOY", "Since you've reached the end of the song, you stop performing the Glythtide"
+match "HARMONY", "Since you've reached the end of the song, you stop performing the Harmony"
+
+matchwait
+
+CRY:
+waitrt?
+fput "sing cry"
+goto "main"
+
+LILT:
+waitrt?
+fput "play lilt"
+fput "sing lilt"
+goto "main"
+
+FAE:
+waitrt?
+fput "chant fae"
+goto "main"
+
+RAGE:
+waitrt?
+fput "chant rage"
+goto "main"
+
+CARE:
+waitrt?
+fput "play care"
+fput "chant care"
+goto "main"
+
+MISDIRECTION:
+waitrt?
+fput "play misdirection"
+fput "sing misdirection"
+goto "main"
+
+NEXUS:
+waitrt?
+fput "play nexus"
+goto "main"
+
+ABAN:
+waitrt?
+fput "play aban"
+fput "sing aban"
+goto "main"
+
+BALM:
+waitrt?
+fput "sing balm"
+goto "main"
+
+MADM:
+waitrt?
+fput "sing madm"
+goto "main"
+
+AURA:
+waitrt?
+fput "play aura"
+fput "chant aura"
+goto "main"
+
+TEAR:
+waitrt?
+fput "sing tear"
+goto "main"
+
+DEMA:
+waitrt?
+fput "play dema"
+fput "chant dema"
+goto "main"
+
+MERE:
+waitrt?
+fput "sing mere"
+goto "main"
+
+DMRS:
+fput "*** DMRS finished -- Play something else ***"
+goto "main"
+
+SANC:
+waitrt?
+fput "play sanc"
+goto "main"
+
+NAGA:
+waitrt?
+fput "play naga"
+goto "main"
+
+SIRE:
+waitrt?
+fput "play sire"
+fput "sing sire"
+goto "main"
+
+DALU:
+waitrt?
+fput "play dalu"
+goto "main"
+
+RESO:
+waitrt?
+fput "sing reso"
+goto "main"
+
+REPR:
+waitrt?
+fput "chant repr"
+goto "main"
+
+PYRE:
+waitrt?
+fput "play pyre"
+fput "chant pyre"
+goto "main"
+
+DRUM:
+waitrt?
+fput "play drum"
+goto "main"
+
+AEWO:
+waitrt?
+fput "play aewo"
+fput "sing aewo"
+goto "main"
+
+EYE:
+waitrt?
+fput "sing eye"
+goto "main"
+
+JOY:
+waitrt?
+fput "sing joy"
+goto "main"
+
+HARMONY:
+waitrt?
+fput "sing harmony"
+goto "main"

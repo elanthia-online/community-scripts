@@ -1,0 +1,81 @@
+=begin
+    LesserSummoning.lic - Cast Lesser Summoning (707) without tripping its internal cooldown
+
+    Each cast waits until 3 seconds plus a small buffer have passed since the
+    last one. The last cast time is shared through Vars, so several scripts or
+    hotkeys calling it at once don't waste casts on "too soon" failures.
+
+    Examples:
+      ;LesserSummoning                cast 707 with no target
+      ;LesserSummoning kobold         cast 707 at a kobold
+      ;LesserSummoning help           usage and throttle settings
+
+        author: Kaetel
+          name: LesserSummoning
+          tags: sorcerer, spells, 707
+          game: gs
+      required: Lich > 5.7.0
+       version: 1.0.0
+
+    Version Control:
+        v1.0.0   (2026-11-06)
+            - initial release
+=end
+
+module LesserSummoningThrottle
+  LESSER_SUMMONING = Spell[707]
+
+  # Settings saved under the script's old name (MinorSummon)
+  if (Vars.lesser_summoning_throttle_buffer.nil? && !Vars.minor_summon_throttle_buffer.nil?)
+    Vars.lesser_summoning_throttle_buffer = Vars.minor_summon_throttle_buffer
+    Vars.minor_summon_throttle_buffer = nil
+  end
+  Vars.minor_summon_throttle_last_cast = nil
+
+  def self.buffer
+    Vars.lesser_summoning_throttle_buffer || 0.25
+  end
+
+  def self.ready?
+    return true if Vars.lesser_summoning_throttle_last_cast.nil?
+    return true if Time.now - Vars.lesser_summoning_throttle_last_cast > (3 + buffer)
+
+    false
+  end
+
+  def self.cast(target = nil)
+    raise "Lesser Summoning (707) is not known" unless LESSER_SUMMONING.known?
+
+    wait_until { ready? }
+
+    Vars.lesser_summoning_throttle_last_cast = Time.now
+    target.nil? ? 
+      LESSER_SUMMONING.force_incant() : 
+      LESSER_SUMMONING.cast(target)
+  end
+
+  def self.showHelp
+    [
+      'Casts Lesser Summoning (707), waiting until 3 seconds plus a buffer have passed since the last cast',
+      '',
+      'Usage:',
+      "  ;#{Script.current.name}              cast 707 with no target",
+      "  ;#{Script.current.name} <target>     cast 707 at <target>",
+      "  ;#{Script.current.name} help         show this help",
+      '',
+      'Current buffer:',
+      "   #{Vars.lesser_summoning_throttle_buffer.nil? ? '(default) 0.25' : buffer} seconds",
+      '',
+      'If casts still fail as too soon (lag), or you want them closer together, set Vars.lesser_summoning_throttle_buffer:',
+      '  ;eq echo Vars.lesser_summoning_throttle_buffer = 1.0     # 4 seconds between casts',
+      '  ;eq echo Vars.lesser_summoning_throttle_buffer = 0.25    # 3.25 seconds between casts',
+      '  ;eq echo Vars.lesser_summoning_throttle_buffer = nil     # back to the default',
+    ].each { |help| Lich::Messaging.msg('info', help) }
+  end
+
+  if (%w[help --help].include?(Script.current.vars[1].to_s.downcase))
+    showHelp()
+  else
+    cast(Script.current.vars[1])
+  end
+end

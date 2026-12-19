@@ -1,0 +1,333 @@
+=begin
+ Fletch once
+   Be mastered fletching already or otherwise can attempt anyway
+   Have a handaxe and dagger in inventory already
+   Have a bow for measuring in inventory
+   Have 4000 silvers or more in the bank or in info
+   Be in a town with a fletcher (and a bank)
+ Gets silvers from bank if needed
+ Orders from fletcher if needed
+ Produces one bundle of wooden arrows
+
+Lord of Light
+=end
+
+
+
+
+
+
+module FletchOneArrow
+  extend self
+
+  HANDAXE = 'handaxe'
+  DAGGER = 'dagger'
+  BOW = 'bow'
+  MIN_SILVER = 4000
+  @wood_noun = 'branch'
+  @wood_id = nil
+
+  def hand(side)
+    side == :right ? checkright : checkleft
+  end
+
+  def held_noun(side)
+    item = side == :right ? GameObj.right_hand : GameObj.left_hand
+    item && item.name.to_s.downcase != 'empty' ? item.noun.to_s : nil
+  end
+
+  def held_name(side)
+    item = side == :right ? GameObj.right_hand : GameObj.left_hand
+    item&.name.to_s
+  end
+
+  def occupied?(side)
+    value = hand(side)
+    value && value.to_s.downcase != 'empty'
+  end
+
+  def stow(side)
+    return unless occupied?(side)
+    send_and_match("stow #{side}", /You (?:put|place|stow|slide|sling)|You sheath/i,
+                   /not holding anything|what were you trying to stow/i)
+  end
+
+  def plain_line(line)
+    line.to_s.gsub(/<[^>]*>/, '')
+        .gsub('&nbsp;', ' ')
+        .gsub('&amp;', '&')
+        .gsub('&quot;', '"')
+        .gsub('&apos;', "'")
+  end
+
+  # Retry only when the game explicitly rejects a command due to roundtime.
+  # No timers: the retry is driven by the server's wait message.
+  def send_and_match(command, success, failure = /Get what\?|What do you|You can't|cannot|not holding|There is no|don't have|not enough/i)
+    put command
+    loop do
+      line = plain_line(get)
+      next if line.empty?
+      @glue_dry = true if line.match?(/glue on .*arrow shaft has dried|glue on the shaft has dried/i)
+      if line.match?(/^\s*\.\.\.wait \d+ seconds?\.?\s*$/i)
+        waitrt?
+        put command
+      elsif line.match?(/With a few quick cuts, you whittle the end of the shaft down to a perfect taper\..*final inspection/i)
+        @bundle_created = line.match?(/enough arrows for a bundle/i)
+        waitrt?
+        return :completed_arrow
+      elsif line.match?(/Do you mean to CUT NOCKS in the arrow shaft\?/i)
+        return :needs_nocks
+      elsif line.match?(/You might want to think about attaching fletchings first/i)
+        return :needs_fletchings
+      elsif line.match?(/You need to cut the arrow shaft to length, first/i)
+        return :needs_length
+      elsif line.match?(success)
+        waitrt?
+        return line
+      elsif line.match?(failure)
+        respond "Stopped: `#{command}` failed: #{line}"
+        exit
+      end
+    end
+  end
+
+  # Lich's documented item-ID command pattern is: get ##{item.id}.
+  def get_by_id(item_id)
+    send_and_match("get ##{item_id}", /You (?:remove|take|get|reach|draw|pull)/i)
+  end
+
+  def get_item(noun, side = :left)
+    return if hand(side).to_s.downcase.include?(noun.downcase)
+    stow(side) if occupied?(side)
+    send_and_match("get my #{noun}", /You (?:remove|take|get|reach|draw|pull)/i)
+    unless occupied?(side)
+      respond "Stopped: #{noun} did not appear in your #{side} hand."
+      exit
+    end
+  end
+
+  def attach_fletchings
+    get_item('glue')
+    send_and_match('put my glue on my shaft', /You carefully smear .*glue|You apply|You spread/i)
+    stow(:left)
+    get_item('fletchings')
+    send_and_match('put my fletchings on my shaft', /You attach .*fletchings|You .*fletch.*shaft/i)
+    stow(:left)
+  end
+
+  # The glue dries asynchronously. LOOK reports whether it is still wet; then
+  # wait for the game's drying message before moving on to the arrow tip.
+  def wait_for_glue_to_dry
+    return if @glue_dry
+    put 'look at my shaft'
+    loop do
+      line = plain_line(get)
+      next if line.empty?
+      @glue_dry = true if line.match?(/glue on .*arrow shaft has dried|glue on the shaft has dried/i)
+      return if @glue_dry
+      next if line.match?(/You see .*shaft|glue .*still wet/i)
+    end
+  end
+
+  def carried_items
+    GameObj.containers.values.flatten.compact + [GameObj.left_hand, GameObj.right_hand].compact
+  end
+
+  def get_one_rough_shaft
+    right = held_name(:right)
+    return if right.match?(/single .*arrow shaft|single arrow shaft/i) && !right.match?(/bundle/i)
+
+    stow(:right) if occupied?(:right)
+    carried = carried_items
+    # Prefer one shaft from an existing bundle; only cut more wood when none
+    # remain in inventory.
+    shaft_bundle = carried.find { |item| item.name.to_s.match?(/bundle of rough arrow shafts/i) }
+    if shaft_bundle || right.match?(/bundle of rough arrow shafts/i)
+      send_and_match('get 1 shaft', /You (?:remove|take|get|reach).*shaft/i)
+      return
+    end
+
+    single = carried.find do |item|
+      name = item.name.to_s
+      name.match?(/single (?:rough )?arrow shaft|rough arrow shaft/i) && !name.match?(/bundle|shafts/i)
+    end
+    if single
+      get_by_id(single.id)
+      return
+    end
+
+    wood = carried.find { |item| item.name.to_s.match?(/branch of wood/i) }
+    wood_id = wood&.id || @wood_id
+    unless wood_id
+      respond 'Stopped: no rough shafts remain and no branch of wood is available.'
+      exit
+    end
+    get_by_id(wood_id)
+    get_item(HANDAXE)
+    wood_noun = held_noun(:right)
+    send_and_match("cut arrows from my #{wood_noun} with my #{HANDAXE}", /You (?:carefully )?(?:cut|split)|With carefully placed cuts, you split .* into \d+ narrow sections|rough shaft|arrow shaft/i)
+    stow(:left)
+    stow(:right) if occupied?(:right)
+    send_and_match('get 1 shaft', /You (?:remove|take|get|reach).*shaft/i)
+  end
+
+  def measure_and_cut_to_length
+    get_item(BOW)
+    send_and_match("measure my shaft with my #{BOW}", /You measure|measured|Nocking the arrow shaft/i)
+    stow(:left)
+    get_item(DAGGER)
+    result = send_and_match("cut my shaft with my #{DAGGER}", /You carefully|You cut|You pare away the excess wood|Using your previous mark as a guide/i)
+    stow(:left)
+    result
+  end
+
+  def make_one_arrow
+    get_one_rough_shaft
+    get_item(DAGGER)
+    send_and_match("cut my shaft with my #{DAGGER}", /You carefully|You begin|You whittle|You cut|You pare away the excess wood/i)
+    send_and_match("cut nocks in my shaft with my #{DAGGER}", /You carefully|You cut|nock/i)
+
+    length_result = measure_and_cut_to_length
+    return :completed_arrow if length_result == :completed_arrow
+    # If length cutting reports that fletchings must come first, the following
+    # glue/fletch steps satisfy that prerequisite before the tip is cut.
+
+    get_item('glue')
+    glue_result = send_and_match('put my glue on my shaft', /You carefully smear .*glue|You apply|You spread/i)
+    if glue_result == :needs_length
+      length_result = measure_and_cut_to_length
+      return :completed_arrow if length_result == :completed_arrow
+      get_item('glue')
+      send_and_match('put my glue on my shaft', /You carefully smear .*glue|You apply|You spread/i)
+    end
+    @glue_dry = false
+    stow(:left)
+    get_item('fletchings')
+    send_and_match('put my fletchings on my shaft', /You attach .*fletchings|You .*fletch.*shaft/i)
+    stow(:left)
+    wait_for_glue_to_dry
+
+    get_item(DAGGER)
+    result = send_and_match("cut my shaft with my #{DAGGER}", /With a few quick cuts, you whittle the end of the shaft down to a perfect taper|wooden arrow .* final inspection|You whittle .*point/i)
+    stow(:left)
+    @glue_dry = false
+    result
+  end
+
+  def inspect_arrow
+    command = @bundle_created ? 'look arrows' : 'look arrow'
+    put command
+    loop do
+      line = plain_line(get)
+      next if line.empty?
+      return line if line.match?(/fletch/i)
+      if line.match?(/What do you mean|You do not see|You don't see/i)
+        respond "Stopped: #{command} failed: #{line}"
+        exit
+      end
+    end
+  end
+
+  def capture_command(command, start_pattern, finish_pattern)
+    Lich::Util.issue_command(command, start_pattern, finish_pattern, timeout: 0, usexml: false)
+  end
+
+  # INV FULL includes nested contents; ordinary INVENTORY only lists worn gear.
+  def inventory_text
+    put 'inv full'
+    lines = []
+    loop do
+      line = get
+      next unless line
+      lines << line
+      break if line.match?(/\(Items: \d+\)/i)
+    end
+    lines.concat([GameObj.left_hand&.name, GameObj.right_hand&.name].compact)
+    lines.join("\n")
+         .gsub(/<[^>]*>/, '')
+         .gsub('&nbsp;', ' ')
+         .gsub('&amp;', '&')
+         .gsub('&apos;', "'")
+         .gsub('&quot;', '"')
+  end
+
+  def catalog_items(catalog)
+    # Shop catalogs use two item/description columns on each printed line.
+    catalog.lines.flat_map do |line|
+      line.scan(/(?:^|\s)(\d+)\.\s*(.*?)(?=\s+\d+\.\s*|$)/).map do |number, description|
+        [number.to_i, description.strip]
+      end
+    end
+  end
+
+  def stow_purchased_item(label)
+    pattern = label == 'wood' ? /branch of wood/i : (label == 'fletchings' ? /fletch/i : /glue/i)
+    [[:right, GameObj.right_hand], [:left, GameObj.left_hand]].each do |side, item|
+      next unless item && item.name.to_s.match?(pattern)
+      @wood_id = item.id if label == 'wood'
+      stow(side)
+      return
+    end
+  end
+
+  def buy_missing(catalog_items, inventory, description, label)
+    return if inventory.match?(description)
+    matching_items = catalog_items.select { |_number, name| name.match?(description) }
+    item = if label == 'wood'
+             matching_items.find { |_number, name| name.match?(/branch of wood/i) }
+           else
+             matching_items.first
+           end
+    unless item
+      respond "Stopped: the fletcher catalog has no #{label}."
+      exit
+    end
+    number, item_name = item
+    @wood_noun = item_name[/\bbranch\b/i].downcase if label == 'wood'
+    respond "Ordering one #{item_name} (catalog item #{number})."
+    send_and_match("order 1 of #{number}", /You may order a QUANTITY of this item|You may order a QUANTITY/i,
+                   /There is no merchant|not available|cannot order|not enough silvers|I don't have the time/i)
+    # BUY requires a free hand. Stow held items before purchase, then stow
+    # the item received; materials are retrieved when the fletching starts.
+    stow(:right) if occupied?(:right)
+    stow(:left) if occupied?(:left)
+    send_and_match('buy', /You (?:purchase|buy|receive|take)|hands? you|slides? .*toward you|places? .*on the counter|Thank you/i,
+                   /nothing to buy|no pending|not for sale|You can't/i)
+    stow_purchased_item(label)
+  end
+
+  def buy_supplies
+    if Lich::Util.silver_count < MIN_SILVER
+      Script.run('go2', 'bank')
+      send_and_match("withdraw #{MIN_SILVER} silver", /withdraw|silvers? in your|hands? you/i)
+    end
+    Script.run('go2', 'fletcher')
+    catalog = capture_command('order', /Catalog/i, /You can APPRAISE|ORDER HELP/i)
+    items = catalog_items(Array(catalog).join("\n"))
+    inventory = inventory_text
+    @wood_noun = 'branch'
+    carried = GameObj.containers.values.flatten.compact
+    single_shaft = carried.find do |item|
+      name = item.name.to_s
+      name.match?(/\b(?:single|rough)?\s*arrow shaft\b/i) && !name.match?(/\b(?:bundle|shafts)\b/i)
+    end
+    shaft_bundle = carried.find { |item| item.name.to_s.match?(/bundle of rough arrow shafts|bundle of .*shafts/i) }
+    @shaft_id = single_shaft&.id
+    @shaft_bundle_id = shaft_bundle&.id
+    @wood_id = carried.find { |item| item.name.to_s.match?(/branch of wood/i) }&.id
+    # Existing shafts take precedence; buy raw wood only if neither shafts nor
+    # wood are already in inventory.
+    buy_missing(items, inventory, /branch of wood/i, 'wood') unless @shaft_id || @shaft_bundle_id || @wood_id
+    buy_missing(items, inventory, /bottle of fletching glue/i, 'fletching glue')
+    buy_missing(items, inventory, /bundle of .*fletchings/i, 'fletchings')
+  end
+
+  def main
+    buy_supplies
+    make_one_arrow
+    inspect_arrow
+    respond 'Finished and inspected one fletched wooden arrow.'
+  end
+end
+
+FletchOneArrow.main

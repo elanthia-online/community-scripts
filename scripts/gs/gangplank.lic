@@ -11,6 +11,25 @@
             Retrieving a ship.
 			
     Current Updates:
+      Works again on Lich older than 5.10.4: there the port room is found by its room description as before, and ShowRoomID is left alone.
+      If a port room's number is not in the map, the port room is found by its room description instead.
+      A look ocean room number that is not in the map no longer maps your gangplank to the wrong room on older Lich versions.
+      Look ocean room numbers of 7 or more digits are accepted (Nielira Harbor piers are 8 digits).
+      Look ocean is retried only while aboard your ship, and its answer is only waited for 5 seconds.
+      The pier-to-ship route removes the gangplank mapping and the myboat tag when the ship is gone.
+      ShowRoomID is read a second time if the first read fails, and is set back to its saved value on exit.  If it can't be read, it is turned on and left on.
+      Galleon room range ends at 30185 (30186 is a post office).
+      Removed the debug echos when boarding, the unmatched dock handler pattern, and unused variables and methods.
+      On Lich 5.10.4 or newer, port room detection uses FLAG ShowRoomID room numbers instead of searching the map database by room description.
+      On Lich 5.10.4 or newer, ShowRoomID is turned on at startup and restored on exit in place of the per-look description and roombrief flag changes.
+      On Lich 5.10.4 or newer, the look interruption handling is not used, as room numbers don't need it.
+      Fixed ship detection logic bugs (a typo and a duplicate condition).
+      Cleaned up the pier-to-ship route code.
+      Port pattern matching now handles any port descriptor.
+
+
+
+    OLD Updates:
       Added in functionality for Nielira Harbor.
       Updated catches for altered view commands making it to the UI.
       Updated look ocean mechanics to be more resilent when moving rooms quickly.
@@ -18,9 +37,6 @@
       Updated look ocean handling to be less intrusive and to be quicker catching outdoor rooms on the ship for identifying the port room.
       Corrected an issue with gangplank removing a wayto on the enemy ship maindeck after it burned.
       Fixed gangplank mapping when the source was an enemy ship.  This situation should not be encountered normally.
-
-	
-    OLD Updates:
       Last update caused issues launching the script while at sea.    Should be fixed.
       Added a catch for moving as you look at the ocean interrupting seeing the port.
       Fixed a bug not clearing the dock side of the gangplank.
@@ -49,7 +65,7 @@
             game: GS
             tags: OSA
         required: Lich >= 4.6.4
-         version: 2.4.2.0
+         version: 2.7.0.0
   +---------------------------------------------------------------+
 ;gangplank  ---> enjoy
 
@@ -60,23 +76,37 @@ script.silent  = true
 @script.want_downstream     = false;
 @script.want_downstream_xml = true;
 @script_name = script.name;
-desired_flags = { "roombrief" => "off", "description" => "on"}
-previous_room = nil
 current_room = Room.current
 rc = XMLData.room_count
 lookocean = false
+lookocean_at = Time.now
 lookoceanfailed = false
-lookoceaninterruption = false
-$viewaltered_alarm = false
-failedroom = 0
+lookocean_by_desc = false
 notgrappled = true
-gangplank_mapped = false
-gangplank_removed = false
-gangplank_mapped_to = ""
-gangplank_removed_from = ""
+
+# Finding the port room by the game's room number needs Lich 5.10.4 or newer:
+# Room["u<number>"] arrived in 5.4.0, and from 5.10.4 Lich also strips the
+# number ShowRoomID adds to room titles (" - Town Square - 228").
+# OLDER LICH SUPPORT: older Lich finds the port room by its description, the
+# way gangplank 2.4.x did, and ShowRoomID is never turned on - older Lich reads
+# the numbered title as is and loses track of what room it is in.
+uid_lookup = begin
+	(defined?(LICH_VERSION) && Map.respond_to?(:ids_from_uid) &&
+		Gem::Version.new(LICH_VERSION.to_s) >= Gem::Version.new('5.10.4')) ? true : false
+rescue StandardError
+	false
+end
+
+# OLDER LICH SUPPORT: gangplank 2.4.x's per-look flag switching and its
+# handling of a move before the look ocean answer arrives.
+desired_flags = { "roombrief" => "off", "description" => "on"}
+$original_flags = {}
+$viewaltered = false
+$viewaltered_alarm = false
+lookoceaninterruption = false
+
 maindeck_list = []
 myshiprange = []
-enemy_maindeck_list = []
 enemy_maindeck_list = {
 	"sloop" => "30787",
 	"brigantine" => "30792",
@@ -86,7 +116,6 @@ enemy_maindeck_list = {
 	"man o' war" => "30778"
 }
 $enemy_maindeck_room_list = "30787","30792","30266","30798","30805","30778"
-enemy_maindeck = 30266
 enemy_ship_pattern = /.*Several ropes with claw-shaped hooks on the end find purchase into the railing of your.*Battle cries sound off as those on the\s(?<name>.*) prepare to board!/
 $sloop_maindeck = "29038"
 $sloop_shiprange = [*29038..29042]
@@ -101,7 +130,7 @@ $carrack_shiprange = [*30119..30127]
 myshiprange.concat($carrack_shiprange)
 maindeck_list.push($carrack_maindeck)
 $galleon_maindeck = "30176"
-$galleon_shiprange = [*30176..30186]
+$galleon_shiprange = [*30176..30185]
 myshiprange.concat($galleon_shiprange)
 maindeck_list.push($galleon_maindeck)
 $frigate_maindeck = "30166"
@@ -133,12 +162,34 @@ module Gangplank
 						Room[gd_gangstore[0]].timeto.delete(gd_md.to_s)
 					end
 					_respond("#{monsterbold_start}Gangplank mapped to #{gd_gangstore[0]} removed!#{monsterbold_end}")
-					gangplank_removed = true
-					gangplank_removed_from = gd_gangstore[0]
 					Room[gd_md].tags.delete("myboat") if Room[gd_md].tags.include? "myboat" 
 				end
 			}
 		end
+	end
+
+	# Pier -> ship route. md (main deck) and pier ids are written into the proc.
+	# No gangplank or ship at the pier means the ship is gone (put away while
+	# nobody was aboard - no game message for that), so the route removes the
+	# gangplank exits and the myboat tag itself and go2 plans without them.
+	# <<- (not <<~, Ruby 2.3+) so older Rubies under older Lich read it.
+	def self.create_gangplank_navigation_proc(md, pier)
+		StringProc.new(<<-RUBY)
+			gangplank = GameObj.loot.find { |o| o.noun == "gangplank" }
+			ship = GameObj.loot.find { |o| o.noun =~ /sloop|brigantine|carrack|frigate|galleon|^man/ }
+			if gangplank
+				fput "go #\#{gangplank.id}"
+			elsif ship
+				fput "go #\#{ship.id}"
+			else
+				echo "Couldn't find gangplank or ship - gangplank exit to #{md} removed"
+				Room[#{pier}].wayto.delete("#{md}")
+				Room[#{pier}].timeto.delete("#{md}")
+				Room[#{md}].wayto.delete("#{pier}")
+				Room[#{md}].timeto.delete("#{pier}")
+				Room[#{md}].tags.delete("myboat")
+			end
+		RUBY
 	end
 
 	def self.mapgangplank(mg_md,mg_gangotherside,twoway=true)
@@ -149,27 +200,23 @@ module Gangplank
 			Room[mg_md].wayto[mg_gangotherside.id.to_s] = StringProc.new("fput \"push gang\";fput \"go gang\"")
 			Room[mg_md].timeto[mg_gangotherside.id.to_s] = 0.2
 			if twoway
-				Room[mg_gangotherside.id].wayto[mg_md.to_s] = StringProc.new("gangplank = GameObj.loot.find{|o| o.noun == \"gangplank\" }.id;if !gangplank.nil?;fput \"go #\#{gangplank}\";else;ship = GameObj.loot.find{|o| o.noun =~ /sloop|brigantine|carrack|frigate|galleon|^man/ }.id; if !ship.nil?;fput \"go #\#{ship}\";else;echo \"Couldnt find gangplank or ship\";end;end;")
+				Room[mg_gangotherside.id].wayto[mg_md.to_s] = self.create_gangplank_navigation_proc(mg_md, mg_gangotherside.id)
 				Room[mg_gangotherside.id].timeto[mg_md.to_s] = 0.2
 			end
 			_respond("#{monsterbold_start}Gangplank mapped to #{mg_gangotherside.id}!#{monsterbold_end}")
-			gangplank_mapped = true
-			gangplank_mapped_to = mg_gangotherside.id
 			Room[mg_md].tags.push("myboat")
 			
 		end
 	end
 	
 	def self.findmaindeck
-		if $personal_shiprange.include? Room.current.id
-			return  $peronal_maindeck
-		elsif $sloop_shiprange.include? Room.current.id
+		if $sloop_shiprange.include? Room.current.id
 			return  $sloop_maindeck
 		elsif $brigantine_shiprange.include? Room.current.id
 			return  $brigantine_maindeck
 		elsif $carrack_shiprange.include? Room.current.id
 			return  $carrack_maindeck
-		elsif $carrack_shiprange.include? Room.current.id
+		elsif $galleon_shiprange.include? Room.current.id
 			return  $galleon_maindeck
 		elsif $frigate_shiprange.include? Room.current.id
 			return  $frigate_maindeck
@@ -184,12 +231,82 @@ module Gangplank
 	def self.lookocean
 		put "look ocean"
 	end
+
+	# Port room by its room description, or nil. The BACKUP on Lich 5.10.4 or
+	# newer when the look ocean room number is not in the map. Map.list has
+	# nil holes where room ids are unused.
+	def self.room_by_description(desc)
+		return nil if desc.nil? || desc.empty?
+		Map.list.find { |r| r && r.description.include?(desc) }
+	end
+
+	# Main deck currently tagged myboat, or nil.
+	def self.myboat_deck
+		room = Map.list.find { |r| r && r.tags.include?('myboat') }
+		room ? room.id : nil
+	end
+
+	# Aboard = Lich's current room is one of the player-ship rooms.
+	def self.aboard?(shiprange)
+		room = Room.current
+		room ? shiprange.include?(room.id) : false
+	end
 end
 
 module Flags
 	def self.anon_hook(prefix = '');now = Time.now;"#{@script_name}::#{prefix}-#{now.tv_sec}.#{now.tv_usec}-#{Random.rand(10000)}";end;
-	def self.cleanup; [DownstreamHook, UpstreamHook].each{|provider| provider.list.find_all{|name| name.start_with?("#{@script_name}::")}.each{|name| provider.remove(name)};  };end;
-	def self.quiet_command(command, start_pattern, quiet = true, end_pattern = /^(?:<popBold\/>)?<prompt/, include_end = true, timeout=5)result = [];name   = self.anon_hook;filter = false;begin;Timeout::timeout(timeout, Interrupt) {DownstreamHook.add(name, proc {|xml|if filter;if xml =~ end_pattern;DownstreamHook.remove(name);filter = false;else;next(nil) if quiet;xml if !quiet;end;elsif xml =~ start_pattern;filter = true;next(nil) if quiet;xml if !quiet;else;next(nil) if xml.strip.length == 0;xml;end;});fput command;until (xml = get) =~ start_pattern; end;result << xml.rstrip;until (xml = get) =~ end_pattern;result << xml.rstrip;end;if include_end;result << xml.rstrip;end;};rescue Interrupt;DownstreamHook.remove(name);nil;end;return result;end;
+	def self.quiet_command(command, start_pattern, quiet = true, end_pattern = /^(?:<popBold\/>)?<prompt/, include_end = true, timeout = 5)
+		result = []
+		name = self.anon_hook
+		filter = false
+		
+		begin
+			Timeout::timeout(timeout, Interrupt) do
+				# Set up downstream hook to filter XML
+				DownstreamHook.add(name, proc { |xml|
+					if filter
+						if xml =~ end_pattern
+							DownstreamHook.remove(name)
+							filter = false
+						else
+							next(nil) if quiet
+							xml if !quiet
+						end
+					elsif xml =~ start_pattern
+						filter = true
+						next(nil) if quiet
+						xml if !quiet
+					else
+						next(nil) if xml.strip.length == 0
+						xml
+					end
+				})
+				
+				# Execute command and capture output
+				fput command
+				
+				# Wait for start pattern
+				until (xml = get) =~ start_pattern
+				end
+				result << xml.rstrip
+				
+				# Collect until end pattern
+				until (xml = get) =~ end_pattern
+					result << xml.rstrip
+				end
+				
+				# Include end pattern if requested
+				if include_end
+					result << xml.rstrip
+				end
+			end
+		rescue Interrupt
+			DownstreamHook.remove(name)
+			return nil
+		end
+		
+		return result
+	end
 
 
 	def self.get_flags;
@@ -203,8 +320,8 @@ module Flags
 		end_pattern   = /^(<popBold\/>)?<prompt/;
 		include_end   = true;
 		timeout       = 5;
-		data          = nil;
 		lines         = self.quiet_command(command, start_pattern, quiet, end_pattern, include_end, timeout);
+		return nil if lines.nil?   # no reply in time - the caller retries
 		lines.each { |f|
 			if m = flag_split.match(f);
 				flags["#{m[:name].gsub(/<[^>]+>/,'').downcase}"] = m[:value].downcase;
@@ -213,7 +330,9 @@ module Flags
 		return flags
 	end;
 
-
+	# OLDER LICH SUPPORT (gangplank 2.4.x, as it was): sends "flag <name> <value>"
+	# for each desired flag the player has set otherwise. Called before a look
+	# ocean, and again with the two hashes swapped to put the flags back.
 	def self.change_flags(desired_flags,original_flags)
 		flags_changed = []
 		desired_flags.each { |k,v|
@@ -224,85 +343,148 @@ module Flags
 		};
 		#return flags_changed
 	end
-
-
-	def self.restore_flags();
-		(respond "restoring flags";@flags_changed.each{|c| put c}) if @flags_changed.size>0;;
-	end;
 end
 
 
 
 
+# Sends look ocean and starts waiting for its answer. wait = true from the
+# script's own thread (fput), false from inside the hook (put).
+send_look_ocean = proc { |wait|
+	lookocean_at = Time.now
+	lookocean = true
+	lookocean_by_desc = false
+	if uid_lookup
+		wait ? fput("look ocean") : Gangplank.lookocean
+	else
+		# OLDER LICH SUPPORT (gangplank 2.4.x, as it was): room descriptions are
+		# switched on for this one look and put back, so the answer carries the
+		# description the port room is found by.
+		$viewaltered = true
+		Flags.change_flags(desired_flags,$original_flags)
+		wait ? fput("look ocean") : Gangplank.lookocean
+		Flags.change_flags($original_flags, desired_flags)
+		$viewaltered = false
+		if $viewaltered_alarm
+			$viewaltered_alarm = false
+		end
+	end
+}
+
 gangplankwatch = proc {|server_string|
-   if server_string =~ /<style id="roomName" \/>\[.*?\]/
+	# A look ocean answer is only waited for 5 s - a later "could not find" or
+	# room-number line must not be taken as its answer.
+	if lookocean && (Time.now - lookocean_at) > 5
+		lookocean = false
+		lookocean_by_desc = false
+	end
+	if lookocean && uid_lookup && server_string =~ /\[.*?\]\s*\((\d{7,})\)/
+		maindeck = Gangplank.findmaindeck
+		gang_port_room = Room["u#{$1}"]
+		# Lich 5.10.4-5.16.2 return room 0 for a number not in the map: only a
+		# room that carries this number counts.
+		gang_port_room = nil if gang_port_room && !gang_port_room.uid.include?($1.to_i)
+		if ((!gang_port_room.nil?) && !(myshiprange.include? gang_port_room.id))
+			Gangplank.mapgangplank(maindeck,gang_port_room)
+			lookocean = false
+		elsif gang_port_room.nil?
+			# BACKUP: the number is not in the map - the port room is looked for by
+			# the description line of this same answer (next branch).
+			lookocean_by_desc = true
+		else
+			echo "Slow down!"
+			lookocean = false
+			lookoceanfailed = true
+		end
+		server_string
+	elsif lookocean && lookocean_by_desc && server_string =~ /<style id="roomDesc"\/>/
+		# BACKUP: the description runs from roomDesc to the next <style id=""/>.
+		desc = server_string[/<style id="roomDesc"\/>(.*?)(?:<style id=""\/>|$)/, 1].to_s.gsub(/<[^>]+>/, '').strip
+		gang_port_room = Gangplank.room_by_description(desc)
+		lookocean = false
+		lookocean_by_desc = false
+		if gang_port_room.nil?
+			# Not in the map by number or description (open sea): unmapped.
+			maindeck = Gangplank.myboat_deck
+			Gangplank.destroygangplank(maindeck,myshiprange) if maindeck
+		elsif myshiprange.include?(gang_port_room.id)
+			echo "Slow down!"
+			lookoceanfailed = true
+		else
+			Gangplank.mapgangplank(Gangplank.findmaindeck,gang_port_room)
+		end
+		server_string
+	elsif lookocean && lookocean_by_desc && server_string =~ /^Obvious (?:paths|exits):/
+		# BACKUP: the answer had no description (room descriptions off) -
+		# unmapped, as a number not in the map was before the backup.
+		lookocean = false
+		lookocean_by_desc = false
+		maindeck = Gangplank.myboat_deck
+		Gangplank.destroygangplank(maindeck,myshiprange) if maindeck
+		server_string
+	# OLDER LICH SUPPORT (gangplank 2.4.x, as it was): catches the replies to the
+	# description flags switched around each look ocean. Ends in nil (hides the
+	# reply): 2.4.x returned true/false here, which later hooks fail on.
+	elsif !uid_lookup && ($viewaltered || $viewaltered_alarm) && (server_string =~/look ocean|You will now see full length room descriptions|You will now see brief room descriptions|You will now see room descriptions|You will no longer see room descriptions/)
+		if $viewaltered_alarm
+			$viewaltered_alarm = false
+		else
+			$viewaltered_alarm = true
+		end
+		nil
+	# OLDER LICH SUPPORT (as it was): a move before the answer arrives - that
+	# room's own description is skipped.
+	elsif !uid_lookup && lookocean && server_string =~/<nav rm/
+		lookoceaninterruption = true
+		server_string
+	elsif !uid_lookup && lookocean && server_string =~/roomDesc/  && lookoceaninterruption
+		lookoceaninterruption = false
+		server_string
+	# OLDER LICH SUPPORT (as it was): the port room is found by the description
+	# in the look ocean answer. Two nil guards added: "room &&" (unused room ids
+	# are nil in Map.list) and Gangplank.myboat_deck for the myboat room.
+	elsif !uid_lookup && lookocean && server_string =~/roomDesc/
+		maindeck = Gangplank.findmaindeck
+		gang_store = server_string
+		gang_store =  gang_store.gsub('<style id="roomDesc"/>',":").gsub('<style id=""/>',":").split(":")[2].strip!
+		gang_port_room = (Map.list.find_all { |room| room && room.description.find { |desc| desc == gang_store }})[0]
+		if ((!myshiprange.include? gang_port_room) && (!gang_port_room.nil?))
+			Gangplank.mapgangplank(maindeck,gang_port_room)
+			lookocean = false
+		elsif (gang_port_room.nil? && !gang_store.nil?)
+			maindeck = Gangplank.myboat_deck
+			Gangplank.destroygangplank(maindeck,myshiprange) if maindeck
+			lookocean = false
+		else
+			maindeck = Gangplank.myboat_deck
+			Gangplank.destroygangplank(maindeck,myshiprange) if maindeck
+			echo "Slow down!"
+			lookoceanfailed = true
+		end
+		server_string
+	elsif server_string =~ /<style id="roomName" \/>\[.*?\]/
 		if (XMLData.room_count != rc) and (Room.current != current_room)
-			rc = XMLData.room_count 
-			previous_room = current_room
+			rc = XMLData.room_count
 			current_room = Room.current
 		end
 		server_string
 	elsif server_string =~ /You make your way across the|You make your way up the/ && (maindeck_list.include? Room.current.id.to_s) && !(myshiprange.include? current_room.id) && !($enemy_maindeck_room_list.include? current_room.id.to_s) && notgrappled
-	  echo  previous_room.id
-		echo  current_room.id
 		gang_port_room = current_room
 		maindeck = Gangplank.findmaindeck
 		Gangplank.destroygangplank(maindeck,myshiprange,gang_port_room.id)
 		Gangplank.mapgangplank(maindeck,gang_port_room) if ((!gang_port_room.nil?) && (gang_port_room != ""))
 		server_string
-	elsif server_string =~ /starts to rock as it drifts out into the open sea|rapidly descends beneath the cold, dark waters|The dock handler points to the|Your surroundings blur as you are thrown from your/
+	elsif server_string =~ /starts to rock as it drifts out into the open sea|rapidly descends beneath the cold, dark waters|Your surroundings blur as you are thrown from your/
 	  maindeck = Gangplank.findmaindeck
 		Gangplank.destroygangplank(maindeck,myshiprange)
 		notgrappled = true
 		server_string
-	elsif (server_string =~/drifts steadily toward the diverse port|drifts steadily toward the bustling port|drifts steadily toward the lively port|steadily toward the ash-covered port|drifts steadily toward the idle port|drifts steadily toward the industrious  port|drifts steadily toward the ramshackle port|drifts steadily toward the imperial port|drifts steadily toward the ivy-draped port/) && (!(server_string =~/speech/))
+	elsif server_string =~ /(?:drifts )?steadily toward the \w+(?:-\w+)? port/ && !(server_string =~ /speech/)
 		maindeck = Gangplank.findmaindeck
 		Gangplank.destroygangplank(maindeck,myshiprange)
-		server_string
-		$viewaltered = true
-		Flags.change_flags(desired_flags,$original_flags)
 		if  XMLData.room_exits_string.include?('Obvious path')
-			Gangplank.lookocean
-			lookocean = true
+			send_look_ocean.call(false)
 		else
-			lookoceanfailed = true
-		end
-		Flags.change_flags($original_flags, desired_flags)
-		$viewaltered = false
-		if $viewaltered_alarm 
-			$viewaltered_alarm = false
-		end
-		server_string
-	elsif ($viewaltered || $viewaltered_alarm) && (server_string =~/look ocean|You will now see full length room descriptions|You will now see brief room descriptions|You will now see room descriptions|You will no longer see room descriptions/)
-		#_respond("Bzzzt")
-		if $viewaltered_alarm 
-			$viewaltered_alarm = false
-		else
-			$viewaltered_alarm = true
-		end
-		
-	elsif lookocean && server_string =~/<nav rm/
-		lookoceaninterruption = true
-		server_string
-	elsif lookocean && server_string =~/roomDesc/  && lookoceaninterruption
-		lookoceaninterruption = false
-		server_string
-	elsif lookocean && server_string =~/roomDesc/ 
-		maindeck = Gangplank.findmaindeck
-		gang_store = server_string
-		gang_store =  gang_store.gsub('<style id="roomDesc"/>',":").gsub('<style id=""/>',":").split(":")[2].strip!
-		gang_port_room = (Map.list.find_all { |room| room.description.find { |desc| desc == gang_store }})[0]
-		if ((!myshiprange.include? gang_port_room) && (!gang_port_room.nil?))
-			Gangplank.mapgangplank(maindeck,gang_port_room)
-			lookocean = false
-	  elsif (gang_port_room.nil? && !gang_store.nil?)
-			maindeck = (Map.list.find_all { |room| room.tags.include?('myboat')})[0].id
-			Gangplank.destroygangplank(maindeck,myshiprange) if !maindeck.nil?
-			lookocean = false
-		else
-			maindeck = (Map.list.find_all { |room| room.tags.include?('myboat')})[0].id
-			Gangplank.destroygangplank(maindeck,myshiprange) if !maindeck.nil?
-			echo "Slow down!"
 			lookoceanfailed = true
 		end
 		server_string
@@ -319,8 +501,8 @@ gangplankwatch = proc {|server_string|
 		Gangplank.mapgangplank(maindeck,gang_port_room,false)
 		server_string
 	elsif server_string =~/Oh, don't forget to STOCK up/
-		maindeck = (Map.list.find_all { |room| room.tags.include?('myboat')})[0].id
-		Gangplank.destroygangplank(maindeck,myshiprange) if !maindeck.nil?
+		maindeck = Gangplank.myboat_deck
+		Gangplank.destroygangplank(maindeck,myshiprange) if maindeck
 		server_string
 	else
 		server_string
@@ -328,22 +510,39 @@ gangplankwatch = proc {|server_string|
 }
 
 notgrappled = true
-$original_flags = Flags.get_flags
+
+# One read of the game's flags (one retry if the read fails) serves both ways.
+flags = nil
+2.times {
+	flags = Flags.get_flags
+	break if flags
+}
+original_showroomid = nil
+if uid_lookup
+	# ShowRoomID: save how it is set now, turn it on, and on close set it back to
+	# the saved value. Never read = turned on and left on.
+	original_showroomid = flags['showroomid'] if flags
+	if original_showroomid.nil?
+		put "flag showroomid on"
+		echo "Could not read the ShowRoomID flag - turned it on; it will be left on when gangplank closes."
+	elsif original_showroomid != 'on'
+		put "flag showroomid on"
+	end
+else
+	# OLDER LICH SUPPORT: ShowRoomID is left as it is. The roombrief and
+	# description flags read here are switched around each look ocean.
+	$original_flags = flags || {}
+end
 DownstreamHook.add('gangplankwatch', gangplankwatch)
-before_dying{DownstreamHook.remove('gangplankwatch')}
+before_dying {
+	DownstreamHook.remove('gangplankwatch')
+	put "flag showroomid #{original_showroomid}" if original_showroomid
+}
 
 
-if (myshiprange.include? Room.current.id)
+if Gangplank.aboard?(myshiprange)
 	if  XMLData.room_exits_string.include?('Obvious path')
-		lookocean= true
-		$viewaltered = true
-		Flags.change_flags(desired_flags,$original_flags)
-		fput "look ocean"
-		Flags.change_flags($original_flags, desired_flags)
-		$viewaltered = false
-		if $viewaltered_alarm 
-			$viewaltered_alarm = false
-		end
+		send_look_ocean.call(true)
 	else
 		lookoceanfailed = true
 	end
@@ -354,16 +553,11 @@ while true
   roomcount = 0
   while lookoceanfailed == true
     wait_while { roomcount == XMLData.room_count } 
-    if XMLData.room_exits_string.include?('Obvious path')
-      lookocean    = true
-      $viewaltered = true
-      Flags.change_flags(desired_flags,$original_flags)
-      fput "look ocean"
-      Flags.change_flags($original_flags, desired_flags)
-      $viewaltered = false
-			if $viewaltered_alarm 
-				$viewaltered_alarm = false
-			end
+    if !Gangplank.aboard?(myshiprange)
+      # Off our ship: drop the retry - look ocean only means something aboard.
+      lookoceanfailed = false
+    elsif XMLData.room_exits_string.include?('Obvious path')
+      send_look_ocean.call(true)
       lookoceanfailed = false
     end
     roomcount = XMLData.room_count

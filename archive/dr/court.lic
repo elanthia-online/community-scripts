@@ -1,0 +1,71 @@
+=begin
+This script is started Raven's Court Foyer (Crossing)
+Works appraisal and scholarship.
+Usable by anyone
+=end
+
+def ravenstudy(art)
+	waitrt?
+	fput "skill AP"
+	loop {
+		line = get
+		if line =~ /(.*)mind lock     \(34\/34\)/
+			echo "locked"
+			return
+		elsif line =~ /EXP HELP for more information/
+			fput "study #{art}"
+			waitrt?
+			pause
+			return
+		end
+	}
+end
+
+begin
+ravenstudy ("raven")
+move "e"
+move "climb step"
+ravenstudy("mermaid")
+move "climb step"
+move "w"
+move "n"
+move "climb step"
+move "climb stair"
+move "s"
+ravenstudy("sculpture")
+ravenstudy("painting")
+ravenstudy("carving")
+ravenstudy("statue")
+ravenstudy("second painting")
+move "w"
+ravenstudy("painting")
+ravenstudy("triptych")
+ravenstudy("statue")
+ravenstudy("figurine")
+ravenstudy("second painting")
+move "s"
+ravenstudy("cylinder")
+ravenstudy("sculpture")
+ravenstudy("statue")
+ravenstudy("painting")
+ravenstudy("second painting")
+move "s"
+ravenstudy("sphere")
+ravenstudy("panel")
+ravenstudy("painting")
+ravenstudy("canvas")
+ravenstudy("statue")
+move "e"
+ravenstudy("painting")
+ravenstudy("diorama")
+ravenstudy("figure")
+ravenstudy("statue")
+ravenstudy("second painting")
+move "w"
+move "n"
+move "n"
+move "ne"
+move "climb stair"
+move "climb step"
+move "s"
+end

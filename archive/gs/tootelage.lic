@@ -1,0 +1,237 @@
+# Tootelage - Fash'lo'nae's Tutelage Remaining Calculator
+#
+# Baby Duffield's first script for the world. With lots of help from Claude lol. 
+#
+# A "fresh" reading must be taken while Gift of Lumnis is still ACTIVE (not
+# EXPIRED), because Tutelage only begins draining its weekly 100,000 bonus
+# pool once Lumnis fully ends - so as long as Lumnis still shows remaining
+# points, Tutelage is guaranteed to still be at full capacity.
+#
+# Once a fresh reading establishes that baseline (starting exp, target total
+# exp), the default view just needs a cheap EXP check to show LIVE progress
+# against it - no need to re-read LUMNIS INFO again, even after it expires.
+#
+# Usage:
+#   ;tootelage         - shows live progress against the saved baseline,
+#                         or takes a fresh reading if there's no saved baseline
+#   ;tootelage fresh    - always takes a fresh reading (new baseline)
+#   ;tootelage reset    - clears the saved baseline (asks for confirmation)
+
+script_name = Script.current.name
+character_name = checkname
+arg = Script.current.vars[1].to_s.downcase
+
+RESULTS_DIR = "#{$lich_dir}\\data\\tootelage_results"
+Dir.mkdir(RESULTS_DIR) unless File.exist?(RESULTS_DIR)
+results_file = File.join(RESULTS_DIR, "#{character_name}.txt")
+
+TIER_ORDER = [
+  { name: "quintupled", mult: 5 },
+  { name: "quadrupled", mult: 4 },
+  { name: "tripled", mult: 3 },
+  { name: "doubled", mult: 2 },
+]
+
+def commas(n)
+  n.to_s.reverse.gsub(/(\d{3})(?=\d)/, '\1,').reverse
+end
+
+def get_current_exp
+  exp_output = Lich::Util.quiet_command("exp", /Level:/, /<prompt/)
+  exp_text = exp_output.is_a?(Array) ? exp_output.join("\n") : exp_output.to_s
+  m = exp_text.match(/Total Exp:\s*([\d,]+)/)
+  return nil if m.nil?
+  m[1].gsub(',', '').to_i
+end
+
+def display_results(starting_exp, original_remaining_lumnis, target_total_exp, current_exp)
+  exp_gained = current_exp - starting_exp
+
+  if exp_gained <= original_remaining_lumnis
+    live_remaining_lumnis = original_remaining_lumnis - exp_gained
+    live_remaining_tutelage = 125000
+  else
+    live_remaining_lumnis = 0
+    excess = exp_gained - original_remaining_lumnis
+    live_remaining_tutelage = [125000 - excess, 0].max
+  end
+
+  total_remaining = live_remaining_lumnis + live_remaining_tutelage
+  base_exp_left = live_remaining_tutelage / 5
+
+  puts "======================================"
+  puts "RESULTS"
+  puts "======================================"
+  puts "Starting exp: #{commas(starting_exp)}"
+  puts "Current exp:  #{commas(current_exp)}"
+  puts "Target Total Exp (when both are fully drained): #{commas(target_total_exp)}"
+  puts ""
+  puts "Remaining lumnis: #{commas(live_remaining_lumnis)}"
+  puts "Remaining tutelage: #{commas(live_remaining_tutelage)}"
+  puts "Base exp left to absorb (tutelage): #{commas(base_exp_left)}"
+  puts "Total remaining (lumnis + tutelage): #{commas(total_remaining)}"
+  puts "======================================"
+end
+
+def run_fresh_calculation(character_name, results_file, script_name)
+  puts "Checking Lumnis status..."
+
+  lumnis_output = Lich::Util.quiet_command("lumnis info", /Gift of Lumnis/, /<prompt/)
+  lumnis_text = lumnis_output.is_a?(Array) ? lumnis_output.join("\n") : lumnis_output.to_s
+
+  if lumnis_text =~ /Gift of Lumnis has expired/
+    echo "STOPPED: Your Gift of Lumnis has EXPIRED for this week."
+    echo "A fresh reading requires an ACTIVE Lumnis cycle."
+    if File.exist?(results_file)
+      echo "Showing your last saved baseline instead:"
+      puts ""
+      puts File.read(results_file)
+    end
+    return
+  end
+
+  if lumnis_text =~ /Gift of Lumnis will restart as soon as you absorb experience/
+    echo "STOPPED: Your Gift of Lumnis is ARMED but hasn't started yet (no experience absorbed this cycle)."
+    echo "Absorb a little experience first, then try again."
+    return
+  end
+  
+  if lumnis_text =~ /You are not presently receiving Fash'lo'nae's Tutelage./
+    echo "STOPPED: You don't have any tootlage to speak of. Go find a disc."
+    return
+  end
+  current_tier_name = nil
+  points_remaining = nil
+
+  m = lumnis_text.match(/You have ([\d,]+) points of (\w+) experience remaining on your Gift of Lumnis/)
+  if m
+    points_remaining = m[1].gsub(',', '').to_i
+    current_tier_name = m[2]
+  else
+    echo "STOPPED: Could not find active Lumnis phase information. Cannot calculate."
+    return
+  end
+
+  current_tier_index = TIER_ORDER.index { |t| t[:name] == current_tier_name }
+  if current_tier_index.nil?
+    echo "STOPPED: Unrecognized Lumnis tier '#{current_tier_name}'. Cannot calculate."
+    return
+  end
+
+  current_mult = TIER_ORDER[current_tier_index][:mult]
+
+  puts "Currently in #{current_tier_name} (#{current_mult}x) phase, #{commas(points_remaining)} points remaining"
+  puts ""
+
+  puts "Checking EXP..."
+  starting_exp = get_current_exp
+  if starting_exp.nil?
+    echo "STOPPED: Could not find Total Exp in EXP output. Cannot calculate."
+    return
+  end
+
+  remaining_lumnis = points_remaining * current_mult
+  ((current_tier_index + 1)...TIER_ORDER.length).each do |i|
+    tier = TIER_ORDER[i]
+    remaining_lumnis += 7300 * tier[:mult]
+  end
+
+  target_total_exp = starting_exp + remaining_lumnis + 125000
+
+  # At the moment of a fresh pull, current exp = starting exp
+  display_results(starting_exp, remaining_lumnis, target_total_exp, starting_exp)
+
+  timestamp = Time.now.strftime("%Y-%m-%d %H:%M:%S")
+  save_lines = [
+    "character: #{character_name}",
+    "timestamp: #{timestamp}",
+    "starting_exp: #{starting_exp}",
+    "original_remaining_lumnis: #{remaining_lumnis}",
+    "target_total_exp: #{target_total_exp}",
+    "tier_name: #{current_tier_name}",
+    "points_remaining: #{points_remaining}",
+  ]
+  File.write(results_file, save_lines.join("\n"))
+
+  puts ""
+  puts "Saved. Run ;#{script_name} anytime to see live progress, or ;#{script_name} fresh for a new baseline."
+end
+
+def show_saved_progress(results_file, script_name)
+  saved = {}
+  File.readlines(results_file).each do |line|
+    if line =~ /^(\w+):\s*(.+)$/
+      saved[$1] = $2.strip
+    end
+  end
+
+  starting_exp = saved["starting_exp"].to_i
+  original_remaining_lumnis = saved["original_remaining_lumnis"].to_i
+  target_total_exp = saved["target_total_exp"].to_i
+  timestamp = saved["timestamp"]
+  tier_name = saved["tier_name"]
+  points_remaining = saved["points_remaining"]
+
+  puts "Baseline from: #{timestamp} (was in #{tier_name} phase, #{commas(points_remaining.to_i)} points remaining)"
+  puts ""
+  puts "Checking current EXP..."
+  current_exp = get_current_exp
+  if current_exp.nil?
+    echo "Could not read current EXP. Showing raw saved baseline instead:"
+    puts File.read(results_file)
+    return
+  end
+  puts ""
+
+  display_results(starting_exp, original_remaining_lumnis, target_total_exp, current_exp)
+  puts ""
+  puts "(Run ;#{script_name} fresh to take a new baseline instead)"
+end
+
+puts "======================================"
+puts "Tootelage - Tutelage Remaining Calculator"
+puts "======================================"
+puts ""
+puts "Character: #{character_name}"
+puts ""
+
+if arg == "reset"
+  puts "This will clear the saved Tutelage baseline for #{character_name}."
+  puts "Type: ;send #{script_name} confirm   (to clear it)"
+  puts "  or: ;send #{script_name} cancel    (to abort)"
+  puts ""
+
+  confirmed = false
+  while line = get
+    if line =~ /confirm/i
+      confirmed = true
+      break
+    elsif line =~ /cancel/i
+      confirmed = false
+      break
+    end
+  end
+
+  if confirmed
+    if File.exist?(results_file)
+      File.delete(results_file)
+      puts "Saved baseline for #{character_name} has been cleared."
+    else
+      puts "There was no saved baseline to clear."
+    end
+  else
+    puts "Cancelled - nothing was cleared."
+  end
+
+elsif arg == "fresh"
+  run_fresh_calculation(character_name, results_file, script_name)
+
+else
+  if File.exist?(results_file)
+    show_saved_progress(results_file, script_name)
+  else
+    puts "No saved baseline found - taking a fresh reading..."
+    puts ""
+    run_fresh_calculation(character_name, results_file, script_name)
+  end
+end

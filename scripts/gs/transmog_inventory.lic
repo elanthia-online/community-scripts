@@ -32,9 +32,12 @@
          tags: transmog, inventory, locker, items
       contact: mara.lilly on Discord, @Lillymara on GitHub
     co-author: Claude (Anthropic) - claude.ai/code
-      version: 2.1.2
+      version: 2.2.0
 
   Changelog:
+    2.2.0 (2026-11-21) - The Transmog Exchange moved to gs4.lmthings.com/transmog
+                         (the old Supabase database was shut down). Upload again
+                         to relist your items.
     2.1.2 (2026-10-09) - Bugfixes: "new" only wipes the scanning alt's items; notes
                          set by ID no longer hit other alts' same-named items; GUI
                          edits saved safely. Catalog writes are locked and atomic.
@@ -132,7 +135,7 @@ require 'securerandom'
 #   - Added "note" command with stable numeric item IDs.
 #
 # 1.2.0 (2026-06-17)
-#   - Added "upload" command to push catalog to the Transmog Exchange (Supabase).
+#   - Added "upload" command to push catalog to the Transmog Exchange.
 #
 # 1.1.1 (2026-05-31)
 #   - Bugfix: items returned in ensure block; quantity persisted to CSV.
@@ -179,9 +182,8 @@ SLOT_MAP = [
 
 # ---------------------------------------------------------------------------
 # Transmog Exchange - https://github.com/Lillymara/transmog-exchange
-SUPABASE_URL      = "https://tljiaclwqhbpdfiqkokh.supabase.co".freeze
-SUPABASE_ANON_KEY = "sb_publishable_arwIDUqEwZL-jdqN4n9lhQ_ot6ABKbi".freeze
-EXCHANGE_WEB_URL  = "https://lillymara.github.io/transmog-exchange/".freeze
+EXCHANGE_WEB_URL  = "https://gs4.lmthings.com/transmog/".freeze
+EXCHANGE_API_URL  = "#{EXCHANGE_WEB_URL}api".freeze
 
 NOTE_MAX_CHARS = 120
 PRICE_CLEAR    = :clear
@@ -1084,16 +1086,23 @@ end
 # ---------------------------------------------------------------------------
 # Upload
 
+# POST a JSON body to the Transmog Exchange API (Cloudflare Worker).
+def exchange_post(route, payload)
+  uri = URI("#{EXCHANGE_API_URL}/#{route}")
+  req = Net::HTTP::Post.new(uri)
+  req["Content-Type"]    = "application/json"
+  req["Accept-Encoding"] = "identity"
+  req["User-Agent"]      = "transmog_inventory.lic"
+  req.body = payload
+  Net::HTTP.start(uri.hostname, uri.port,
+                  use_ssl: true, open_timeout: 10, read_timeout: 30) do |http|
+    http.request(req)
+  end
+end
+
 def run_upload
   unless File.exist?(csv_path)
     respond "transmog_inventory: no catalog at #{csv_path} -- run a scan first."
-    return
-  end
-
-  if SUPABASE_URL.include?("YOUR_PROJECT")
-    respond "transmog_inventory: upload is not configured yet."
-    respond "  Fill in SUPABASE_URL and SUPABASE_ANON_KEY near the top of this script."
-    respond "  Setup guide: #{EXCHANGE_WEB_URL}"
     return
   end
 
@@ -1130,25 +1139,14 @@ def run_upload
   end
 
   payload = JSON.generate({
-    "p_player_name"  => player_name,
-    "p_discord_name" => discord_name.empty? ? nil : discord_name,
-    "p_token"        => token,
-    "p_items"        => items,
+    "player_name"  => player_name,
+    "discord_name" => discord_name.empty? ? nil : discord_name,
+    "token"        => token,
+    "items"        => items,
   })
 
   begin
-    uri  = URI("#{SUPABASE_URL}/rest/v1/rpc/upload_transmog")
-    req  = Net::HTTP::Post.new(uri)
-    req["Content-Type"]    = "application/json"
-    req["Accept-Encoding"] = "identity"
-    req["apikey"]          = SUPABASE_ANON_KEY
-    req["Authorization"]   = "Bearer #{SUPABASE_ANON_KEY}"
-    req.body = payload
-
-    resp = Net::HTTP.start(uri.hostname, uri.port,
-                           use_ssl: true, open_timeout: 10, read_timeout: 20) do |http|
-      http.request(req)
-    end
+    resp = exchange_post("upload", payload)
 
     result = JSON.parse(resp.body) rescue {}
 
@@ -1177,11 +1175,6 @@ def run_clearweb(raw)
     return
   end
 
-  if SUPABASE_URL.include?("YOUR_PROJECT")
-    respond "transmog_inventory: upload is not configured yet."
-    return
-  end
-
   cfg         = load_config
   player_name = cfg["player_name"].to_s.strip
   if player_name.empty?
@@ -1193,21 +1186,10 @@ def run_clearweb(raw)
   token = load_or_create_token
   respond "transmog_inventory: clearing web entries for '#{player_name}'..."
 
-  payload = JSON.generate({ "p_token" => token })
+  payload = JSON.generate({ "token" => token })
 
   begin
-    uri  = URI("#{SUPABASE_URL}/rest/v1/rpc/clear_transmog_player")
-    req  = Net::HTTP::Post.new(uri)
-    req["Content-Type"]    = "application/json"
-    req["Accept-Encoding"] = "identity"
-    req["apikey"]          = SUPABASE_ANON_KEY
-    req["Authorization"]   = "Bearer #{SUPABASE_ANON_KEY}"
-    req.body = payload
-
-    resp = Net::HTTP.start(uri.hostname, uri.port,
-                           use_ssl: true, open_timeout: 10, read_timeout: 20) do |http|
-      http.request(req)
-    end
+    resp = exchange_post("clear", payload)
 
     result = JSON.parse(resp.body) rescue {}
 

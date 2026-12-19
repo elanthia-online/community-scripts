@@ -9,12 +9,13 @@
   this uses 5.
 
   Usage:
-    ;tmcharge               recharge everything due
-    ;tmcharge list          show what is due, no travel, no spending
-    ;tmcharge quote         go get real prices, spends nothing
-    ;tmcharge quote full    price every item, ignoring the threshold, spends nothing
-    ;tmcharge max 50000     stop spending at this many points for the run
-    ;tmcharge depleted      also recharge items showing (depleted)
+    ;tmcharge                     show instructions, does nothing else
+    ;tmcharge charge              recharge everything due
+    ;tmcharge list                show what is due, no travel, no spending
+    ;tmcharge quote               go get real prices, spends nothing
+    ;tmcharge quote full          price every item, ignoring the threshold, spends nothing
+    ;tmcharge charge max 50000    stop spending at this many points for the run
+    ;tmcharge charge depleted     also recharge items showing (depleted)
 
   Change the threshold through enhancives: ;e Enhancives.threshold(NUM)
 
@@ -27,9 +28,11 @@
       author: Rysk
       game: Gemstone
       tags: enhancive, enhancives, recharge, bounty, bounty points, advguild, treasure master, utility
-      version: 0.1.7
+      version: 0.1.8
 
   changelog:
+    0.1.8 (2026-11-17)
+      recharging now needs the charge command; with no command, show instructions
     0.1.7 (2026-11-03)
       add a description to help, and more search tags
     0.1.6 (2026-11-03)
@@ -55,6 +58,7 @@
 module TMCharge
   DEFAULT_THRESHOLD = 5
   ORDER_TAG = 'treasuremaster'.freeze
+  COMMANDS = %w[charge list quote help].freeze
 
   ITEM_RX    = %r{<a exist="(?<id>[^"]+)" noun="(?<noun>[^"]+)">(?<name>[^<]+)</a>(?<rest>.*)$}
   CHARGES_RX = %r{\((?:<pushBold/>)?(?<current>\d+)(?:<popBold/>)?/(?<max>\d+) charges\)}
@@ -259,10 +263,10 @@ module TMCharge
       nil
     end
 
-    KNOWN_ARGS = %w[list quote full depleted max help].freeze
+    KNOWN_ARGS = %w[charge list quote full depleted max help].freeze
 
-    # With no command this script spends points, so a mistyped command must never
-    # fall through to a real run. The word right after max is its number.
+    # Only the charge command spends points, so a mistyped command must never
+    # reach a real run. The word right after max is its number.
     def unknown_args(args)
       number_at = args.index('max')&.succ
       args.each_with_index.reject { |arg, index| KNOWN_ARGS.include?(arg) || index == number_at }.map(&:first)
@@ -280,17 +284,16 @@ module TMCharge
 
         usage:
 
-           #{$clean_lich_char}#{script_name}
            #{$clean_lich_char}#{script_name} COMMAND OPTIONS
 
         commands:
 
-           (none)                    recharge everything at or below your threshold
-           list                      show what is due, no travel, no spending
+           charge                    recharge everything at or below your threshold
+           list                     show what is due, no travel, no spending
            quote                     get real prices at the treasure master, spends nothing
                                      shows what a real run would buy with your points
            quote full                price every item, ignoring your threshold, spends nothing
-           help                      show this message
+           help                      show this message (also shown with no command)
 
         options:
 
@@ -372,7 +375,7 @@ budget      = max_index && args[max_index + 1].to_s.delete(',').to_i
 script_name = Script.current.name
 try_help = "Try #{$clean_lich_char}#{script_name} help"
 
-if args.include?('help')
+if args.empty? || args.include?('help')
   respond TMCharge.help_text(script_name)
   exit
 end
@@ -380,6 +383,17 @@ end
 unknown = TMCharge.unknown_args(args)
 unless unknown.empty?
   echo "error: unrecognized command: #{unknown.join(' ')}. #{try_help}"
+  exit
+end
+
+# Exactly one command, so options alone (like depleted or max) never spend points.
+commands = args & TMCharge::COMMANDS
+if commands.empty?
+  echo "error: needs a command: charge, list, or quote. #{try_help}"
+  exit
+end
+if commands.size > 1
+  echo "error: use only one command, not #{commands.join(' and ')}. #{try_help}"
   exit
 end
 
@@ -407,7 +421,7 @@ due   = if quote_full
 due   = due.sort_by { |item| [item[:where] == :held ? 0 : 1, item[:current].to_i] }
 
 items.select { |item| item[:depleted] && !do_depleted && !quote_full }.each do |item|
-  TMCharge.info("Skipping depleted #{item[:name]}. Use ;tmcharge depleted to include it.")
+  TMCharge.info("Skipping depleted #{item[:name]}. Use #{$clean_lich_char}#{script_name} charge depleted to include it.")
 end
 items.select { |item| item[:noun] == 'tattoo' && (quote_full || item[:current].to_i <= limit) }.each do |item|
   TMCharge.info("Skipping #{item[:name]}. Tattoos do not recharge with bounty points.")
@@ -484,7 +498,7 @@ due.each do |item|
     TMCharge.cancel_order
     results.push(item: item, cost: cost, note: 'Skipped: over limit')
   elsif quote_only
-    # Runs the same checks as a real recharge, so this total predicts ;tmcharge.
+    # Runs the same checks as a real recharge, so this total predicts ;tmcharge charge.
     TMCharge.cancel_order
     total += cost
     points -= cost

@@ -1,0 +1,1543 @@
+=begin
+  papermaker_webui.lic (WebUI window, no Saga panel)
+
+  Opens a Lich WebUI window that runs a Papermaker (the Rumor Woods paper
+  mechanism) for you. Choose the paper type, an article and noun number
+  (from PONDER and GAZE), how many sheets to make, and where the supplies
+  live. The script sets the mechanism, then for every sheet keeps it
+  stocked (bark from a container; water poured from a container, with
+  free pitchers filled at the Misty's Teas decanter when you run out if you like, or by
+  casting 903 or 306; charges from silver wands, bought at the Marble House
+  when you run out if you like, or by casting 901; wax from candles for
+  butcher paper; optional dye from your own vials; an optional perfume poured before
+  each sheet, from your own bottles or bought at the Crystal Lotus in Mist
+  Harbor), TOUCHes it to make
+  the sheet, PUSHes it to take the sheet out, and puts the sheet in your
+  output container. Stock only fills every supply that has a source set up
+  to the mechanism's maximum without making any paper.
+
+  Stock is read from ANALYZE rather than from game messages, so a refill
+  that didn't take is caught before the next TOUCH. Dye is poured only when
+  none is stored (PULL purges a wrong color). The Stop button finishes the current
+  sheet and then stops. Settings are saved per character. Scan inventory
+  reads your whole inventory in one request and lists where your bark,
+  water, silver wands, candles, perfume, dye and natural fibers are,
+  filling in any blank container fields.
+
+  Commands:
+    ;papermaker_webui        - open the papermaker window
+    ;papermaker_webui help   - show this list
+
+  Author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and Review), RuseofFools (Very Little)
+  Required: Lich >= 5.25.0
+  Tags: papermaker, paper, crafting, mechanism, rumor woods, webui
+  Version: 1.15.0
+
+  Recently changed:
+    v1.15.0  (2026-12-07)
+      - Removed buying dye at Isle Dyes (a vial is too little dye for the mechanism).
+    v1.14.0  (2026-12-07)
+      - Water refills from the free decanter at Misty's Teas instead of buying carafes.
+    v1.13.0  (2026-12-07)
+      - Spent wands are remembered between runs and sold at the nearest pawnshop by default.
+    v1.12.0  (2026-12-07)
+      - Removed candle buying at the Mosquito Net Tent (shop no longer available).
+    v1.11.0  (2026-12-07)
+      - Stock only also loads dye, perfume and wax; blank containers fall back to the bark container.
+    v1.10.0  (2026-12-07)
+      - Stock only buys the whole shortfall in one trip, using each item's learned dose yield.
+    v1.9.0  (2026-12-07)
+      - Short of silver at a shop: withdraws 20,000 (settable) at the nearest bank and retries.
+    v1.8.0  (2026-12-07)
+      - Option to buy thin beeswax candles for wax at the Mosquito Net Tent in Mist Harbor.
+    v1.7.0  (2026-12-07)
+      - Dye option: your own, or bought at Isle Dyes (185 colors) and converted with ORDER BOTTLE.
+    v1.6.0  (2026-12-07)
+      - Stock only button fills supplies to max; perfume can be bought at the Crystal Lotus.
+    v1.5.0  (2026-12-07)
+      - Article, noun and perfume lock for paper types that fix them, with a note on what is made.
+    v1.4.0  (2026-12-07)
+      - Article and noun chosen by name from the PONDER/GAZE lists; LOOK checks current settings.
+    v1.3.0  (2026-12-07)
+      - Scan inventory button: finds papermaking materials and fills blank container fields.
+    v1.2.0  (2026-12-07)
+      - Water option that buys carafes at Harbor's Harvest (u3201920) when out.
+    v1.1.0  (2026-12-07)
+      - Charges option that buys silver wands at the Marble House (u160009) when out.
+    v1.0.0  (2026-12-07)
+      - Initial release.
+=end
+
+module PaperMaker
+  extend self
+
+  PAPER_TYPES = %w[writing mailing postcard bouquet envelope butcher natural-w natural-m goodie award].freeze
+  # PONDER (articles) and GAZE (nouns), in the mechanism's numbered order.
+  ARTICLES = [
+    'an antique', 'an ashen', 'an austere', 'a beribboned', 'a bite-marked', 'a blood-soaked', 'a bloody',
+    'a brass-gilted', 'a bronze-gilted', 'a charred', 'a coarse', 'a copper-gilted', 'a creased', 'a crinkled',
+    'a crisp', 'a crowded', 'a crumpled', 'a curled', 'a damp', 'a deckle-edged', 'a delicate', 'a die-cut',
+    'a dirt-dusted', 'a dirty', 'a dog-eared', 'a doodle-edged', 'a dusty', 'an elegant',
+    'an emblazoned', 'an embossed', 'an expensive', 'a faded', 'a fancy', 'a fibrous', 'a filmy', 'a fine',
+    'a flimsy', 'a flora-cut', 'a foil-edged', 'a foxed', 'a frayed', 'a gauzy', 'a gilt-bordered', 'a gilt-edged',
+    'a glossy', 'a gold-gilted', 'a grimy', 'a hand-painted', 'a heavyweight', 'a heraldic', 'an herbaceous',
+    'a humid', 'an illuminated', 'an ink-stained', 'an ink-streaked', 'an ivory',
+    'a jewel-toned', 'a lace-cut', 'a large', 'a leaf-framed', 'a limp', 'a matted', 'a messy', 'a mild-burnt',
+    'a moldy', 'a moth-eaten', 'a musk-scented', 'a musky', 'a nondescript', 'a notched', 'an oily', 'an ordinary',
+    'an oversized', 'a paint-dotted', 'a pale', 'a pearlized', 'a pewter-gilted', 'a piece of', 'a pleated',
+    'a print-covered', 'a pristine', 'a quality', 'a ragged', 'a rectangular',
+    'a ribbon-edged', 'a rich', 'a rigid', 'a rose-scented', 'a rough', 'a round-edged', 'a rust-stained',
+    'a salt-stained', 'a scallop-edged', 'a scorched', 'a scribbled', 'a seed-riddled', 'a sheer', 'a silky smooth',
+    'a silver-gilted', 'a singed', 'a sloppy', 'a small', 'a smoky', 'a smooth', 'a soggy', 'a soiled', 'a sooty',
+    'a splodgy', 'a spotted', 'a square', 'a stained', 'a stamped',
+    'a stiff', 'a supple', 'a tall', 'a tattered', 'a tea-stained', 'a textured', 'a thick', 'a thin', 'a tiny',
+    'a torn', 'a torn-edged', 'a translucent', 'an untrimmed', 'a variegated', 'a vellum', 'a velvety',
+    'a watercolored', 'a waterlogged', 'a watermarked', 'a water-stained', 'a wax-dotted', 'a wax-speckled',
+    'a waxy', 'a weathered', 'a wine-stained', 'a wing-shaped', 'a worn', 'a wrinkled'
+  ].freeze
+  NOUNS = %w[
+    addendum adumbrate advertisement agreement annal announcement article bill billet blueprint bookmark brief
+    brochure bulletin card certificate chart charter checklist citation codex codicil commendation contract
+    coupon dancecard debenture declaration decree dedication deed depiction diagram dispatch dissertation docket
+    document doodle draft drawing edict epistle flyer folio form handbill illustration indenture instruction
+    invitation invoice journal label landscape leaflet ledger letter letterhead license mandate manifest
+    manifesto manuscript map memo memoir memorandum menu message missive mural newsletter note notecard notelet
+    notice outline page palimpsest pamphlet paper papyrus parchment pass periodical permit petition picture
+    placard playbill portrait poster proclamation program proposal receipt recipe registry report roll roster
+    rubbing schedule schematic score scorecard scrap scroll sheet sign sketch slip statement stationery subpoena
+    summons syllabus synopsis tablature tariff testimonial ticket tract transcript treaty vellum voucher warrant
+    will writ
+  ].freeze
+
+  TYPE_LABELS = {
+    'writing' => 'Writing paper', 'mailing' => 'Mailing paper', 'postcard' => 'Postcard', 'bouquet' => 'Bouquet paper',
+    'envelope' => 'Envelopes', 'butcher' => 'Butcher paper', 'natural-w' => 'Natural writing paper',
+    'natural-m' => 'Natural mailing paper', 'goodie' => 'Goodie box', 'award' => 'Award'
+  }.freeze
+  # Types whose noun (SPIN) or article (TURN) is fixed by the mechanism.
+  FIXED_NOUN    = %w[postcard bouquet envelope butcher natural-w natural-m goodie award].freeze
+  FIXED_ARTICLE = %w[postcard bouquet butcher natural-w natural-m goodie award].freeze
+  NO_PERFUME    = %w[bouquet envelope butcher goodie award].freeze
+  NO_DYE        = %w[postcard goodie award].freeze
+  # What the mechanism makes for types with a fixed article or noun
+  # (gswiki Papermaker, tiers 3 to 9).
+  TYPE_NOTES = {
+    'postcard' => 'Always "a painted (town) postcard". No article, noun or dye; perfume is allowed.',
+    'bouquet' => 'Always "a piece of (color) bouquet paper". No article, noun or perfume; dye is allowed.',
+    'envelope' => 'The noun is always "envelope"; the article can be set. No perfume.',
+    'butcher' => 'Always "a piece of (color) butcher paper". Needs wax from a candle. No perfume.',
+    'natural-w' => 'Always "a sheaf of (color) (fiber) paper"; FEED a natural fiber first. Dye and perfume allowed.',
+    'natural-m' => 'Always "a sheaf of (color) (fiber) paper"; FEED a natural fiber first. Dye and perfume allowed.',
+    'goodie' => 'Always "a small treat box". Shape, dye, treats and ribbon are added to the box afterward (TURN, ADD, PUT, WRAP).',
+    'award' => 'Always "a simple award". Ribbon, ore and missives are added to it afterward (TURN, ADD, WHISPER, WRITE, TWIST).'
+  }.freeze
+
+  WATER_MODES  = { 'none' => 'Fill it yourself', 'pour' => 'Pour from an item', 'misty' => "Pour; fill free pitchers at Misty's Teas when out", '903' => 'Cast 903 (Minor Water)', '306' => 'Cast 306 (Holy Bolt)' }.freeze
+  CHARGE_MODES = { 'none' => 'Fill it yourself', 'wand' => 'Silver wands from a container', 'buy' => 'Silver wands, buy more when out','901' => 'Cast 901' }.freeze
+  PERFUME_MODES = { 'none' => 'No perfume', 'bag' => 'Your own bottle, from a container', 'lotus' => 'Buy at the Crystal Lotus when out' }.freeze
+  DYE_MODES = { 'none' => 'No dye (or pour it yourself)', 'bag' => 'Your own dye, from a container' }.freeze
+
+  DEFAULTS = {
+    'machine' => 'mechanism', 'type' => 'leave', 'article' => 0, 'noun' => 0, 'count' => 10,
+    'bark_bag' => '', 'output_bag' => '',
+    'water_mode' => 'none', 'water_item' => 'water', 'water_bag' => '', 'water_per_trip' => 5,
+    'charge_mode' => 'none', 'wand_bag' => '', 'wands_per_trip' => 5,
+    'candle_bag' => '', 'perfume_mode' => 'none', 'perfume_item' => '', 'perfume_bag' => '',
+    'perfume_scent' => 'Sandalwood Vanilla', 'perfume_per_trip' => 3,
+    'dye_mode' => 'none', 'dye_item' => '', 'dye_bag' => '',
+    'auto_withdraw' => true, 'withdraw_amount' => 20_000, 'sell_wands' => true
+  }.freeze
+
+  NOT_FOUND_RE = /What were you referring|I could not find|You can't|You cannot|Get what|You need a free hand/i
+  # The second ANALYZE (within 10 s of the first) shows "Current Status:"
+  # with lines like "Stored Water: None"; filled ones carry a count.
+  STOCK_RE     = /(Stored [A-Za-z ]+?|Natural Fibers?):\s*(None|\d+)(?:\s*\/\s*(\d+))?/i
+  # How each paper type may read in the mechanism's toggle window.
+  TYPE_MATCH = {
+    'writing' => /\A(?:writing)/i, 'mailing' => /\A(?:mailing)/i, 'postcard' => /postcard/i,
+    'bouquet' => /bou?quet/i, 'envelope' => /envelope/i, 'butcher' => /butcher/i,
+    'natural-w' => /natural[- ]*w/i, 'natural-m' => /natural[- ]*m/i,
+    'goodie' => /goodie|\bbox\b/i, 'award' => /award/i
+  }.freeze
+  WINDOW_RE    = /from "([^"]+)" to "([^"]+)"/
+
+  attr_accessor :page
+
+  def msg(text)
+    respond "[papermaker] #{text}"
+  end
+
+  # ---- settings -----------------------------------------------------------
+
+  def settings
+    @settings ||= begin
+      saved = (CharSettings['papermaker'] || {}).to_h
+      DEFAULTS.merge(saved).tap do |s|
+        s['type'] = 'goodie' if s['type'] == 'box' # older name for the goodie box
+        # Before the perfume source setting, a filled-in perfume meant "use it".
+        s['perfume_mode'] = 'bag' if !saved.key?('perfume_mode') && !s['perfume_item'].to_s.empty?
+        # Buying carafes at Harbor's Harvest became free pitchers at Misty's Teas.
+        s['water_mode'] = 'misty' if s['water_mode'] == 'buy'
+        # Buying dye at Isle Dyes was removed (too little dye for the mechanism).
+        s['dye_mode'] = s['dye_item'].to_s.empty? ? 'none' : 'bag' if s['dye_mode'] == 'isle'
+      end
+    end
+  end
+
+  def save_settings(data)
+    data = data.to_h
+    clean = DEFAULTS.keys.to_h do |key|
+      value = data.key?(key) ? data[key] : settings[key]
+      value = if %w[article noun count wands_per_trip water_per_trip perfume_per_trip withdraw_amount].include?(key)
+                value.to_i
+              elsif %w[auto_withdraw sell_wands].include?(key)
+                value == true || value.to_s == 'true'
+              else
+                value.to_s.strip
+              end
+      [key, value]
+    end
+    clean['count'] = clean['count'].clamp(0, 500)
+    clean['article'] = clean['article'].clamp(0, 999)
+    clean['noun'] = clean['noun'].clamp(0, 999)
+    clean['wands_per_trip'] = clean['wands_per_trip'].clamp(1, 20)
+    clean['water_per_trip'] = clean['water_per_trip'].clamp(1, 20)
+    clean['perfume_per_trip'] = clean['perfume_per_trip'].clamp(1, 10)
+    clean['withdraw_amount'] = clean['withdraw_amount'].clamp(1_000, 1_000_000)
+    clean['machine'] = 'mechanism' if clean['machine'].empty?
+    @settings = clean
+    @live = {}
+    CharSettings['papermaker'] = clean
+  end
+
+  # Unsaved dropdown choices, kept so a re-render (when the paper type
+  # changes) shows what was picked rather than the saved setting.
+  def live
+    @live ||= {}
+  end
+
+  def choose(key, value)
+    live[key] = value.to_s
+    refresh
+  end
+
+  # ---- talking to the game (script thread only) ---------------------------
+
+  # Sends a command and gathers reply lines until the game goes quiet for
+  # `quiet` seconds after the first line, or `timeout` runs out.
+  def converse(cmd, timeout: 4, quiet: 0.6)
+    clear
+    put cmd
+    lines = []
+    deadline = Time.now + timeout
+    last = nil
+    while Time.now < deadline
+      line = get?
+      if line
+        text = line.to_s.gsub(/<[^>]*>/, '').strip
+        next if text.empty? || text =~ /\A>/
+
+        lines << text
+        last = Time.now
+      else
+        break if last && Time.now - last > quiet
+        sleep 0.05
+      end
+    end
+    lines
+  end
+
+  def say(cmd, **opts)
+    waitrt?
+    waitcastrt?
+    reply = converse(cmd, **opts).join(' ')
+    log("> #{cmd}")
+    # The game's answer, except for the long ANALYZE / LOOK IN listings.
+    log("  #{reply[0, 180]}") unless reply.empty? || cmd =~ /\A(?:analyze|look in|order)\b/i
+    reply
+  end
+
+  # ---- inventory -------------------------------------------------------------
+
+  def hands
+    [GameObj.right_hand, GameObj.left_hand].compact.reject { |h| h.id.nil? || h.noun.to_s.empty? || h.name.to_s =~ /\AEmpty\z/i }
+  end
+
+  def hand_ids
+    hands.map(&:id)
+  end
+
+  def word_re(text)
+    words = text.to_s.strip.split(/\s+/).map { |w| Regexp.escape(w) }
+    words.empty? ? nil : /\b#{words.join('\s+(?:\S+\s+)*?')}\b/i
+  end
+
+  # The mechanism: in hand, then on the floor, then worn or carried.
+  def machine
+    re = word_re(settings['machine'])
+    found = hands.find { |h| h.name.to_s =~ re || h.noun.to_s =~ re } ||
+            (GameObj.loot || []).find { |o| o.name.to_s =~ re || o.noun.to_s =~ re } ||
+            (GameObj.inv || []).find { |o| o.name.to_s =~ re || o.noun.to_s =~ re }
+    @machine_id = found&.id
+    @machine_noun = found&.noun.to_s
+    found
+  end
+
+  def target
+    @machine_id ? "##{@machine_id}" : "my #{settings['machine']}"
+  end
+
+  # WHISPER needs the MY form: WHISPER MY MECHANISM {type | ARTICLE # | NOUN #}.
+  def whisper_target
+    noun = @machine_noun.to_s.empty? ? settings['machine'].to_s.split.last : @machine_noun
+    "my #{noun}"
+  end
+
+  def find_container(name)
+    re = word_re(name)
+    return nil unless re
+
+    (GameObj.inv || []).find { |o| o.name.to_s =~ re || o.noun.to_s =~ re }
+  end
+
+  # Contents of a worn container, looking in it (and opening it) once.
+  def contents_of(bag)
+    @looked ||= {}
+    unless @looked[bag.id] && bag.contents
+      reply = say("look in ##{bag.id}")
+      if reply =~ /closed/i
+        say("open ##{bag.id}")
+        @opened << bag.id
+        say("look in ##{bag.id}")
+      end
+      @looked[bag.id] = true
+    end
+    bag.contents || []
+  end
+
+  def free_hands(keep = [])
+    hands.each do |h|
+      next if keep.include?(h.id) || h.id == @machine_id
+
+      say("stow ##{h.id}")
+    end
+  end
+
+  def free_hand?
+    hands.size < 2
+  end
+
+  # Gets the first item in `bag_name` whose name matches `item_text`.
+  # Returns the item now in hand, or nil.
+  def get_item(bag_name, item_text, skip_ids = [])
+    re = word_re(item_text)
+    return nil unless re
+
+    bag = find_container(bag_name)
+    unless bag
+      log("No container matching \"#{bag_name}\".")
+      return nil
+    end
+    item = contents_of(bag).find do |o|
+      !skip_ids.include?(o.id) && o.name.to_s !~ /\bempty\b/i && (o.name.to_s =~ re || o.noun.to_s =~ re)
+    end
+    return nil unless item
+
+    free_hands unless free_hand?
+    reply = say("get ##{item.id}")
+    return nil if reply =~ NOT_FOUND_RE
+
+    sleep 0.2
+    @looked.delete(bag.id)
+    hands.find { |h| h.id == item.id } || hands.find { |h| h.name.to_s =~ re || h.noun.to_s =~ re }
+  end
+
+  def put_away(item, bag_name)
+    return unless item && hand_ids.include?(item.id)
+
+    bag = find_container(bag_name)
+    if bag
+      reply = say("put ##{item.id} in ##{bag.id}")
+      return unless reply =~ /won't fit|no room|too full|can't|cannot/i
+    end
+    say("stow ##{item.id}")
+  end
+
+  def close_opened
+    (@opened || []).each { |id| say("close ##{id}") }
+    @opened = []
+  end
+
+  # ---- mechanism state --------------------------------------------------------
+
+  # ANALYZE lists "Stored Water: 74/100 dose(s)" and so on. Keys are lowercase
+  # first words: water, bark, charges, dye, perfume, wax, natural.
+  # ANALYZE alternates: the first shows instructions, a second within 10 s
+  # shows "Current Status:". Keep analyzing (at most 3 times) until it does.
+  # Keys: dye, perfume, water, bark, charges, wax, natural. "None" is 0.
+  def stock
+    reply = ''
+    3.times do
+      reply = say("analyze #{target}", timeout: 5, quiet: 0.8)
+      break if reply =~ /Current Status:/i
+    end
+    found = {}
+    reply.scan(STOCK_RE) do |name, have, max|
+      key = name.to_s.sub(/\AStored\s+/i, '').strip.downcase.split.first
+      found[key] = [have.to_s =~ /none/i ? 0 : have.to_i, max&.to_i]
+    end
+    @stock = found
+    found
+  end
+
+  def have(key)
+    (@stock || {}).fetch(key, [nil, nil]).first
+  end
+
+  # Cycles TINKER (or WHISPER when the mechanism allows it) until the
+  # mechanism's window reads the wanted paper type.
+  def set_type(wanted)
+    return true if wanted.to_s.empty? || wanted == 'leave'
+
+    want_re = TYPE_MATCH.fetch(wanted, /#{Regexp.escape(wanted)}/i)
+    return true if @design && @design[:type].to_s =~ want_re
+
+    reply = say("whisper #{whisper_target} #{wanted}")
+    m = reply.match(WINDOW_RE)
+    return true if m && m[2] =~ want_re
+
+    (PAPER_TYPES.size + 2).times do
+      reply = say("tinker #{target}")
+      m = reply.match(WINDOW_RE)
+      unless m
+        log("TINKER gave no window change: #{reply[0, 160]}")
+        return false
+      end
+      return true if m[2] =~ want_re
+    end
+    log("Never saw \"#{wanted}\" while cycling the paper type.")
+    false
+  end
+
+  def set_numbered(kind, number)
+    number = number.to_i
+    return true if number <= 0
+
+    list = kind == 'article' ? ARTICLES : NOUNS
+    wanted = list[number - 1]
+    return true if wanted && @design && @design[kind.to_sym].to_s.casecmp?(wanted)
+
+    reply = say("whisper #{whisper_target} #{kind} #{number}")
+    return true if reply =~ WINDOW_RE || reply =~ /already/i
+
+    log("WHISPER #{kind.upcase} #{number} didn't change the window: #{reply[0, 160]}")
+    false
+  end
+
+  # LOOK shows the current settings on the mechanism's label frames:
+  # 'one displaying "a piece of" and the other stating "codicil."' and
+  # 'A third frame on one of the longer sides reads "writing"'.
+  def read_design
+    text = say("look #{target}")
+    design = {
+      article: text[/one displaying "([^"]+)"/, 1],
+      noun: text[/the other stating "([^"]+?)\.?"/, 1],
+      type: text[/third frame[^"]*?reads "([^"]+)"/, 1]
+    }
+    @design = design.values.any? ? design : nil
+  end
+
+  def design_text(design = @design)
+    return 'unknown' unless design
+
+    "#{design[:article]} #{design[:noun]} (#{design[:type]})"
+  end
+
+  # ---- refills ---------------------------------------------------------------
+
+  # Each refill tops a supply up to `goal`: 1 while making paper (refill
+  # only when it runs out), or the mechanism's maximum when stocking. A
+  # refill that adds nothing ends that supply's loop.
+  def max_of(key)
+    ((@stock || {})[key] || [])[1] || 100
+  end
+
+  # How many doses one carafe, wand or candle adds, learned from the first
+  # one used (ANALYZE before and after) and kept per character, so stocking
+  # can buy everything it needs in one trip. A candle is 10 (gswiki).
+  YIELD_DEFAULTS = { 'wax' => 10 }.freeze
+
+  def yields
+    @yields ||= YIELD_DEFAULTS.merge((CharSettings['papermaker_yields'] || {}).to_h)
+  end
+
+  def learn_yield(key, gained)
+    return unless gained.to_i > yields[key].to_i
+
+    yields[key] = gained.to_i
+    CharSettings['papermaker_yields'] = yields
+    log("Learned: one #{key} refill adds #{gained} dose(s).")
+  end
+
+  # How many to buy: enough to cover the shortfall when stocking and the
+  # yield is known, else the "Buy per trip" setting.
+  def buy_count(key, fill, per_trip, yield_key = key)
+    return per_trip.to_i unless fill
+
+    deficit = max_of(key) - have(key).to_i
+    per = yields[yield_key].to_i
+    return per_trip.to_i unless per.positive? && deficit.positive?
+
+    [(deficit / per.to_f).ceil, per_trip.to_i].max
+  end
+
+  def refill_bark(needed_sheets, fill: false)
+    have_now = have('bark').to_i
+    return true if have_now.positive? && !fill
+
+    bag = settings['bark_bag']
+    if bag.empty?
+      log('No bark container is set.')
+      return have_now.positive?
+    end
+    # Each bark makes 4 pages (4 doses); the mechanism holds 25 pieces.
+    pieces = fill ? (max_of('bark') - have_now) / 4 : [(needed_sheets / 4.0).ceil, 1].max
+    pieces = pieces.clamp(0, 25)
+    added = 0
+    pieces.times do
+      bark = get_item(bag, 'bark')
+      unless bark
+        log('No more bark in the bark container.') if added < pieces
+        break
+      end
+
+      reply = say("put ##{bark.id} in #{target}")
+      if hand_ids.include?(bark.id)
+        log("The mechanism took no more bark: #{reply[0, 160]}")
+        put_away(bark, bag)
+        break
+      end
+      added += 1
+    end
+    log("Added #{added} bark.") if added.positive?
+    stock
+    have('bark').to_i.positive?
+  end
+
+  def refill_water(fill: false)
+    goal = fill ? max_of('water') : 1
+    return true if have('water').to_i >= goal
+
+    case settings['water_mode']
+    when '903', '306'
+      spell = Spell[settings['water_mode'].to_i]
+      100.times do
+        break if have('water').to_i >= goal
+        unless spell.known? && spell.affordable?
+          log("Can't cast #{spell.num} (unknown or not enough mana).")
+          break
+        end
+        before = have('water').to_i
+        waitcastrt?
+        waitrt?
+        spell.cast(target)
+        stock
+        break if have('water').to_i <= before
+      end
+    when 'pour', 'misty'
+      @spent_water ||= []
+      # A decanter pitcher may hold a different amount than other water.
+      ykey = settings['water_mode'] == 'misty' ? 'pitcher' : 'water'
+      100.times do
+        break if have('water').to_i >= goal
+
+        item = get_item(settings['water_bag'], settings['water_item'], @spent_water)
+        if item.nil? && settings['water_mode'] == 'misty' &&
+           fetch_water(buy_count('water', fill, settings['water_per_trip'], ykey)).positive?
+          item = get_item(settings['water_bag'], settings['water_item'], @spent_water)
+        end
+        unless item
+          log("No more \"#{settings['water_item']}\" to pour.")
+          break
+        end
+        before = have('water').to_i
+        say("pour ##{item.id} in #{target}")
+        stock
+        learn_yield(ykey, have('water').to_i - before)
+        # A container that added no water is empty; never pick it again.
+        @spent_water << item.id if have('water').to_i <= before
+        held = hands.find { |h| h.id == item.id }
+        put_away(held, settings['water_bag']) if held
+      end
+    end
+    return true if have('water').to_i.positive?
+
+    log('The mechanism has no water.')
+    false
+  end
+
+  def refill_charges(fill: false)
+    goal = fill ? max_of('charges') : 1
+    return true if have('charges').to_i >= goal
+
+    case settings['charge_mode']
+    when '901'
+      spell = Spell[901]
+      100.times do
+        break if have('charges').to_i >= goal
+        unless spell.known? && spell.affordable?
+          log("Can't cast 901 (unknown or not enough mana).")
+          break
+        end
+        before = have('charges').to_i
+        waitcastrt?
+        waitrt?
+        spell.cast(target)
+        stock
+        break if have('charges').to_i <= before
+      end
+    when 'wand', 'buy'
+      spent = spent_wands
+      100.times do
+        break if have('charges').to_i >= goal
+
+        wand = get_item(settings['wand_bag'], 'silver wand', spent)
+        if wand.nil? && settings['charge_mode'] == 'buy' &&
+           buy_wands(buy_count('charges', fill, settings['wands_per_trip'])).positive?
+          wand = get_item(settings['wand_bag'], 'silver wand', spent)
+        end
+        unless wand
+          log('No unused silver wand left in the wand container.')
+          break
+        end
+        before = have('charges').to_i
+        say("put ##{wand.id} in #{target}")
+        # The depleted wand comes back to your hand; never feed it in again.
+        remember_spent_wand(wand.id)
+        returned = hands.find { |h| h.id == wand.id || h.noun.to_s =~ /\bwand\b/i }
+        put_away(returned, settings['wand_bag']) if returned
+        stock
+        learn_yield('charges', have('charges').to_i - before)
+      end
+    end
+    return true if have('charges').to_i.positive?
+
+    log('The mechanism has no charges.')
+    false
+  end
+
+  # ---- buying silver wands (Marble House, Arcane Sales) ----------------------
+
+  WAND_SHOP_UID = 160009
+  WAND_SHOP_ID  = 16363
+  CATALOG_ITEM_RE = /(\d+)\.\s+(.+?)(?=\s{2,}|\s+\d+\.\s|\z)/
+
+  def go2_room(id)
+    wait_while { running?('go2') }
+    start_script('go2', [id.to_s, '_disable_confirm_'])
+    wait_while { running?('go2') }
+    waitrt?
+    sleep 0.5
+  end
+
+  # Misty's Teas, Patio (u3216029, Lich room 17606): GET DECANTER on the
+  # glass-topped table pours you a small pitcher of water, free.
+  WATER_UID = 3216029
+  WATER_ID  = 17606
+
+  def shop_room(uid, fallback)
+    Array(Map.ids_from_uid(uid)).compact.first || fallback
+  rescue StandardError
+    fallback
+  end
+
+  def buy_wands(want = nil)
+    shopping_trip(shop: shop_room(WAND_SHOP_UID, WAND_SHOP_ID), shop_name: 'the Marble House',
+                  item_re: /\bsilver wand\b/i, item_label: 'silver wand',
+                  want: want || settings['wands_per_trip'], bag: settings['wand_bag'])
+  end
+
+  # Walks to Misty's Teas, fills `want` pitchers from the decanter into the
+  # water container, and walks back. Returns how many were filled.
+  def fetch_water(want = nil)
+    bag = settings['water_bag']
+    if bag.to_s.empty?
+      log('Fetching water needs a water container to keep the pitchers in.')
+      return 0
+    end
+    want = (want || settings['water_per_trip']).to_i.clamp(1, 50)
+    patio = shop_room(WATER_UID, WATER_ID)
+    home = Room.current&.id
+    log('CAUTION: your mechanism stays on the floor here while you fetch water.') if (GameObj.loot || []).any? { |o| o.id == @machine_id }
+    log("Going to Misty's Teas (u#{WATER_UID}, room #{patio}) for #{want} pitcher(s) of water.")
+    go2_room(patio) unless home == patio
+    unless Room.current&.id == patio
+      log("Couldn't reach Misty's Teas (room #{patio}).")
+      return 0
+    end
+
+    filled = 0
+    want.times do
+      free_hands unless free_hand?
+      before = hand_ids
+      reply = say('get decanter')
+      sleep 0.2
+      pitcher = hands.find { |h| !before.include?(h.id) }
+      unless pitcher
+        log("The decanter gave no pitcher: #{reply[0, 200]}")
+        break
+      end
+      put_away(pitcher, bag)
+      filled += 1
+    end
+    log("Filled #{filled} pitcher(s) of water.")
+    @looked = {}
+
+    if home && home != patio
+      go2_room(home)
+      log("Couldn't get back to room #{home}.") unless Room.current&.id == home
+    end
+    machine
+    filled
+  end
+
+  # ---- spent wands ---------------------------------------------------------------
+
+  # Wands the mechanism has drained. Kept per character (item ids last), so a
+  # spent wand is never fed in again on a later run, and sold at a pawnshop.
+  def spent_wands
+    @spent_wands ||= Array(CharSettings['papermaker_spent_wands']).map(&:to_s)
+  end
+
+  def remember_spent_wand(id)
+    return if spent_wands.include?(id.to_s)
+
+    spent_wands << id.to_s
+    CharSettings['papermaker_spent_wands'] = spent_wands
+  end
+
+  def forget_spent_wand(id)
+    spent_wands.delete(id.to_s)
+    CharSettings['papermaker_spent_wands'] = spent_wands
+  end
+
+  # Walks to the nearest pawnshop, SELLs every spent wand, and walks back.
+  def sell_spent_wands
+    return unless settings['sell_wands']
+    return if spent_wands.empty?
+
+    shop = %w[pawnshop pawn].map { |tag| Room.current&.find_nearest_by_tag(tag) rescue nil }.compact.first
+    unless shop
+      log('No pawnshop found on the map to sell the spent wands.')
+      return
+    end
+    home = Room.current&.id
+    log("Selling #{spent_wands.size} spent wand(s) at the pawnshop (room #{shop}).")
+    go2_room(shop) unless home == shop
+    unless Room.current&.id == shop
+      log("Couldn't reach the pawnshop (room #{shop}).")
+      return
+    end
+
+    sold = 0
+    coins = 0
+    spent_wands.dup.each do |id|
+      free_hands unless free_hand?
+      wand = hands.find { |h| h.id == id }
+      unless wand
+        say("get ##{id}")
+        wand = hands.find { |h| h.id == id }
+      end
+      # Not on you any more (sold, dropped, given away): stop tracking it.
+      next forget_spent_wand(id) unless wand
+
+      reply = say("sell ##{id}")
+      reply = say("sell #{wand.noun}") if reply =~ /What were you referring|I could not find/i
+      sleep 0.2
+      if hands.any? { |h| h.id == id }
+        log("The pawnshop didn't take it: #{reply[0, 160]}")
+        put_away(wand, settings['wand_bag'])
+      else
+        sold += 1
+        coins += reply[/hands you ([\d,]+) silver/i, 1].to_s.delete(',').to_i
+        forget_spent_wand(id)
+      end
+    end
+    log("Sold #{sold} spent wand(s) for #{coins} silver.")
+    @looked = {}
+
+    if home && home != shop
+      go2_room(home)
+      log("Couldn't get back to room #{home}.") unless Room.current&.id == home
+    end
+    machine
+  end
+
+  # ---- silver ------------------------------------------------------------------
+
+  SHORT_OF_SILVER_RE = /do not have enough silver|don't have enough silver|not enough silver|can(?:no|')t afford/i
+  BANK_FAIL_RE = /don't have|do not have|insufficient|not have that much|can't|cannot|What were you referring/i
+
+  def short_of_silver?(reply)
+    reply.to_s.match?(SHORT_OF_SILVER_RE)
+  end
+
+  # A shop said you are short of silver: walk to the nearest bank, WITHDRAW
+  # the set amount, and walk back to the shop. Once per shopping trip, so a
+  # second shortfall (or an empty account) ends the trip instead of looping.
+  # Returns true when silver was withdrawn and you are back in the shop.
+  def fetch_silver(shop)
+    return false unless settings['auto_withdraw']
+    return false if @withdrew_on_trip
+
+    @withdrew_on_trip = true
+    bank = begin
+      Room.current&.find_nearest_by_tag('bank')
+    rescue StandardError
+      nil
+    end
+    unless bank
+      log('Out of silver, and no bank found on the map from here.')
+      return false
+    end
+    amount = settings['withdraw_amount'].to_i
+    log("Out of silver; going to the bank (room #{bank}) to withdraw #{amount}.")
+    go2_room(bank) unless Room.current&.id == bank
+    unless Room.current&.id == bank
+      log("Couldn't reach the bank (room #{bank}).")
+      return false
+    end
+    reply = say("withdraw #{amount} silver", timeout: 5)
+    log("Bank: #{reply[0, 200]}")
+    ok = !reply.empty? && reply !~ BANK_FAIL_RE
+    log('The withdrawal did not go through; ending this shopping trip.') unless ok
+    go2_room(shop) unless Room.current&.id == shop
+    unless Room.current&.id == shop
+      log("Couldn't get back to the shop (room #{shop}).")
+      return false
+    end
+    free_hands unless free_hand?
+    ok
+  end
+
+  # Walks to a shop, buys one item at a time into `bag` (ORDER #, BUY), and
+  # walks back. The item's number is read from the catalog each trip.
+  # Returns how many were bought.
+  def shopping_trip(shop:, shop_name:, item_re:, item_label:, want:, bag:)
+    if bag.to_s.empty?
+      log("Buying #{item_label}s needs a container to keep them in.")
+      return 0
+    end
+    want = want.to_i.clamp(1, 50)
+    home = Room.current&.id
+    @withdrew_on_trip = false
+    log('CAUTION: your mechanism stays on the floor here while you shop.') if (GameObj.loot || []).any? { |o| o.id == @machine_id }
+    log("Going to #{shop_name} (room #{shop}) for #{want} #{item_label}(s).")
+    go2_room(shop) unless home == shop
+    unless Room.current&.id == shop
+      log("Couldn't reach #{shop_name}.")
+      return 0
+    end
+
+    free_hands unless free_hand?
+    catalog = say('order', timeout: 6, quiet: 1.0)
+    entry = catalog.scan(CATALOG_ITEM_RE).find { |_num, name| name =~ item_re }
+    bought = 0
+    if entry
+      want.times do
+        reply = say("order #{entry[0]}")
+        unless reply =~ /silvers/i
+          log("ORDER #{entry[0]} gave no price: #{reply[0, 160]}")
+          break
+        end
+        before = hand_ids
+        reply = say('buy')
+        sleep 0.2
+        item = hands.find { |h| !before.include?(h.id) }
+        unless item
+          redo if short_of_silver?(reply) && fetch_silver(shop)
+
+          log("Purchase failed: #{reply[0, 160]}")
+          break
+        end
+        put_away(item, bag)
+        bought += 1
+      end
+      log("Bought #{bought} #{item_label}(s).")
+    else
+      log("No #{item_label} in the #{shop_name} catalog right now.")
+    end
+    @looked = {}
+
+    if home && home != shop
+      go2_room(home)
+      log("Couldn't get back to room #{home}.") unless Room.current&.id == home
+    end
+    machine
+    bought
+  end
+
+  def refill_wax(fill: false)
+    goal = fill ? max_of('wax') : 1
+    return true if have('wax').to_i >= goal
+
+    if bag_for('candle_bag').empty?
+      log('Butcher paper needs wax: set a candle container.') unless fill
+      return have('wax').to_i.positive?
+    end
+    @spent_candles ||= []
+    40.times do
+      break if have('wax').to_i >= goal
+
+      candle = get_item(bag_for('candle_bag'), 'candle', @spent_candles)
+      unless candle
+        log('No more candles in the candle container.')
+        break
+      end
+      before = have('wax').to_i
+      # The instructions say to drop the candle ONTO the mechanism.
+      say("put ##{candle.id} on #{target}")
+      say("put ##{candle.id} in #{target}") if hand_ids.include?(candle.id)
+      stock
+      learn_yield('wax', have('wax').to_i - before)
+      if have('wax').to_i <= before
+        @spent_candles << candle.id
+        put_away(candle, bag_for('candle_bag')) if hand_ids.include?(candle.id)
+        log('A candle added no wax (scripted candles do not work).')
+        break
+      end
+    end
+    return true if have('wax').to_i.positive?
+
+    log('Butcher paper needs wax: put plain candles in the candle container.')
+    false
+  end
+
+  # ---- perfume ----------------------------------------------------------------
+
+  # The Crystal Lotus perfumery, Sea Turtle Lane, Mist Harbor (gswiki The
+  # Crystal Lotus). Each entry: scent, bottle as sold, and its room.
+  LOTUS_ROOMS = {
+    entry: [3223109, 19357], northeast: [3223110, 19403], northwest: [3223111, 19402]
+  }.freeze
+  LOTUS_PERFUMES = [
+    ['Sandalwood Vanilla', 'slender sky blue bottle', :entry], ['Spring Tide', 'fat-bodied smoky grey bottle', :entry],
+    ['Garden Bouquet', 'delicate saffron bottle', :entry], ["Winter's Kiss", 'squat plum bottle', :entry],
+    ['Autumn Breeze', 'faceted crimson bottle', :entry], ['Amberwood', 'short and squat amber bottle', :entry],
+    ['Tropical Spice', 'vine-etched viridian bottle', :entry], ['Moss', 'leaf-etched moss green bottle', :entry],
+    ['Tropical Breeze', 'whorl-etched cerulean bottle', :entry], ['Jungle Mist', 'leaf-shaped dark green bottle', :entry],
+    ['Tempest', 'white-whorled storm grey bottle', :northeast], ['Hyssop', 'thin soft pink bottle', :northeast],
+    ['Redwood', 'brown-grained redwood bottle', :northeast], ['Rum Spice', 'slender white glass bottle', :northeast],
+    ['Leather', 'slender leather-wrapped bottle', :northeast], ['Peppercorn', 'speckled black glass bottle', :northeast],
+    ['Tobacco', 'dusky grey glass bottle', :northeast], ['Mountain Summit', 'frosted plum glass bottle', :northeast],
+    ['Forest Glen', 'viridian smooth wood bottle', :northeast], ['Pine Thicket', 'narrow smooth pine bottle', :northeast],
+    ['Spiced Lime', 'speckled bright green bottle', :northwest], ['Cedar Grove', 'red-grained smooth cedar bottle', :northwest],
+    ['Night in the Desert', 'slender midnight blue bottle', :northwest], ['Bay Rum', 'thin clear glass bottle', :northwest],
+    ['Desert Sands', 'blue-whorled dusky tan bottle', :northwest], ['Bananaberry', 'berry-etched banana yellow bottle', :northwest],
+    ['Strawberries and Cream', 'cream-whorled strawberry pink bottle', :northwest],
+    ['Island Sunset', 'sun-embossed scarlet bottle', :northwest], ['Fireside', 'crystalline flame-shaped bottle', :northwest],
+    ['(unnamed scent)', 'verdant green wisp-shaped bottle', :northwest]
+  ].freeze
+
+  def lotus_choice
+    LOTUS_PERFUMES.find { |scent, _b, _r| scent == settings['perfume_scent'] } || LOTUS_PERFUMES.first
+  end
+
+  # The bottle the perfume step looks for in the perfume container.
+  def perfume_bottle
+    settings['perfume_mode'] == 'lotus' ? lotus_choice[1] : settings['perfume_item']
+  end
+
+  def buy_perfume
+    scent, bottle, room = lotus_choice
+    uid, rnum = LOTUS_ROOMS[room]
+    shopping_trip(shop: shop_room(uid, rnum), shop_name: "the Crystal Lotus (#{scent})",
+                  item_re: /\b#{Regexp.escape(bottle)}\b/i, item_label: "#{scent} perfume",
+                  want: settings['perfume_per_trip'], bag: bag_for('perfume_bag'))
+  end
+
+  # Perfume scents one sheet at a time, so it goes in before every TOUCH.
+  # force: Stock only loads it whatever paper type is set.
+  def add_perfume(force: false)
+    return true if settings['perfume_mode'] == 'none' || perfume_bottle.to_s.empty?
+    return true if NO_PERFUME.include?(settings['type']) && !force
+    return true if have('perfume').to_i.positive?
+
+    @spent_perfume ||= []
+    bottle = get_item(bag_for('perfume_bag'), perfume_bottle, @spent_perfume)
+    if bottle.nil? && settings['perfume_mode'] == 'lotus' && buy_perfume.positive?
+      bottle = get_item(bag_for('perfume_bag'), perfume_bottle, @spent_perfume)
+    end
+    unless bottle
+      log("Couldn't get a \"#{perfume_bottle}\"; making this sheet unscented.")
+      return true
+    end
+    say("pour ##{bottle.id} in #{target}")
+    stock
+    # A bottle that added no perfume is empty; never pick it again.
+    @spent_perfume << bottle.id unless have('perfume').to_i.positive?
+    put_away(bottle, bag_for('perfume_bag')) if hand_ids.include?(bottle.id)
+    true
+  end
+
+  # ---- dye --------------------------------------------------------------------
+
+  # What the dye step looks for in the dye container (your own dye).
+  def dye_text
+    settings['dye_item']
+  end
+  
+  # Dye colors one dose per sheet; the mechanism only takes a POUR when it
+  # holds no dye, so this pours only when stored dye is at zero.
+  def add_dye(force: false)
+    return true if settings['dye_mode'] == 'none' || dye_text.to_s.empty?
+    return true if NO_DYE.include?(settings['type']) && !force
+    return true if have('dye').to_i.positive?
+
+    @spent_dye ||= []
+    vial = get_item(bag_for('dye_bag'), dye_text, @spent_dye)
+    unless vial
+      log("Couldn't get \"#{dye_text}\"; this sheet will be undyed.")
+      return true
+    end
+    reply = say("pour ##{vial.id} in #{target}")
+    stock
+    unless have('dye').to_i.positive?
+      @spent_dye << vial.id
+      log("That dye added nothing (empty, or not a bottle the mechanism takes): #{reply[0, 160]}")
+    end
+    put_away(vial, bag_for('dye_bag')) if hand_ids.include?(vial.id)
+    true
+  end
+
+  # A purchase or supply container; blank falls back to the bark container,
+  # so one pack can hold everything.
+  def bag_for(key)
+    value = settings[key].to_s
+    value.empty? ? settings['bark_bag'].to_s : value
+  end
+
+  # Fills every supply that has a source set to the mechanism's maximum,
+  # without making paper. Dye and perfume go in once each (the mechanism
+  # takes a pour of either only when it holds none), whatever the paper type.
+  def stock_only
+    @busy = true
+    @stop = false
+    @opened = []
+    @looked = {}
+    refresh
+    s = settings
+    unless machine
+      set_status("Can't find your #{s['machine']} (in hand, on the floor or worn).", :danger)
+      return
+    end
+    free_hands
+    set_status('Stocking the mechanism...')
+    stock
+    log("Before: #{stock_text}")
+    refill_bark(0, fill: true) unless s['bark_bag'].empty?
+    refill_water(fill: true) unless s['water_mode'] == 'none'
+    refill_charges(fill: true) unless s['charge_mode'] == 'none'
+    refill_wax(fill: true) unless bag_for('candle_bag').empty?
+    add_dye(force: true)
+    add_perfume(force: true)
+    stock
+    sell_spent_wands
+    set_status("Stocked. #{stock_text}", :positive)
+  rescue StandardError => e
+    set_status("Error: #{e.message}", :danger)
+  ensure
+    close_opened rescue nil
+    @busy = false
+    refresh
+  end
+
+  # ---- the run (script thread only) ------------------------------------------
+
+  def run_batch
+    @busy = true
+    @stop = false
+    @opened = []
+    @looked = {}
+    @made = 0
+    @warned_stock = false
+    refresh
+    s = settings
+    unless machine
+      set_status("Can't find your #{s['machine']} (in hand, on the floor or worn).", :danger)
+      return
+    end
+    free_hands
+
+    set_status('Setting up the mechanism.')
+    read_design
+    log("Mechanism is set to: #{design_text}.")
+    return set_status('Could not set the paper type.', :danger) unless set_type(s['type'])
+
+    type = s['type']
+    set_numbered('article', s['article']) unless FIXED_ARTICLE.include?(type)
+    set_numbered('noun', s['noun']) unless FIXED_NOUN.include?(type)
+    log("Now set to: #{design_text}.") if read_design
+    preview = say("glance #{target}")
+    log("Glance: #{preview[0, 300]}") unless preview.empty?
+
+    total = s['count'].to_i
+    goal = total.zero? ? 'until supplies run out' : total.to_s
+    set_status("Making #{goal} sheet(s).")
+    loop do
+      break if total.positive? && @made >= total
+      if @stop
+        set_status("Stopped after #{@made} sheet(s).", :caution)
+        return
+      end
+
+      if stock.empty?
+        log('ANALYZE showed no stock lines, so refills are skipped; TOUCH will tell if something is missing.') unless @warned_stock
+        @warned_stock = true
+      else
+        remaining = total.positive? ? total - @made : 25 * 4
+        break unless refill_bark(remaining)
+        break unless refill_water
+        break unless refill_charges
+        break if type == 'butcher' && !refill_wax
+
+        add_dye
+        add_perfume
+      end
+      free_hands unless free_hand?
+
+      reply = say('touch ' + target, timeout: 6, quiet: 1.0)
+      unless reply =~ /chug|whirr/i
+        log("TOUCH didn't make a sheet: #{reply[0, 200]}")
+        stock
+        break
+      end
+
+      break unless take_sheet
+
+      @made += 1
+      set_status("Made #{@made}#{total.positive? ? " of #{total}" : ''}.")
+    end
+
+    tone = total.positive? && @made >= total ? :positive : :caution
+    sell_spent_wands
+    set_status("Done: #{@made} sheet(s) made.", tone)
+  rescue StandardError => e
+    set_status("Error: #{e.message}", :danger)
+  ensure
+    close_opened rescue nil
+    @busy = false
+    refresh
+  end
+
+  # PUSH hands over the finished sheet; it goes in the output container.
+  def take_sheet
+    before = hand_ids
+    reply = say("push #{target}")
+    sleep 0.2
+    sheet = hands.find { |h| !before.include?(h.id) }
+    unless sheet
+      log(reply =~ /EMPTY/ ? 'The retrieval slot was empty.' : "PUSH gave no sheet: #{reply[0, 200]}")
+      return false
+    end
+    log("Took #{sheet.name}.")
+    put_away(sheet, settings['output_bag'])
+    true
+  end
+
+  # ---- window state -------------------------------------------------------------
+
+  def log(text)
+    @log ||= []
+    @log << text.to_s
+    @log.shift while @log.size > 400
+    refresh
+  end
+
+  def set_status(text, tone = :neutral)
+    @status = text
+    @status_tone = tone
+    msg text
+    log(text)
+  end
+
+  def refresh
+    Lich::API.webui_refresh(@page) if @page
+  rescue StandardError => e
+    msg "Window refresh failed: #{e.message}"
+  end
+
+  def busy?
+    !!@busy
+  end
+
+  def request_stop
+    @stop = true
+  end
+
+  # The module outlives the script, so a run killed mid-batch would leave
+  # @busy set. Start every run clean.
+  def reset_session
+    @busy = false
+    @stop = false
+    @status = @status_tone = nil
+    @settings = nil
+    @stock = nil
+    @log = []
+    @machine_id = nil
+    @spent_wands = nil
+    @spent_water = []
+    @spent_perfume = []
+    @spent_candles = []
+    @spent_dye = []
+    @yields = nil
+    @live = {}
+  end
+
+  def handle(cmd, data)
+    case cmd
+    when :save
+      save_settings(data)
+      set_status('Settings saved.', :positive)
+    when :start
+      save_settings(data)
+      run_batch
+    when :stock
+      save_settings(data)
+      if machine
+        found = stock
+        set_status(found.empty? ? 'ANALYZE showed no stock lines.' : 'Stock read.')
+      else
+        set_status("Can't find your #{settings['machine']}.", :danger)
+      end
+    when :stockup
+      save_settings(data)
+      stock_only
+    when :scan
+      save_settings(data)
+      scan_inventory
+    end
+  end
+
+  # ---- inventory scan ---------------------------------------------------------
+
+  # What papermaking uses, by the container field it fills (nil = report only).
+  SCAN_CATEGORIES = [
+    { label: 'Bark', field: 'bark_bag', match: ->(i) { i.noun.to_s =~ /\Abark\z/i || i.name.to_s =~ /\bbark\z/i } },
+    { label: 'Water', field: 'water_bag', match: ->(i) { i.name.to_s =~ /\bwater\b/i && i.name.to_s !~ /\bempty\b/i } },
+    { label: 'Silver wands', field: 'wand_bag', match: ->(i) { i.name.to_s =~ /\bsilver wand\b/i } },
+    { label: 'Candles', field: 'candle_bag', match: ->(i) { i.noun.to_s =~ /\Acandle\z/i } },
+    { label: 'Perfume', field: 'perfume_bag', match: ->(i) { i.name.to_s =~ /\b(?:perfume|cologne|eau de \w+|toilet water)\b/i } },
+    { label: 'Dye', field: 'dye_bag', match: ->(i) { i.name.to_s =~ /\bdye\b/i } },
+    { label: 'Natural fiber (FEED by hand)', field: nil,
+      match: ->(i) { i.noun.to_s =~ /\A(?:cane|boll|frond|reed|sedge|hemp)\z/i || i.name.to_s =~ /\bcotton boll\b/i } },
+    { label: 'Papermaker', field: nil, match: ->(i) { i.noun.to_s =~ /\Amechanism\z/i } }
+  ].freeze
+
+  # Reads the whole inventory tree (Inventory.refresh, one request) and
+  # reports where every papermaking material is. Container fields that are
+  # blank are filled with the worn container holding the most of that
+  # material. Script thread only.
+  def scan_inventory
+    unless defined?(Inventory) && Inventory.respond_to?(:refresh)
+      set_status('This Lich has no Inventory module to scan with.', :danger)
+      return
+    end
+    set_status('Scanning inventory...')
+    snap = Inventory.refresh
+    unless snap
+      set_status('The inventory scan got no answer from the game. Try again in a moment.', :danger)
+      return
+    end
+
+    filled = []
+    SCAN_CATEGORIES.each do |cat|
+      hits = snap.all.select { |i| cat[:match].call(i) }
+      if hits.empty?
+        log("#{cat[:label]}: none found.")
+        next
+      end
+      by_place = hits.group_by { |i| place_of(i) }
+      summary = by_place.sort_by { |_p, items| -items.size }.map { |place, items| "#{items.size} #{place}" }
+      log("#{cat[:label]}: #{summary.join('; ')}")
+      next unless cat[:field] && settings[cat[:field]].to_s.empty?
+
+      # Only a container you wear can be searched while making paper.
+      best = hits.map(&:parent_item).compact.select { |p| p.relation == 'worn' }
+                 .group_by(&:id).values.max_by(&:size)&.first
+      next unless best
+
+      settings[cat[:field]] = best.name.to_s
+      filled << "#{cat[:label].downcase} -> #{best.name}"
+    end
+    CharSettings['papermaker'] = settings
+    @gen = (@gen || 0) + 1 unless filled.empty?
+    set_status(filled.empty? ? 'Scan done.' : "Scan done. Filled in: #{filled.join(', ')}.", :positive)
+  end
+
+  def place_of(item)
+    relation = item.relation.to_s
+    return 'in hand' if relation =~ /hand/i
+    return 'worn' if relation == 'worn'
+    return 'at your feet' if relation == 'atfeet'
+
+    parent = item.parent_item
+    return relation.empty? ? 'carried' : relation unless parent
+
+    where = "#{relation} #{parent.name}"
+    parent.relation == 'worn' ? where : "#{where} (not worn; move it to use it)"
+  end
+
+  def stock_text
+    return 'Stock: not read yet (Read stock, or start a batch).' if @stock.nil? || @stock.empty?
+
+    'Stock: ' + @stock.map { |k, (h, m)| m ? "#{k} #{h}/#{m}" : "#{k} #{h}" }.join(', ')
+  end
+
+  # Layout blocks run with self set to the WebUI builder, so everything they
+  # need is read into locals first, and callbacks reach the module through pm.
+  def render(ui, requests)
+    pm = self
+    s = settings
+    g = @gen || 0
+    busy = busy?
+    status = @status
+    tone = @status_tone || :neutral
+    lines = (@log || []).dup
+    stock_line = stock_text
+    type_opts = [{ value: 'leave', label: 'Leave as set' }] + PAPER_TYPES.map { |t| { value: t, label: TYPE_LABELS.fetch(t, t) } }
+    article_opts = [{ value: '0', label: 'Leave as set' }] + ARTICLES.each_with_index.map { |a, i| { value: (i + 1).to_s, label: "#{i + 1}. #{a}" } }
+    noun_opts = [{ value: '0', label: 'Leave as set' }] + NOUNS.each_with_index.map { |n, i| { value: (i + 1).to_s, label: "#{i + 1}. #{n}" } }
+    water_opts = WATER_MODES.map { |v, l| { value: v, label: l } }
+    charge_opts = CHARGE_MODES.map { |v, l| { value: v, label: l } }
+    cur_type = live['type'] || s['type'].to_s
+    cur_article = live['article'] || (s['article'].to_i.between?(1, ARTICLES.size) ? s['article'].to_i.to_s : '0')
+    cur_noun = live['noun'] || (s['noun'].to_i.between?(1, NOUNS.size) ? s['noun'].to_i.to_s : '0')
+    type_name = TYPE_LABELS.fetch(cur_type, cur_type)
+    article_fixed = FIXED_ARTICLE.include?(cur_type)
+    noun_fixed = FIXED_NOUN.include?(cur_type)
+    no_perfume = NO_PERFUME.include?(cur_type)
+    type_note = TYPE_NOTES[cur_type]
+    dye_mode = live['dye_mode'] || s['dye_mode'].to_s
+    no_dye = NO_DYE.include?(cur_type)
+    dye_opts = DYE_MODES.map { |v, l| { value: v, label: l } }
+    perfume_mode = live['perfume_mode'] || s['perfume_mode'].to_s
+    perfume_opts = PERFUME_MODES.map { |v, l| { value: v, label: l } }
+    scent_opts = LOTUS_PERFUMES.map { |scent, bottle, _r| { value: scent, label: "#{scent} (#{bottle})" } }
+    f = {}
+
+    ui.stack(gap: 8) do
+      ui.columns(key: 'main', count: 2, weights: [3, 2], gap: 12, row_align: :start) do
+        ui.stack(slot: '0', gap: 6) do
+          ui.columns(key: 'what', count: 2, weights: [1, 1], row_align: :end) do
+            f['machine'] = ui.text_input(slot: '0', key: "machine-#{g}", label: 'Mechanism (noun or name)', value: s['machine'].to_s, max_length: 60)
+            f['type'] = ui.select(slot: '1', key: "type-#{g}", label: 'Paper type', options: type_opts, value: cur_type,
+                                  on: { change: proc { |ev| pm.choose('type', ev.payload[:value]) } })
+          end
+          ui.columns(key: 'numbers', count: 3, weights: [1, 1, 1], row_align: :end) do
+            f['article'] = ui.select(slot: '0', key: "article-#{g}", options: article_opts, value: cur_article,
+                                     label: article_fixed ? "Article (fixed for #{type_name})" : 'Article (PONDER list)',
+                                     disabled: article_fixed,
+                                     on: { change: proc { |ev| pm.choose('article', ev.payload[:value]) } })
+            f['noun'] = ui.select(slot: '1', key: "noun-#{g}", options: noun_opts, value: cur_noun,
+                                  label: noun_fixed ? "Noun (fixed for #{type_name})" : 'Noun (GAZE list)',
+                                  disabled: noun_fixed,
+                                  on: { change: proc { |ev| pm.choose('noun', ev.payload[:value]) } })
+            f['count'] = ui.number_input(slot: '2', key: "count-#{g}", label: 'Sheets (0 = until out)', value: s['count'].to_i, min: 0, max: 500)
+          end
+          ui.text(key: 'type-note', emphasis: :subtle, content: "#{type_name}: #{type_note}") if type_note
+          ui.columns(key: 'bags', count: 2, weights: [1, 1], row_align: :end) do
+            f['bark_bag'] = ui.text_input(slot: '0', key: "bark_bag-#{g}", label: 'Bark container', value: s['bark_bag'].to_s, placeholder: 'e.g. sack', max_length: 60)
+            f['output_bag'] = ui.text_input(slot: '1', key: "output_bag-#{g}", label: 'Put finished sheets in (blank = stow)', value: s['output_bag'].to_s, max_length: 60)
+          end
+          ui.columns(key: 'water', count: 4, weights: [2, 1, 1, 1], row_align: :end) do
+            f['water_mode'] = ui.select(slot: '0', key: "water_mode-#{g}", label: 'Water', options: water_opts, value: s['water_mode'].to_s)
+            f['water_item'] = ui.text_input(slot: '1', key: "water_item-#{g}", label: 'Water item', value: s['water_item'].to_s, max_length: 60)
+            f['water_bag'] = ui.text_input(slot: '2', key: "water_bag-#{g}", label: 'in container', value: s['water_bag'].to_s, max_length: 60)
+            f['water_per_trip'] = ui.number_input(slot: '3', key: "water_per_trip-#{g}", label: 'Pitchers per trip', value: s['water_per_trip'].to_i, min: 1, max: 20)
+          end
+          ui.columns(key: 'charge', count: 3, weights: [2, 2, 1], row_align: :end) do
+            f['charge_mode'] = ui.select(slot: '0', key: "charge_mode-#{g}", label: 'Charges', options: charge_opts, value: s['charge_mode'].to_s)
+            f['wand_bag'] = ui.text_input(slot: '1', key: "wand_bag-#{g}", label: 'Wand container', value: s['wand_bag'].to_s, max_length: 60)
+            f['wands_per_trip'] = ui.number_input(slot: '2', key: "wands_per_trip-#{g}", label: 'Buy per trip', value: s['wands_per_trip'].to_i, min: 1, max: 20)
+          end
+          f['sell_wands'] = ui.checkbox(key: "sell_wands-#{g}", checked: s['sell_wands'] == true,
+                                        label: 'Sell spent wands at the nearest pawnshop when done')
+          f['candle_bag'] = ui.text_input(key: "candle_bag-#{g}", label: 'Candle container (wax, for butcher paper; blank = bark container)',
+                                          value: s['candle_bag'].to_s, max_length: 60)
+          ui.columns(key: 'bank', count: 2, weights: [3, 1], row_align: :end) do
+            f['auto_withdraw'] = ui.checkbox(slot: '0', key: "auto_withdraw-#{g}", checked: s['auto_withdraw'] == true,
+                                             label: 'Short of silver at a shop? Withdraw at the nearest bank and try again')
+            f['withdraw_amount'] = ui.number_input(slot: '1', key: "withdraw_amount-#{g}", label: 'Silver to withdraw',
+                                                   value: s['withdraw_amount'].to_i, min: 1_000, max: 1_000_000, step: 1_000)
+          end
+          ui.columns(key: 'perfume', count: 5, weights: [2, 2, 2, 2, 1], row_align: :end) do
+            f['perfume_mode'] = ui.select(slot: '0', key: "perfume_mode-#{g}", options: perfume_opts, value: perfume_mode,
+                                          label: no_perfume ? "Perfume (#{type_name} skips it; Stock only loads it)" : 'Perfume',
+                                          disabled: false,
+                                          on: { change: proc { |ev| pm.choose('perfume_mode', ev.payload[:value]) } })
+            f['perfume_item'] = ui.text_input(slot: '1', key: "perfume_item-#{g}", label: 'Bottle (your own)', value: s['perfume_item'].to_s,
+                                              placeholder: 'e.g. crimson bottle', max_length: 60, disabled: perfume_mode != 'bag')
+            f['perfume_scent'] = ui.select(slot: '2', key: "perfume_scent-#{g}", label: 'Crystal Lotus scent (5,000 each)', options: scent_opts,
+                                           value: s['perfume_scent'].to_s, disabled: perfume_mode != 'lotus')
+            f['perfume_bag'] = ui.text_input(slot: '3', key: "perfume_bag-#{g}", label: 'Perfume container', value: s['perfume_bag'].to_s,
+                                             max_length: 60, disabled: perfume_mode == 'none')
+            f['perfume_per_trip'] = ui.number_input(slot: '4', key: "perfume_per_trip-#{g}", label: 'Buy per trip', value: s['perfume_per_trip'].to_i,
+                                                    min: 1, max: 10, disabled: perfume_mode != 'lotus')
+          end
+          ui.columns(key: 'dye', count: 3, weights: [1, 1, 1], row_align: :end) do
+            f['dye_mode'] = ui.select(slot: '0', key: "dye_mode-#{g}", options: dye_opts, value: dye_mode,
+                                      label: no_dye ? "Dye (#{type_name} skips it; Stock only loads it)" : 'Dye',
+                                      on: { change: proc { |ev| pm.choose('dye_mode', ev.payload[:value]) } })
+            f['dye_item'] = ui.text_input(slot: '1', key: "dye_item-#{g}", label: 'Dye (your own)', value: s['dye_item'].to_s,
+                                          placeholder: 'e.g. verdant green dye', max_length: 60, disabled: dye_mode == 'none')
+            f['dye_bag'] = ui.text_input(slot: '2', key: "dye_bag-#{g}", label: 'Dye container', value: s['dye_bag'].to_s,
+                                         max_length: 60, disabled: dye_mode == 'none')
+          end
+          
+          fields = f.values
+          collect = proc do |ev|
+            sub = ev.submission
+            f.to_h { |key, handle| [key, sub[handle.cid]] }
+          end
+          # Two even rows of three, declared in slot order (CSS grid places
+          # them in declaration order). Below 620 px WebUI stacks them.
+          ui.columns(key: 'tools', count: 3, weights: [1, 1, 1], row_align: :stretch) do
+            ui.button(slot: '0', key: 'save', label: 'Save settings', disabled: busy, submit: fields,
+                      on: { activate: proc { |ev| requests << [:save, collect.call(ev)] } })
+            ui.button(slot: '1', key: 'stock', label: 'Read stock', disabled: busy, submit: fields,
+                      on: { activate: proc { |ev| requests << [:stock, collect.call(ev)] } })
+            ui.button(slot: '2', key: 'scan', label: 'Scan inventory', disabled: busy, submit: fields,
+                      on: { activate: proc { |ev| requests << [:scan, collect.call(ev)] } })
+          end
+          ui.columns(key: 'run', count: 3, weights: [1, 1, 1], row_align: :stretch) do
+            ui.button(slot: '0', key: 'stockup', label: 'Stock only', disabled: busy, submit: fields,
+                      tooltip: 'Fill every supply that has a source set to the maximum, without making paper',
+                      on: { activate: proc { |ev| requests << [:stockup, collect.call(ev)] unless pm.busy? } })
+            ui.button(slot: '1', key: 'start', label: 'Start', variant: :primary, disabled: busy, submit: fields,
+                      on: { activate: proc { |ev| requests << [:start, collect.call(ev)] unless pm.busy? } })
+            ui.button(slot: '2', key: 'stop', label: 'Stop after sheet', variant: :danger, disabled: !busy,
+                      tooltip: 'Finish the current sheet, then stop',
+                      on: { activate: proc { pm.request_stop } })
+          end
+        end
+
+        ui.stack(slot: '1', gap: 6) do
+          ui.text(key: 'stock', emphasis: :strong, content: stock_line)
+          ui.text(key: 'status', tone: tone, content: status) if status
+          ui.log(key: 'log', lines: lines, max_lines: 400, follow: true, wrap: :word)
+        end
+      end
+    end
+  end
+
+  # ---- opening the window (Windows, Linux and macOS) ------------------------
+
+  MAC_BROWSER_APPS = [
+    'Google Chrome', 'Microsoft Edge', 'Brave Browser', 'Chromium', 'Vivaldi', 'Google Chrome Canary'
+  ].freeze
+
+  def mac?
+    RUBY_PLATFORM =~ /darwin/i ? true : false
+  end
+
+  def mac_helper_ready?
+    path = defined?(Lich::WebUI::NativeHost::EXECUTABLE) ? Lich::WebUI::NativeHost::EXECUTABLE : nil
+    path ? File.executable?(path) : false
+  end
+
+  def mac_chromium_browser
+    roots = ['/Applications', File.join(Dir.home, 'Applications')]
+    MAC_BROWSER_APPS.each do |app|
+      roots.each do |root|
+        path = File.join(root, "#{app}.app", 'Contents', 'MacOS', app)
+        return path if File.file?(path) && File.executable?(path)
+      end
+    end
+    nil
+  end
+
+  # macOS Lich wants a helper app it doesn't ship built; use a Chrome-family
+  # app window instead, or the default browser as a last resort.
+  def open_window(page)
+    return Lich::API.webui_open(page: page) unless mac?
+    return Lich::API.webui_open(page: page) if mac_helper_ready? || !ENV['LICH_WEBUI_BROWSER'].to_s.strip.empty?
+
+    browser = mac_chromium_browser
+    return open_in_default_browser(page) unless browser
+
+    ENV['LICH_WEBUI_BROWSER'] = browser
+    begin
+      Lich::API.webui_open(page: page)
+    ensure
+      ENV.delete('LICH_WEBUI_BROWSER')
+    end
+  end
+
+  def open_in_default_browser(page)
+    url = Lich::API.webui_launch_url(page: page)
+    Process.detach(Process.spawn('open', url, out: File::NULL, err: File::NULL))
+    msg 'Opened in your default browser. Closing the tab does not stop the script; use ;kill papermaker_webui.'
+    true
+  rescue StandardError => e
+    msg "Could not open a browser: #{e.class}"
+    false
+  end
+end
+
+if (Script.current.vars[1] || '').downcase == 'help'
+  PaperMaker.msg 'Commands:'
+  respond '  ;papermaker_webui        - open the papermaker window'
+  respond '  ;papermaker_webui help   - show this list'
+  exit
+end
+
+unless defined?(Lich::API) && Lich::API.respond_to?(:webui_page)
+  begin
+    require File.join(LIB_DIR, 'api', 'webui')
+  rescue LoadError => e
+    PaperMaker.msg "This Lich has no WebUI (needs 5.25.0+): #{e.message}"
+    exit
+  end
+end
+
+unless Lich::WebUI.presentation_enabled?
+  PaperMaker.msg 'WebUI presentation was off in this Lich; turning it on for this window.'
+  Lich::WebUI.configure_presentation(enabled: true)
+end
+
+requests = Queue.new
+PaperMaker.reset_session
+
+page = Lich::API.webui_page(owner: Script.current, id: 'papermaker', title: 'Papermaker',
+                            props: { size: [1100, 760] },
+                            on: { close: proc { requests << [:close, nil] } }) do |ui|
+  PaperMaker.render(ui, requests)
+end
+PaperMaker.page = page
+
+begin
+  Lich::API.webui_refresh(page)
+  Lich::API.webui_start
+  unless PaperMaker.open_window(page)
+    PaperMaker.msg 'Could not open the window. The reason is in the Lich log (look for "unable to open WebUI window").'
+    if PaperMaker.mac?
+      PaperMaker.msg 'On a Mac: install Google Chrome, or set LICH_WEBUI_BROWSER to a Chrome-family browser, or build the helper with lib/webui/native/macos/build.sh.'
+    end
+    exit
+  end
+
+  loop do
+    cmd, data = requests.pop
+    break if cmd == :close
+
+    begin
+      PaperMaker.handle(cmd, data)
+    rescue StandardError => e
+      PaperMaker.set_status("Error: #{e.message}", :danger)
+    end
+  end
+ensure
+  PaperMaker.page = nil
+  Lich::WebUI.close(page) rescue nil
+end

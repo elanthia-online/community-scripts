@@ -1,0 +1,77 @@
+# This script counts either the total number of items in a container, or the total count of items that match any given criteria you specify (and how many of each individual item type there are).  As usual, start the script with 'help' as a command line variable and it will echo some usage information.
+
+if script.vars.empty? or script.vars[1] =~ /help/i
+	 echo
+	 respond("To count all items in a container, enter the container name (;count cloak). Anything given after the container name is considered one of the items to be counting (e.g., ;count cloak wand rod)")
+	 echo
+	 respond("To also list the individual count of each item in the container (as opposed to only the total count of all items), enter the word `verbose' among the script arguments.")
+	 echo
+	 exit
+elsif script.vars.find { |arg| arg =~ /^verbose$/i }
+	verbose = true
+	script.vars.delete("verbose")
+else
+	verbose = false
+end
+
+fput "look in my #{script.vars[1]}"
+line = matchwait("In the .+ you see","There is nothing in there","Hanging from your .+ you see")
+
+if line =~ /^There is nothing in there/
+	echo("No items in the container")
+	exit
+end
+
+if script.vars[2].nil?
+	contents = line.gsub(/(?:you see|and) (?:an?|some) /,',').sub('.','')
+	num = contents.scan(/\,|\./).length
+else
+	contents = line.gsub(/ and (?=an?|some)|\./,',')
+	num = contents.scan(/(?:#{script.vars[2..-1].join('|')})(?=[.,])/).length
+end
+
+if script.vars[2].nil?
+	respond("Total of #{num} items.")
+	exit unless verbose
+end
+
+if verbose
+	hash = Hash.new
+        line =~ /^In the .* you see (.*)\.$/
+        ary = $1.split(/, | and /)
+#	ary = line.scan(/[^,]+(?=,)/)
+#	ary.push ary.last.slice!(/.* (?=and (?:an?|some) )/)
+#	ary.unshift ary.shift.split(/^.*you see /)
+#	ary.flatten!
+#	ary.shift
+	ary.each { |item| hash[item.strip] += 1 }
+	hash.sort_by { |key, val| key.sub(/\s*\w+\s*/, "") }.each { |key, val|
+		respond sprintf("(%d)\t%s", val, key)
+	}
+	exit
+end
+
+hash = Hash.new
+objects = contents.scan(/(?:and\s*)?(?:\ban?\b|\bsome\b)[^,.]*(?:#{script.vars[2..-1].join('|')})[^,.]*/)
+num = objects.length
+
+objects.each { |obj|
+	hash[obj] += 1
+}
+
+respond
+
+hash.sort_by { |key, val| [ key.slice(/[^\s]+[,.]?$/), key.split[0..-2].join("\s") ] }.each { |key, val|
+	respond sprintf("(%d) %s.", val, key)
+}
+
+respond
+
+script.vars[2..-1].sort.each { |str|
+	count = 0
+	hash.each_pair { |item, n|
+		count += n if item =~ /#{str}/i
+	}
+	respond sprintf('Total count of "%s" is %d.', str, count)
+}
+

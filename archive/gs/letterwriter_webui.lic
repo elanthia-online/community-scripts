@@ -1,0 +1,1325 @@
+=begin
+  letterwriter_webui.lic (WebUI window, no Saga panel)
+
+  Opens a Lich WebUI window for composing letters, notices and pages for
+  message boards, then writes them onto paper in game. You type heading
+  lines, a body and a signature; every line break and blank line is written
+  as typed. The window shows a live preview of how the page will read,
+  split into the WRITEs that will be sent, and checks the paper's limits
+  before anything is written.
+
+  Paper: a page already in hand is always used first. Then, in order and
+  only if set in the window (saved per character): paper from the paper
+  container (with a quill if it holds one); a page pulled from the named
+  Thaumaturge tome (15 minute cooldown); a sheet bought at the nearest mail
+  office when "buy a sheet" is ticked (the first paper in its catalog, and
+  you are walked back when done). The paper is ANALYZEd to learn its limits (mail paper: 15 blocks of 900; stationery: 511), and each send
+  stays under 900 characters counting the "write #id;" part. A write that
+  would land in the block before it carries its own line breaks, so the page
+  reads as typed. The quill is put back and the finished page is left in
+  your hand for PUT on a board. Curly quotes, dashes and other non-ASCII
+  characters are turned into plain ASCII, and | (the game's line break) is
+  reserved for formatting. Letters are saved by name, shared by every
+  character in this game. On first run the Icemule letter and the 8
+  bestself pages are imported as saved letters.
+
+  Mail: choose standard, express or first class and a player name, and once
+  the page is written the script walks to the nearest mail office, puts the
+  page in an envelope (one from your inventory, or bought from the office
+  when you have none or choose to always buy), closes it, sends MAIL SEND
+  <name> <speed>, repeats it to confirm the price, and walks back.
+
+  Commands:
+    ;letterwriter_webui        - open the letter writer window
+    ;letterwriter_webui help   - show this list
+
+  Author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and Review), RuseofFools (Very Little)
+  Required: Lich >= 5.25.0
+  Tags: writing, tome, parchment, mail, roleplay, webui
+  Version: 1.7.0
+
+  Recently changed:
+    v1.7.0  (2026-12-07)
+      - Tome is used only when named in the new Thaumaturge tome box.
+    v1.6.0  (2026-12-07)
+      - Option to buy a sheet of paper at the nearest mail office when none is on hand.
+    v1.5.0  (2026-12-07)
+      - Mail option: envelopes the letter and sends it standard, express or first class.
+    v1.4.0  (2026-12-07)
+      - Opens on macOS without Lich's helper app: Chrome-family app window, else the default browser.
+    v1.3.0  (2026-12-07)
+      - Analyzes the paper for its limits and keeps writes from merging into the block before.
+    v1.2.0  (2026-12-07)
+      - Writes line breaks and blank lines exactly as typed; paragraph checkbox removed.
+    v1.1.0  (2026-12-07)
+      - Paper container setting: takes paper and quill from a named container.
+    v1.0.0  (2026-12-07)
+      - Initial release.
+=end
+
+require 'yaml'
+require 'fileutils'
+
+module LetterWriter
+  extend self
+
+  # Paper is filled in blocks (paragraphs). | is a line break, so || leaves
+  # an empty line (| | would leave a line holding a space). ANALYZE on the
+  # paper tells its type; mail paper says "up to 15 blocks of 900 characters
+  # each". Stationery holds one block of 511 (gswiki Stationery_paper).
+  PROFILES = {
+    'mail'       => { label: 'Mail paper', section: 900, sections: 15 }.freeze,
+    'stationery' => { label: 'Stationery paper', section: 511, sections: 1 }.freeze
+  }.freeze
+  # One send is at most 900 characters, and that count includes the
+  # "write #id;" in front (GM note), so leave room for it.
+  SEND_LIMIT = 900
+  SEND_OVERHEAD = 20
+  LINE_GAP = '|'.freeze
+
+  # Every noun the game accepts as writable paper. Some (scroll, pass, map,
+  # ticket, journal, ...) are also ordinary items, so a page that was just
+  # pulled is found by being the new item in hand, not by noun; this list
+  # only decides whether a page you were ALREADY holding counts.
+  PAPER_NOUNS = %w[
+    addendum adumbrate advertisement agreement annal announcement article bill billet blueprint
+    bookmark brief brochure bulletin card certificate chart charter checklist citation
+    codex codicil commendation contract coupon dancecard debenture declaration decree dedication
+    deed depiction diagram dispatch dissertation docket document doodle draft drawing
+    edict epistle flyer folio form handbill illustration indenture instruction invitation
+    invoice journal label landscape leaflet ledger letter letterhead license mandate
+    manifest manifesto manuscript map memo memoir memorandum menu message missive
+    mural newsletter note notecard notelet notice outline page palimpsest pamphlet
+    paper papyrus parchment pass periodical permit petition picture placard playbill
+    portrait poster proclamation program proposal receipt recipe registry report roll
+    roster rubbing schedule schematic score scorecard scrap scroll sheet sign
+    sketch slip statement stationery subpoena summons syllabus synopsis tablature tariff
+    testimonial ticket tract transcript treaty vellum voucher warrant will writ
+  ].freeze
+  PAGE_NOUN_RE   = /\A(?:#{PAPER_NOUNS.join('|')})\z/i
+  # Mail paper answers the first write with only "You decide to write your
+  # letter in <language>." and later ones with "You set your quill to your
+  # parchment and write down your thoughts..."; stationery with "...as ink
+  # flows smoothly from your quill."
+  # Anchored to the start of the line, so speech or room text that happens
+  # to contain these words ("Bob says, 'You can't...'") is not taken as the
+  # reply.
+  WRITE_OK_RE    = /^(?:You decide to write your letter in|You set your quill to your|The .{1,60}? before you fills with|You write the following message|You add some additional thoughts)/i
+  WRITE_ERROR_RE = /^(?:And just how do you plan to write|What were you referring|I could not find|You can't|You cannot|That's too long|There is no room|There isn't (?:enough )?room|.{0,80}already (?:been )?written|Usage:|You need (?:a|to) )/i
+  # Real writing paper, tried first when taking paper from a container, so a
+  # card, pass or schedule (all in PAPER_NOUNS) isn't picked over it.
+  PLAIN_PAPER_RE = /\A(?:paper|parchment|papyrus|vellum|page|sheet|stationery|notepaper|letter|missive|note|notecard|scrap)\z/i
+  GET_REPLY_RE   = /You remove|You pick up|You get|You grab|You take|You need a free hand|Get what|What were you referring|I could not find/i
+  PUT_REPLY_RE   = /You put|You place|You slip|You tuck|won't fit|What were you referring|I could not find|You can't/i
+  PULL_REPLY_RE  = /comes free|page|cooldown|not yet|recently|wait|can't|cannot|What were you referring|I could not find/i
+  SPEAK_REPLY_RE = /You will now speak|You are now speaking|You don't know|not a language|You are already speaking|Usage:/i
+
+  # Typographic characters turned into plain ASCII before writing.
+  ASCII_MAP = {
+    0x2018 => "'", 0x2019 => "'", 0x201A => "'", 0x2032 => "'",
+    0x201C => '"', 0x201D => '"', 0x201E => '"', 0x2033 => '"',
+    0x2013 => '-', 0x2014 => ' - ', 0x2015 => ' - ', 0x2212 => '-',
+    0x2026 => '...', 0x00A0 => ' ', 0x2022 => '*', 0x00B7 => '*'
+  }.map { |cp, ascii| [[cp].pack('U'), ascii] }.to_h.freeze
+
+  EMPTY_LETTER = {
+    'name' => '', 'title' => '', 'body' => '', 'signature' => '',
+    'language' => '', 'mail' => 'none', 'recipient' => '', 'envelope' => 'inventory'
+  }.freeze
+
+  # MAIL SEND speeds (gswiki Mail_system: no stamp, cost by speed and weight).
+  MAIL_SPEEDS = {
+    'none' => "Don't mail it", 'standard' => 'Mail standard (60 min)',
+    'express' => 'Mail express (20 min)', 'first' => 'Mail first class (immediate)'
+  }.freeze
+  ENVELOPE_SOURCES = {
+    'inventory' => 'Envelope from inventory, else buy one', 'buy' => 'Always buy an envelope'
+  }.freeze
+  CATALOG_ITEM_RE = /(\d+)\.\s+(.+?)(?=\s{2,}|\s+\d+\.\s|\z)/
+
+  attr_accessor :page
+
+  def msg(text)
+    respond "[letterwriter] #{text}"
+  end
+
+  # ---- saved letters -------------------------------------------------------
+
+  def store_path
+    dir = File.join($data_dir.to_s, XMLData.game.to_s)
+    FileUtils.mkdir_p(dir)
+    File.join(dir, 'letterwriter_letters.yaml')
+  end
+
+  def letters
+    @letters ||= load_letters
+  end
+
+  def load_letters
+    if File.exist?(store_path)
+      data = YAML.safe_load(File.read(store_path), permitted_classes: [Hash, Array, String, TrueClass, FalseClass], aliases: false)
+      return data if data.is_a?(Hash)
+    end
+    imported = import_known_letters
+    @letters = imported
+    save_letters unless imported.empty?
+    imported
+  rescue StandardError => e
+    # Keep the unreadable file aside, so the next save can't overwrite it.
+    backup = "#{store_path}.unreadable-#{Time.now.strftime('%Y%m%d-%H%M%S')}"
+    FileUtils.cp(store_path, backup) rescue nil
+    msg "Could not load saved letters (#{e.message}); the file was copied to #{backup}."
+    {}
+  end
+
+  def save_letters
+    File.write(store_path, letters.to_yaml)
+  rescue StandardError => e
+    msg "Could not save letters: #{e.message}"
+  end
+
+  # Reads the letters built into icemuleletter.lic and bestself.lic so they
+  # start out in the library. Only the text is read; nothing is executed.
+  def import_known_letters
+    found = {}
+    dir = $script_dir.to_s
+
+    path = File.join(dir, 'icemuleletter.lic')
+    if File.exist?(path)
+      src = File.read(path)
+      titles = quoted_strings(src[/TITLE_LINES = \[(.*?)\]\.freeze/m, 1])
+      body = src[/LETTER = <<~'LETTER'\.freeze\n(.*?)^\s*LETTER\s*$/m, 1]
+      sig = src[/SIGNATURE = '([^']*)'/, 1]
+      if body
+        found['Icemule letter'] = letter_record('Icemule letter', titles, unindent(body), [sig].compact)
+      end
+    end
+
+    path = File.join(dir, 'bestself.lic')
+    if File.exist?(path)
+      src = File.read(path)
+      titles = quoted_strings(src[/TITLE_LINES = \[(.*?)\]\.freeze/m, 1])
+      book = src[/BOOK = <<~'BOOK'\.freeze\n(.*?)^\s*BOOK\s*$/m, 1]
+      if book
+        book.split(/^\s*Page (\d+)\s*\n/).drop(1).each_slice(2) do |num, text|
+          name = "Best Version of You - Page #{num}"
+          found[name] = letter_record(name, titles, "Page #{num}\n\n#{unindent(text.to_s)}", [])
+        end
+      end
+    end
+    found
+  rescue StandardError => e
+    msg "Could not import the built-in letters: #{e.message}"
+    found || {}
+  end
+
+  def quoted_strings(src)
+    src.to_s.scan(/'((?:[^'\\]|\\.)*)'/).flatten.map { |s| s.gsub("\\'", "'") }
+  end
+
+  def unindent(text)
+    text.to_s.lines.map(&:strip).join("\n").strip
+  end
+
+  def letter_record(name, titles, body, sig_lines)
+    EMPTY_LETTER.merge('name' => name, 'title' => titles.join("\n"), 'body' => body,
+                       'signature' => sig_lines.join("\n"))
+  end
+
+  # ---- formatting ------------------------------------------------------------
+
+  # Plain ASCII for the game: known typography is mapped, | is reserved for
+  # line breaks, and anything else outside printable ASCII is dropped.
+  # Returns [text, dropped_count].
+  def to_ascii(text)
+    # Text from the window is UTF-8; scrub drops any invalid bytes, which
+    # unicode_normalize would otherwise raise on.
+    s = text.to_s.dup.force_encoding('UTF-8').scrub('')
+    ASCII_MAP.each { |from, to| s.gsub!(from, to) }
+    # Accented letters keep their base letter (cafe, not caf).
+    # (Lich evals scripts as ASCII, so \p{Mn} is refused; this range is the
+    # combining diacritical marks block.)
+    s = s.unicode_normalize(:nfd).gsub(Regexp.new("[\u0300-\u036F]"), "")
+    s.gsub!("\t", ' ')
+    s.gsub!('|', '/')
+    dropped = s.count("^\n\r\x20-\x7E")
+    [s.delete("^\n\r\x20-\x7E"), dropped]
+  end
+
+  # The text box's lines, whitespace tidied, with blank lines kept (as "")
+  # and none at the start or end.
+  def box_lines(text)
+    lines = text.to_s.split(/\r?\n/, -1).map { |l| l.gsub(/\s+/, ' ').strip }
+    lines.shift while lines.first == ''
+    lines.pop while lines.last == ''
+    lines
+  end
+
+  # Splits a line longer than one write at sentence ends (or, for a
+  # sentence that alone is too long, at word breaks).
+  def split_long(line, max)
+    return [line] if line.size <= max
+
+    sentences = line.scan(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+\z/).map(&:strip).reject(&:empty?)
+    chunks = []
+    sentences.each do |sentence|
+      words = sentence.size > max ? sentence.split(' ') : [sentence]
+      words.each do |part|
+        if chunks.empty? || chunks.last.size + 1 + part.size > max
+          chunks << part.dup
+        else
+          chunks.last << ' ' << part
+        end
+      end
+    end
+    chunks
+  end
+
+  # Heading, body and signature as one list of page lines: a blank line
+  # between the sections, and the body's own blank lines kept as typed.
+  def page_lines(letter)
+    sections = %w[title body signature].map { |k| box_lines(to_ascii(letter[k]).first) }.reject(&:empty?)
+    sections.each_with_index.flat_map { |lines, i| i.zero? ? lines : [''] + lines }
+  end
+
+  # The page as pieces to pack into writes. Each paragraph (lines between
+  # blank lines) is one piece, its lines joined by |. sep is what joins a
+  # piece to the one before it on the same write: | per line break, so one
+  # blank line is ||. A paragraph too long for one write is split at line
+  # breaks, then sentences; those pieces are marked split.
+  def pieces(letter, max)
+    out = []
+    blanks = 0
+    para = []
+    flush = lambda do
+      next if para.empty?
+
+      sep = LINE_GAP * (blanks + 1)
+      text = para.join(LINE_GAP)
+      if text.size <= max
+        out << { text: text, sep: sep, blanks: blanks }
+      else
+        chunks = []
+        para.each do |line|
+          split_long(line, max).each_with_index do |part, j|
+            joiner = j.zero? ? LINE_GAP : ' '
+            if chunks.empty? || chunks.last[:text].size + joiner.size + part.size > max
+              chunks << { text: part.dup, sep: joiner }
+            else
+              chunks.last[:text] << joiner << part
+            end
+          end
+        end
+        chunks.each_with_index do |c, i|
+          out << (i.zero? ? { text: c[:text], sep: sep, blanks: blanks } : { text: c[:text], sep: c[:sep], blanks: 0, split: true })
+        end
+      end
+      para = []
+      blanks = 0
+    end
+    page_lines(letter).each do |line|
+      if line.empty?
+        flush.call unless para.empty?
+        blanks += 1
+      else
+        para << line
+      end
+    end
+    flush.call
+    out
+  end
+
+  # The writes to send, as { text:, appended:, split: }.
+  #
+  # How the game files a WRITE (GM and staff notes, Dec 2026): if it fits in
+  # the current block (block + a space + it <= block size) it is added to
+  # that block after a space; otherwise it starts a new block, which the game
+  # sets off with an empty line of its own. So a write that starts a new
+  # block is sent bare (only blank lines beyond the first as leading |), and
+  # a write that will be added to the current block carries its own |s.
+  def blocks(letter, profile = paper_profile)
+    max = send_max(profile)
+    packed = []
+    pieces(letter, max).each do |piece|
+      if packed.empty?
+        packed << { bare: piece[:text].dup, joined: piece[:text].dup, split: false }
+      elsif packed.last[:bare].size + piece[:sep].size + piece[:text].size <= max
+        packed.last[:bare] << piece[:sep] << piece[:text]
+        packed.last[:joined] << piece[:sep] << piece[:text]
+      else
+        # Extra blank lines are capped so the send stays within max.
+        extra = piece[:split] ? '' : LINE_GAP * [[piece[:blanks] - 1, 0].max, max - piece[:text].size].min
+        packed << { bare: extra + piece[:text], joined: piece[:sep] + piece[:text], split: !!piece[:split] }
+      end
+    end
+
+    out = []
+    section = 0
+    packed.each_with_index do |w, i|
+      # The joined form is a little longer than the bare one; it is only sent
+      # when it is itself short enough for one send.
+      if i > 0 && w[:joined].size <= max && section + 1 + w[:joined].size <= profile[:section]
+        out << { text: w[:joined], appended: true, split: w[:split] }
+        section += 1 + w[:joined].size
+      else
+        out << { text: w[:bare], appended: false, split: w[:split] }
+        section = w[:bare].size
+      end
+    end
+    out
+  end
+
+  # Cached on the letter's text and the paper, since every render (one per
+  # keystroke in the window) asks for it twice.
+  def analysis(letter, profile = paper_profile)
+    key = [letter['title'].to_s, letter['body'].to_s, letter['signature'].to_s, profile].hash
+    return @analysis_cache[1] if @analysis_cache && @analysis_cache[0] == key
+
+    result = compute_analysis(letter, profile)
+    @analysis_cache = [key, result]
+    result
+  end
+
+  def compute_analysis(letter, profile)
+    b = blocks(letter, profile)
+    sections = b.count { |w| !w[:appended] }
+    dropped = %w[title body signature].sum { |k| to_ascii(letter[k]).last }
+    pipes = %w[title body signature].sum { |k| letter[k].to_s.count('|') }
+    total = b.sum { |w| w[:text].size }
+    warnings = []
+    if sections > profile[:sections]
+      warnings << "Too long: needs #{sections} blocks, #{profile[:label].downcase} holds #{profile[:sections]} of #{profile[:section]} characters."
+    end
+    warnings << "#{dropped} character(s) the game can't show will be left out." if dropped > 0
+    warnings << "#{pipes} | character(s) will be written as / (| is the game's line break)." if pipes > 0
+    if b.any? { |w| w[:split] }
+      warnings << "A paragraph is longer than one write (#{send_max(profile)} characters); the game will put an empty line where it is split."
+    end
+    { blocks: b, sections: sections, total: total, warnings: warnings,
+      ok: !b.empty? && sections <= profile[:sections] }
+  end
+
+  # How the page will read: the lines as written, the game's own empty line
+  # before each new block, and a marker where each write starts.
+  def preview_lines(letter)
+    lines = []
+    b = analysis(letter)[:blocks]
+    b.each_with_index do |w, i|
+      lines << "~~ write #{i + 1} of #{b.size} (#{w[:text].size} characters#{w[:appended] ? ', added to the block above' : ''}) ~~"
+      parts = w[:text].split('|', -1)
+      if w[:appended]
+        # Lands on the end of the last written line, after a space.
+        last = lines.rindex { |l| !l.start_with?('~~ write') }
+        lines[last] = "#{lines[last].rstrip} #{parts.shift}".strip if last
+      elsif i > 0
+        lines << ' '
+      end
+      parts.each { |line| lines << (line.strip.empty? ? ' ' : line) }
+    end
+    lines << '(nothing to write yet)' if lines.empty?
+    lines
+  end
+
+  # ---- inventory helpers (from bestself) -------------------------------------
+
+  def hands
+    [GameObj.right_hand, GameObj.left_hand].compact.reject { |h| h.id.nil? || h.noun.to_s.empty? || h.name.to_s =~ /\AEmpty\z/i }
+  end
+
+  def held(noun_re)
+    hands.find { |h| h.noun.to_s =~ noun_re }
+  end
+
+  # Depth-first search of what Lich knows is in your containers.
+  def find_in_inventory(noun_re, items = GameObj.inv, parent = nil, depth = 0)
+    return nil if depth > 3
+
+    (items || []).each do |item|
+      next unless item
+
+      return [item, parent] if item.noun.to_s =~ noun_re && parent
+      found = find_in_inventory(noun_re, item.contents, item, depth + 1) if item.respond_to?(:contents) && item.contents
+      return found if found
+    end
+    nil
+  end
+
+  # Frees one hand by stowing whatever isn't the page, quill, or tome.
+  def free_a_hand(keep_ids)
+    return true if hands.size < 2
+
+    spare = hands.find { |h| !keep_ids.include?(h.id) }
+    return false unless spare
+
+    side = spare.id == GameObj.right_hand&.id ? 'right' : 'left'
+    dothistimeout("stow #{side}", 4, PUT_REPLY_RE)
+    hands.size < 2
+  end
+
+  # Gets an item by noun, remembering where it came from so it can go back.
+  def fetch(noun_re, fallback_noun, keep_ids)
+    item = held(noun_re)
+    return [item, nil] if item
+
+    return [nil, nil] unless free_a_hand(keep_ids)
+
+    found, container = find_in_inventory(noun_re)
+    cmd = found ? "get ##{found.id}" : "get my #{fallback_noun}"
+    result = dothistimeout(cmd, 4, GET_REPLY_RE)
+    return [nil, nil] if result.to_s =~ /Get what|What were you referring|I could not find|need a free hand/i
+
+    sleep 0.2
+    [held(noun_re), container]
+  end
+
+  def put_back(item, container)
+    return unless item && held(/\A#{Regexp.escape(item.noun.to_s)}\z/i)
+
+    if container
+      result = dothistimeout("put ##{item.id} in ##{container.id}", 4, PUT_REPLY_RE)
+      return unless result.to_s =~ /won't fit|What were you referring|I could not find|You can't/i
+    end
+    dothistimeout("stow ##{item.id}", 4, PUT_REPLY_RE)
+  end
+
+  # ---- paper container ---------------------------------------------------------
+
+  CONTAINER_LOOK_RE = /In the .*? you see|In .*? you see|There is nothing in|is closed|That is closed|What were you referring|I could not find/i
+  OPEN_REPLY_RE = /You open|You unlatch|already open|What were you referring|I could not find|You can't/i
+
+  # A worn or carried container whose name matches what was typed
+  # ("satchel", "leather satchel", "my satchel").
+  def find_container(name)
+    words = name.to_s.downcase.sub(/\Amy\s+/, '').split
+    return nil if words.empty?
+
+    (GameObj.inv || []).find do |item|
+      label = "#{item.name} #{item.noun}".downcase
+      words.all? { |w| label.include?(w) }
+    end
+  end
+
+  # Looks inside (opening it if needed) so Lich knows what it holds. Once
+  # per container per write; a container this opened is closed again at
+  # the end (close_opened_bag).
+  def container_contents(bag)
+    @looked_ids ||= []
+    unless @looked_ids.include?(bag.id)
+      reply = dothistimeout("look in ##{bag.id}", 4, CONTAINER_LOOK_RE)
+      if reply.to_s =~ /closed/i
+        dothistimeout("open ##{bag.id}", 4, OPEN_REPLY_RE)
+        @opened_bag = bag
+        dothistimeout("look in ##{bag.id}", 4, CONTAINER_LOOK_RE)
+      end
+      @looked_ids << bag.id
+      sleep 0.2
+    end
+    bag.contents || []
+  end
+
+  def close_opened_bag
+    dothistimeout("close ##{@opened_bag.id}", 4, /You close|already closed|What were you referring|I could not find|You can't/i) if @opened_bag
+  rescue StandardError
+    nil
+  ensure
+    @opened_bag = nil
+    @looked_ids = []
+  end
+
+  # Gets an item out of the container into a hand: the first one whose noun
+  # matches one of noun_res, tried in order.
+  def get_from_container(bag, noun_res, keep_ids)
+    contents = container_contents(bag)
+    item = nil
+    Array(noun_res).each do |re|
+      item = contents.find { |i| i.noun.to_s =~ re }
+      break if item
+    end
+    return nil unless item
+    return nil unless free_a_hand(keep_ids)
+
+    before_ids = hands.map(&:id)
+    reply = dothistimeout("get ##{item.id}", 4, GET_REPLY_RE)
+    return nil if reply.to_s =~ /Get what|What were you referring|I could not find|need a free hand/i
+
+    sleep 0.2
+    hands.find { |h| h.id == item.id } || hands.find { |h| !before_ids.include?(h.id) }
+  end
+
+  # Where a page comes from, in order: in hand; the paper container (if
+  # set); a page pulled from the Thaumaturge tome (only if one is named);
+  # bought at the nearest mail office (if buy is ticked).
+  def ensure_page(container_name = '', buy = false, tome_desc = '')
+    page = held(PAGE_NOUN_RE)
+    return page if page
+
+    reasons = []
+    unless container_name.to_s.strip.empty?
+      bag = find_container(container_name)
+      if bag
+        page = get_from_container(bag, [PLAIN_PAPER_RE, PAGE_NOUN_RE], [])
+        return page if page
+
+        reasons << "no paper in your #{bag.name}"
+      else
+        reasons << "no container called \"#{container_name}\" on you"
+      end
+    end
+
+    unless tome_desc.to_s.strip.empty?
+      page = page_from_tome(tome_desc)
+      return page if page
+
+      reasons << 'the tome gave no page'
+    end
+
+    return purchase_paper if buy
+
+    if reasons.empty?
+      set_status('No page in hand. Hold one, or set a paper container, a Thaumaturge tome, or tick "buy a sheet".', :danger)
+    else
+      set_status("No page in hand: #{reasons.join('; ')}.", :danger)
+    end
+    nil
+  end
+
+  # Matches an item whose name holds every word typed ("tome",
+  # "jewel-inlaid tome", "my aged jewel-inlaid tome").
+  def name_matcher(desc)
+    words = desc.to_s.downcase.sub(/\Amy\s+/, '').split
+    return nil if words.empty?
+
+    ->(item) { name = "#{item.name} #{item.noun}".downcase; words.all? { |w| name.include?(w) } }
+  end
+
+  def find_in_inventory_by(match, items = GameObj.inv, parent = nil, depth = 0)
+    return nil if depth > 3
+
+    (items || []).each do |item|
+      next unless item
+      return [item, parent] if match.call(item)
+
+      found = find_in_inventory_by(match, item.contents, item, depth + 1) if item.respond_to?(:contents) && item.contents
+      return found if found
+    end
+    nil
+  end
+
+  def page_from_tome(tome_desc)
+    match = name_matcher(tome_desc)
+    tome = hands.find { |h| match.call(h) }
+    tome_bag = nil
+    unless tome
+      unless free_a_hand([])
+        set_status('Need a free hand to get your tome.', :danger)
+        return nil
+      end
+      found, tome_bag = find_in_inventory_by(match)
+      cmd = found ? "get ##{found.id}" : "get my #{tome_desc.to_s.strip.sub(/\Amy\s+/i, '')}"
+      result = dothistimeout(cmd, 4, GET_REPLY_RE)
+      sleep 0.2
+      tome = hands.find { |h| match.call(h) } unless result.to_s =~ /Get what|What were you referring|I could not find|need a free hand/i
+    end
+    unless tome
+      set_status("Couldn't get your tome (\"#{tome_desc}\").", :danger)
+      return nil
+    end
+
+    unless free_a_hand([tome.id])
+      set_status('Need a free hand to pull a page.', :danger)
+      return nil
+    end
+
+    before_ids = hands.map(&:id)
+    result = dothistimeout("pull ##{tome.id}", 4, PULL_REPLY_RE)
+    sleep 0.3
+    page = hands.find { |h| !before_ids.include?(h.id) && h.id != tome.id }
+    put_back(tome, tome_bag)
+    unless page
+      set_status("The tome didn't give a page (15 minute cooldown?): #{result.to_s.strip}", :danger)
+      return nil
+    end
+    page
+  end
+
+  # ---- paper type ------------------------------------------------------------
+
+  # The paper the preview and limits use: the last paper analyzed, else mail.
+  def paper_profile
+    @paper_profile || PROFILES['mail']
+  end
+
+  def send_max(profile = paper_profile)
+    [profile[:section], SEND_LIMIT - SEND_OVERHEAD].min
+  end
+
+  # Sends a command and gathers its reply lines until done_re matches or
+  # time runs out. Script thread only.
+  def collect_reply(cmd, done_re, timeout)
+    clear
+    put cmd
+    lines = []
+    deadline = Time.now + timeout
+    while Time.now < deadline
+      line = get?
+      unless line
+        sleep 0.05
+        next
+      end
+      text = line.to_s.gsub(/<[^>]*>/, '').strip
+      next if text.empty?
+
+      lines << text
+      break if text =~ done_re
+    end
+    lines
+  end
+
+  # ANALYZE the paper: the creator text names its limits.
+  def detect_profile(paper)
+    lines = collect_reply("analyze ##{paper.id}", /up to \d+ blocks? of \d+ characters|Stationery|What were you referring|I could not find|You get no sense/i, 4)
+    text = lines.join(' ')
+    if text =~ /up to (\d+) blocks? of (\d+) characters/i
+      { label: paper.name.to_s.empty? ? 'Mail paper' : "#{paper.name} (mail paper)", section: Regexp.last_match(2).to_i, sections: Regexp.last_match(1).to_i }
+    elsif text =~ /Stationery/i
+      PROFILES['stationery']
+    end
+  end
+
+  # One WRITE: returns [:ok, reply] on a known success line, [:error, reply]
+  # on a refusal, or [:silent, ''] when nothing came back in time.
+  def send_write(target, text)
+    lines = collect_reply("write #{target};#{text}", Regexp.union(WRITE_OK_RE, WRITE_ERROR_RE), 5)
+    reply = lines.join(' ')
+    return [:error, reply] if reply =~ WRITE_ERROR_RE
+    return [:ok, reply] if reply =~ WRITE_OK_RE
+
+    [:silent, reply]
+  end
+
+  # ---- the write (script thread only) ----------------------------------------
+
+  def write_letter(letter)
+    if analysis(letter)[:blocks].empty?
+      set_status('Nothing to write.', :danger)
+      return false
+    end
+
+    mail = MAIL_SPEEDS.key?(letter['mail'].to_s) ? letter['mail'].to_s : 'none'
+    recipient = letter['recipient'].to_s.strip
+    if mail != 'none' && recipient !~ /\A[A-Za-z][A-Za-z'-]{1,30}\z/
+      set_status('Mailing needs the name of the player to send it to.', :danger)
+      return false
+    end
+
+    @busy = true
+    @looked_ids = []
+    @written_ids ||= []
+    # The finished page stays in hand, so a second click on Write would add
+    # the letter to it again. Refuse a page this window has written on.
+    if (done = held(PAGE_NOUN_RE)) && @written_ids.include?(done.id)
+      set_status("The #{done.name} in your hand already has a letter on it from this window. Put it away (or PUT it on a board) before writing another.", :danger)
+      return false
+    end
+
+    set_status('Getting a page and a quill...', :caution)
+    container_name = letter['container'].to_s.strip
+    @trip_home = nil
+    paper = ensure_page(container_name, @buy_paper, @tome.to_s)
+    return false unless paper
+
+    profile = detect_profile(paper)
+    if profile
+      @paper_profile = profile
+    else
+      msg "Couldn't tell what kind of paper the #{paper.name} is from ANALYZE; using mail paper limits."
+      @paper_profile = PROFILES['mail']
+    end
+    info = analysis(letter, paper_profile)
+    refresh
+    unless info[:ok]
+      set_status("Too long for this #{paper.name}: needs #{info[:sections]} blocks, it holds #{paper_profile[:sections]} of #{paper_profile[:section]} characters. Nothing written.", :danger)
+      return false
+    end
+
+    # A quill in the paper container is used first; otherwise any quill.
+    quill = quill_bag = nil
+    unless container_name.empty? || held(/\Aquill\z/i)
+      bag = find_container(container_name)
+      if bag && (quill = get_from_container(bag, /\Aquill\z/i, [paper.id]))
+        quill_bag = bag
+      end
+    end
+    quill, quill_bag = fetch(/\Aquill\z/i, 'quill', [paper.id]) unless quill
+    unless quill
+      set_status('Could not get a quill into your other hand.', :danger)
+      return false
+    end
+
+    language = letter['language'].to_s.strip
+    unless language.empty?
+      reply = dothistimeout("speak #{language}", 3, SPEAK_REPLY_RE)
+      if reply.to_s =~ /You don't know|not a language|Usage:/i
+        put_back(quill, quill_bag)
+        set_status("Can't speak #{language}: #{reply.to_s.strip}", :danger)
+        return false
+      end
+    end
+
+    writes = info[:blocks]
+    ok = true
+    silent = 0
+    target = "##{paper.id}"
+    writes.each_with_index do |w, i|
+      set_status("Writing #{i + 1} of #{writes.size}...", :caution)
+      waitrt?
+      result, reply = send_write(target, w[:text])
+      # WRITE #id is unconfirmed on some paper; "write <noun>;" always works.
+      if i.zero? && result == :error && reply =~ /What were you referring|I could not find|Usage:/i
+        target = paper.noun.to_s
+        result, reply = send_write(target, w[:text])
+      end
+      silent += 1 if result == :silent
+      @written_ids << paper.id unless result == :error || @written_ids.include?(paper.id)
+      next unless result == :error
+
+      ok = false
+      if i > 0
+        set_status("Stopped after #{i} of #{writes.size} writes; this page is only partly written. Game said: #{reply}", :danger)
+      else
+        set_status("Write didn't take. Game said: #{reply}", :danger)
+      end
+      break
+    end
+
+    put_back(quill, quill_bag)
+    if ok
+      note = silent > 0 ? " (#{silent} write(s) got no reply; READ the page to check)" : ''
+      if mail == 'none'
+        set_status("Written (#{info[:total]} characters, #{writes.size} writes). The page is in your hand, ready to PUT on a board.#{note}", silent > 0 ? :caution : :positive)
+        # Walked to a mail office for paper: go back to where you started.
+        if @trip_home && Room.current&.id != @trip_home
+          go2_room(@trip_home)
+          msg "Couldn't get back to room #{@trip_home}." unless Room.current&.id == @trip_home
+        end
+      else
+        set_status("Written (#{info[:total]} characters, #{writes.size} writes).#{note} Now mailing it to #{recipient}...", :caution)
+        ok = mail_letter(paper, recipient, mail, letter['envelope'].to_s)
+      end
+    end
+    ok
+  ensure
+    close_opened_bag
+    @busy = false
+    refresh
+  end
+
+  # ---- mailing (script thread only) ---------------------------------------------
+
+  def go2_room(id)
+    wait_while { running?('go2') }
+    start_script('go2', [id.to_s, '_disable_confirm_'])
+    wait_while { running?('go2') }
+    waitrt?
+    sleep 0.5
+  end
+
+  def nearest_mail_office
+    room = Room.current
+    return nil unless room
+
+    %w[postoffice mail].each do |tag|
+      id = room.find_nearest_by_tag(tag)
+      return id if id
+    end
+    nil
+  rescue StandardError
+    nil
+  end
+
+  # An empty envelope in a worn container: the whole inventory tree first
+  # (Inventory.refresh), then whatever Lich has seen in your containers.
+  def find_envelope
+    if defined?(Inventory) && Inventory.respond_to?(:refresh) && (snap = Inventory.refresh)
+      env = snap.all.find do |i|
+        i.noun.to_s =~ /\Aenvelope\z/i && i.children.empty? && i.parent_item && i.parent_item.relation == 'worn'
+      end
+      return env.id.to_s if env
+    end
+    found, = find_in_inventory(/\Aenvelope\z/i)
+    found&.id
+  rescue StandardError
+    nil
+  end
+
+  def buy_envelope(keep_ids)
+    buy_from_catalog(/\benvelope\b/i, nil, 'envelope', keep_ids)
+  end
+
+  # Walks to the nearest mail office (remembering where you were, so the
+  # letter run can walk back) and buys the first writing paper it sells.
+  def purchase_paper
+    office = nearest_mail_office
+    unless office
+      set_status('No page on hand, and no mail office found on the map to buy one.', :danger)
+      return nil
+    end
+    @trip_home ||= Room.current&.id
+    unless Room.current&.id == office
+      set_status("No page on hand; walking to the mail office (room #{office}) to buy one...", :caution)
+      go2_room(office)
+    end
+    unless Room.current&.id == office
+      set_status("Couldn't reach the mail office (room #{office}) to buy paper.", :danger)
+      return nil
+    end
+    buy_from_catalog(/\b(?:paper|vellum|parchment|papyrus|stationery)\b/i,
+                     /\b(?:envelope|package|stampbook)\b/i, 'piece of paper', [])
+  end
+
+  # Buys the first catalog item matching want_re (and not skip_re) in the
+  # shop you are standing in. Returns it in hand, or nil.
+  def buy_from_catalog(want_re, skip_re, label, keep_ids)
+    return nil unless free_a_hand(keep_ids)
+
+    catalog = collect_reply('order', /You can APPRAISE|ORDER by number/i, 6).join(' ')
+    entry = catalog.scan(CATALOG_ITEM_RE).find { |_num, name| name =~ want_re && !(skip_re && name =~ skip_re) }
+    unless entry
+      set_status("This shop has no #{label} in its catalog.", :danger)
+      return nil
+    end
+    price = collect_reply("order #{entry[0]}", /You may order|silvers/i, 5).join(' ')
+    unless price =~ /silvers/i
+      set_status("Couldn't price the #{label}: #{price[0, 160]}", :danger)
+      return nil
+    end
+    before = hands.map(&:id)
+    reply = collect_reply('buy', /hands you|don't have enough|can't afford|not enough/i, 5).join(' ')
+    sleep 0.2
+    item = hands.find { |h| !before.include?(h.id) }
+    if item
+      msg "Bought #{entry[1]}."
+    else
+      set_status("Couldn't buy a #{label}: #{reply[0, 160]}", :danger)
+    end
+    item
+  end
+
+  # Puts the written page in an envelope, closes it, and sends it from the
+  # nearest mail office: MAIL SEND <name> <speed>, then the same again to
+  # confirm the price. Walks back to where you started afterward.
+  def mail_letter(paper, recipient, speed, source)
+    home = @trip_home || Room.current&.id
+    office = nearest_mail_office
+    unless office
+      set_status('No mail office found on the map from here. The page is in your hand.', :danger)
+      return false
+    end
+
+    env_id = source == 'buy' ? nil : (held(/\Aenvelope\z/i)&.id || find_envelope)
+    set_status("Walking to the mail office (room #{office})...", :caution)
+    go2_room(office) unless home == office
+    unless Room.current&.id == office
+      set_status("Couldn't reach the mail office (room #{office}). The page is in your hand.", :danger)
+      return false
+    end
+
+    envelope = nil
+    if env_id
+      envelope = hands.find { |h| h.id == env_id }
+      unless envelope
+        free_a_hand([paper.id])
+        collect_reply("get ##{env_id}", /You remove|You get|You take|You pick up|What were you referring|I could not find|need a free hand/i, 4)
+        sleep 0.2
+        envelope = hands.find { |h| h.id == env_id }
+      end
+    end
+    envelope ||= buy_envelope([paper.id])
+    unless envelope
+      set_status("No envelope#{source == 'buy' ? '' : ' in your inventory, and buying one failed'}. The page is in your hand.", :danger) unless @status_tone == :danger
+      return false
+    end
+
+    reply = collect_reply("put ##{paper.id} in ##{envelope.id}", /You put|You place|You slip|closed|won't fit|can't|What were/i, 4).join(' ')
+    if reply =~ /closed/i
+      collect_reply("open ##{envelope.id}", /You open|already open|can't/i, 4)
+      reply = collect_reply("put ##{paper.id} in ##{envelope.id}", /You put|You place|You slip|won't fit|can't|What were/i, 4).join(' ')
+    end
+    unless reply =~ /You put|You place|You slip/i
+      set_status("Couldn't put the page in the envelope: #{reply[0, 160]}", :danger)
+      return false
+    end
+    collect_reply("close ##{envelope.id}", /You close|already closed|can't/i, 4)
+
+    send_cmd = "mail send #{recipient} #{speed}"
+    reply = collect_reply(send_cmd, /again within \d+ seconds|You must|Please|isn't an appropriate|not a valid|no such|doesn't|can't/i, 6).join(' ')
+    unless reply =~ /again within \d+ seconds/i
+      set_status("The clerk didn't take the envelope: #{reply[0, 200]}", :danger)
+      return false
+    end
+    cost = reply[/cost ([\d,]+) silvers?/i, 1]
+    reply = collect_reply(send_cmd, /\S/, 6).join(' ')
+    sleep 1
+    if hands.any? { |h| h.id == envelope.id }
+      set_status("The envelope is still in your hand after confirming. Game said: #{reply[0, 200]}", :danger)
+      return false
+    end
+
+    set_status("Mailed to #{recipient} (#{speed}#{cost ? ", #{cost} silvers" : ''}).", :positive)
+    if home && home != office
+      go2_room(home)
+      msg "Couldn't get back to room #{home}." unless Room.current&.id == home
+    end
+    true
+  end
+
+  # ---- window state ------------------------------------------------------------
+
+  def draft
+    @draft ||= EMPTY_LETTER.dup
+  end
+
+  def gen
+    @gen ||= 0
+  end
+
+  def set_status(text, tone = :neutral)
+    @status = text
+    @status_tone = tone
+    msg text
+    refresh
+  end
+
+  def refresh
+    Lich::API.webui_refresh(@page) if @page
+  rescue StandardError => e
+    msg "Window refresh failed: #{e.message}"
+  end
+
+  def load_letter(name)
+    record = letters[name]
+    return unless record
+
+    @draft = EMPTY_LETTER.merge(record).merge('name' => name)
+    @selected = name
+    @gen = gen + 1
+    @status = "Loaded \"#{name}\"."
+    @status_tone = :neutral
+  end
+
+  def new_letter
+    @draft = EMPTY_LETTER.dup
+    @selected = nil
+    @gen = gen + 1
+    @status = 'New letter.'
+    @status_tone = :neutral
+  end
+
+  # The paper container is a per-character setting, kept across letters.
+  # Script thread only (CharSettings).
+  def remember_container(name, buy = nil, tome = nil)
+    @container = name.to_s.strip
+    CharSettings['paper_container'] = @container
+    unless tome.nil?
+      @tome = tome.to_s.strip
+      CharSettings['thaum_tome'] = @tome
+    end
+    return if buy.nil?
+
+    @buy_paper = buy == true || buy.to_s == 'true'
+    CharSettings['buy_paper'] = @buy_paper
+  end
+
+  # Script thread: requests queued by the window's callbacks.
+  def handle(cmd, data)
+    case cmd
+    when :write
+      @draft = data
+      remember_container(data['container'], data['buy_paper'], data['tome'])
+      write_letter(data)
+    when :save
+      remember_container(data['container'], data['buy_paper'], data['tome'])
+      name = data['name'].to_s.strip
+      if name.empty?
+        set_status('Give the letter a name before saving.', :caution)
+      else
+        @draft = data.merge('name' => name)
+        letters[name] = @draft.dup
+        save_letters
+        @selected = name
+        set_status("Saved \"#{name}\".", :positive)
+      end
+    when :delete
+      if data && letters.delete(data)
+        save_letters
+        @selected = nil
+        set_status("Deleted \"#{data}\".", :neutral)
+      end
+    end
+  end
+
+  def letter_options
+    letters.keys.sort_by(&:downcase).map { |name| { value: name, label: name[0, 120] } }
+  end
+
+  attr_accessor :selected, :container, :buy_paper, :tome
+
+  def busy?
+    !!@busy
+  end
+
+  # The module outlives the script (it is a top-level constant in Lich's
+  # process), so a run killed mid-write would leave @busy set and every
+  # button disabled next time. Start each run clean. @written_ids is kept on
+  # purpose: a page written in an earlier run still has its letter.
+  def reset_session
+    @busy = false
+    @status = @status_tone = nil
+    @letters = nil
+    @draft = nil
+    @selected = nil
+    @analysis_cache = nil
+    @paper_profile = nil
+    @opened_bag = nil
+    @looked_ids = []
+  end
+
+  # Layout blocks run with self set to the WebUI builder, so everything the
+  # blocks need from this module is read into locals first, and callbacks
+  # reach the module through lw.
+  def render(ui, requests)
+    lw = self
+    d = draft
+    g = gen
+    info = analysis(d)
+    busy = !!@busy
+    options = letter_options
+    chosen = @selected if @selected && letters.key?(@selected)
+    status = @status
+    status_tone = @status_tone || :neutral
+    preview = preview_lines(d)
+    container = @container.to_s
+    buy_paper = @buy_paper == true
+    tome_desc = @tome.to_s
+    mail_opts = MAIL_SPEEDS.map { |v, l| { value: v, label: l } }
+    envelope_opts = ENVELOPE_SOURCES.map { |v, l| { value: v, label: l } }
+    stats = "#{info[:total]} characters, #{info[:blocks].size} writes, #{info[:sections]} of #{paper_profile[:sections]} blocks (#{paper_profile[:label]}, #{paper_profile[:section]} characters each)"
+    inputs = {}
+
+    ui.stack(gap: 8) do
+      ui.columns(key: 'main', count: 2, weights: [3, 2], gap: 12) do
+        ui.stack(slot: '0', gap: 6) do
+          ui.columns(key: 'library', count: 4, weights: [5, 1, 1, 1], row_align: :end) do
+            select_props = { slot: '0', key: 'saved', label: 'Saved letters', options: options,
+                             placeholder: 'Choose a letter',
+                             on: { change: proc { |ev| lw.selected = ev.payload[:value] } } }
+            select_props[:value] = chosen if chosen
+            ui.select(**select_props)
+            ui.button(slot: '1', key: 'load', label: 'Load', disabled: busy, on: { activate: proc {
+              lw.load_letter(lw.selected) if lw.selected
+              lw.refresh
+            } })
+            ui.button(slot: '2', key: 'delete', label: 'Delete', variant: :danger, disabled: busy,
+                      confirm: 'Delete this saved letter?',
+                      on: { activate: proc { requests << [:delete, lw.selected] if lw.selected } })
+            ui.button(slot: '3', key: 'new', label: 'New', disabled: busy, on: { activate: proc {
+              lw.new_letter
+              lw.refresh
+            } })
+          end
+
+          inputs[:name] = ui.text_input(key: "name-#{g}", label: 'Letter name (for saving)', value: d['name'].to_s, max_length: 120,
+                                        on: { change: proc { |ev| d['name'] = ev.payload[:value] } })
+          inputs[:title] = ui.textarea(key: "title-#{g}", label: 'Heading lines (one per line)', value: d['title'].to_s, rows: 3,
+                                       on: { change: proc { |ev| d['title'] = ev.payload[:value]; lw.refresh } })
+          inputs[:body] = ui.textarea(key: "body-#{g}", label: 'Body (leave a blank line between paragraphs)', value: d['body'].to_s, rows: 18,
+                                      on: { change: proc { |ev| d['body'] = ev.payload[:value]; lw.refresh } })
+          inputs[:sig] = ui.textarea(key: "sig-#{g}", label: 'Signature lines (one per line)', value: d['signature'].to_s, rows: 2,
+                                     on: { change: proc { |ev| d['signature'] = ev.payload[:value]; lw.refresh } })
+          ui.columns(key: 'options', count: 3, weights: [1, 1, 1], row_align: :end) do
+            inputs[:lang] = ui.text_input(slot: '0', key: "lang-#{g}", label: 'Language (blank = the one you speak now)',
+                                          value: d['language'].to_s, placeholder: 'Common', max_length: 40,
+                                          on: { change: proc { |ev| d['language'] = ev.payload[:value] } })
+            inputs[:container] = ui.text_input(slot: '1', key: 'container', label: 'Paper container (blank = none)',
+                                               value: container, placeholder: 'e.g. satchel', max_length: 60,
+                                               on: { change: proc { |ev| lw.container = ev.payload[:value].to_s } })
+            inputs[:tome] = ui.text_input(slot: '2', key: 'tome', label: 'Thaumaturge tome to pull pages from (blank = none)',
+                                          value: tome_desc, placeholder: 'e.g. jewel-inlaid tome', max_length: 60,
+                                          on: { change: proc { |ev| lw.tome = ev.payload[:value].to_s } })
+          end
+          inputs[:buy_paper] = ui.checkbox(key: 'buy_paper', label: 'No paper on hand? Buy a sheet at the nearest mail office',
+                                           checked: buy_paper,
+                                           on: { change: proc { |ev| lw.buy_paper = ev.payload[:value] == true } })
+          ui.columns(key: 'mail', count: 3, weights: [1, 1, 1], row_align: :end) do
+            inputs[:mail] = ui.select(slot: '0', key: "mail-#{g}", label: 'Mail it?', options: mail_opts,
+                                      value: MAIL_SPEEDS.key?(d['mail'].to_s) ? d['mail'].to_s : 'none',
+                                      on: { change: proc { |ev| d['mail'] = ev.payload[:value] } })
+            inputs[:recipient] = ui.text_input(slot: '1', key: "recipient-#{g}", label: 'Send to (player name)',
+                                               value: d['recipient'].to_s, placeholder: 'e.g. Jaired', max_length: 40,
+                                               on: { change: proc { |ev| d['recipient'] = ev.payload[:value] } })
+            inputs[:envelope] = ui.select(slot: '2', key: "envelope-#{g}", label: 'Envelope', options: envelope_opts,
+                                          value: ENVELOPE_SOURCES.key?(d['envelope'].to_s) ? d['envelope'].to_s : 'inventory',
+                                          on: { change: proc { |ev| d['envelope'] = ev.payload[:value] } })
+          end
+
+          fields = inputs.values
+          collect = proc do |ev|
+            s = ev.submission
+            { 'name' => s[inputs[:name].cid].to_s, 'title' => s[inputs[:title].cid].to_s,
+              'body' => s[inputs[:body].cid].to_s, 'signature' => s[inputs[:sig].cid].to_s,
+              'language' => s[inputs[:lang].cid].to_s,
+              'container' => s[inputs[:container].cid].to_s,
+              'mail' => s[inputs[:mail].cid].to_s, 'recipient' => s[inputs[:recipient].cid].to_s,
+              'envelope' => s[inputs[:envelope].cid].to_s,
+              'buy_paper' => s[inputs[:buy_paper].cid] == true, 'tome' => s[inputs[:tome].cid].to_s }
+          end
+          ui.columns(key: 'actions', count: 2, weights: [1, 1]) do
+            ui.button(slot: '0', key: 'save', label: 'Save letter', disabled: busy, submit: fields,
+                      on: { activate: proc { |ev| requests << [:save, collect.call(ev)] } })
+            ui.button(slot: '1', key: 'write', label: 'Write onto a page', variant: :primary,
+                      disabled: busy || !info[:ok], submit: fields,
+                      confirm: 'Ink cannot be erased. Write this letter onto a page now (and mail it, if mailing is chosen)?',
+                      on: { activate: proc { |ev| requests << [:write, collect.call(ev)] unless lw.busy? } })
+          end
+        end
+
+        ui.stack(slot: '1', gap: 6) do
+          ui.text(key: 'stats', emphasis: :strong, tone: info[:ok] ? :positive : :danger, content: stats)
+          info[:warnings].each_with_index do |warning, i|
+            ui.text(key: "warn-#{i}", tone: :caution, content: warning)
+          end
+          ui.text(key: 'status', tone: status_tone, content: status) if status
+          ui.log(key: 'preview', lines: preview, max_lines: 2000, follow: false, wrap: :word)
+        end
+      end
+    end
+  end
+
+  # ---- opening the window (Windows, Linux and macOS) ---------------------
+
+  # On macOS Lich wants its own LichWebUI helper app, which it does not ship
+  # prebuilt (lib/webui/native/macos/build.sh makes it). Without it, a
+  # Chrome-family browser is used as an app window, the same way Windows
+  # and Linux open WebUI; failing that, the page opens in the default browser.
+  MAC_BROWSER_APPS = [
+    'Google Chrome', 'Microsoft Edge', 'Brave Browser', 'Chromium', 'Vivaldi', 'Google Chrome Canary'
+  ].freeze
+
+  def self.mac?
+    RUBY_PLATFORM =~ /darwin/i ? true : false
+  end
+
+  def self.mac_helper_ready?
+    path = defined?(Lich::WebUI::NativeHost::EXECUTABLE) ? Lich::WebUI::NativeHost::EXECUTABLE : nil
+    path ? File.executable?(path) : false
+  end
+
+  def self.mac_chromium_browser
+    roots = ['/Applications', File.join(Dir.home, 'Applications')]
+    MAC_BROWSER_APPS.each do |app|
+      roots.each do |root|
+        path = File.join(root, "#{app}.app", 'Contents', 'MacOS', app)
+        return path if File.file?(path) && File.executable?(path)
+      end
+    end
+    nil
+  end
+
+  def self.open_window(page)
+    return Lich::API.webui_open(page: page) unless mac?
+    return Lich::API.webui_open(page: page) if mac_helper_ready? || !ENV['LICH_WEBUI_BROWSER'].to_s.strip.empty?
+
+    browser = mac_chromium_browser
+    return open_in_default_browser(page) unless browser
+
+    # LICH_WEBUI_BROWSER is read when the window spawns, inside webui_open.
+    ENV['LICH_WEBUI_BROWSER'] = browser
+    begin
+      opened = Lich::API.webui_open(page: page)
+    ensure
+      ENV.delete('LICH_WEBUI_BROWSER')
+    end
+    msg "Could not start #{File.basename(browser)} for the window." unless opened
+    opened
+  end
+
+  # Last resort on a Mac with no Chrome-family browser: a normal browser tab.
+  # Closing the tab does not stop the script, so say how to.
+  def self.open_in_default_browser(page)
+    url = Lich::API.webui_launch_url(page: page)
+    pid = Process.spawn('open', url, out: File::NULL, err: File::NULL)
+    Process.detach(pid)
+    msg 'No LichWebUI helper or Chrome-family browser found, so the letter writer opened in your default browser.'
+    msg 'Closing the tab does not stop the script; use ;kill letterwriter_webui when done.'
+    true
+  rescue StandardError => e
+    msg "Could not open a browser: #{e.class}"
+    false
+  end
+end
+
+case Script.current.vars[1].to_s.downcase
+when 'help'
+  LetterWriter.msg 'Commands:'
+  respond '  ;letterwriter_webui        - open the letter writer window'
+  respond '  ;letterwriter_webui help   - show this list'
+  exit
+end
+
+# Load the WebUI author API if core hasn't already.
+unless defined?(Lich::API) && Lich::API.respond_to?(:webui_page)
+  begin
+    require File.join(LIB_DIR, 'api', 'webui')
+  rescue LoadError => e
+    LetterWriter.msg "This Lich has no WebUI (needs 5.25.0+): #{e.message}"
+    exit
+  end
+end
+
+# Lich 5.25.0 ships WebUI but its startup never switches presentation on.
+# Turn it on here so this window can open (a Chrome or Edge app window).
+unless Lich::WebUI.presentation_enabled?
+  LetterWriter.msg 'WebUI presentation was off in this Lich; turning it on for this window.'
+  Lich::WebUI.configure_presentation(enabled: true)
+end
+
+requests = Queue.new
+owner = Script.current
+LetterWriter.reset_session
+LetterWriter.letters # load or import before the first render
+LetterWriter.container = CharSettings['paper_container'].to_s
+LetterWriter.buy_paper = CharSettings['buy_paper'] == true
+LetterWriter.tome = CharSettings['thaum_tome'].to_s
+
+page = Lich::API.webui_page(owner: owner, id: 'letterwriter', title: 'Letter Writer',
+                            props: { size: [1100, 820] },
+                            on: { close: proc { requests << [:close, nil] } }) do |ui|
+  LetterWriter.render(ui, requests)
+end
+LetterWriter.page = page
+
+begin
+  Lich::API.webui_refresh(page)
+  Lich::API.webui_start
+  unless LetterWriter.open_window(page)
+    LetterWriter.msg 'Could not open the window. The reason is in the Lich log (look for "unable to open WebUI window").'
+    if LetterWriter.mac?
+      LetterWriter.msg 'On a Mac: install Google Chrome, or set LICH_WEBUI_BROWSER to a Chrome-family browser, or build the helper with lib/webui/native/macos/build.sh.'
+    end
+    exit
+  end
+
+  loop do
+    cmd, data = requests.pop
+    break if cmd == :close
+
+    begin
+      LetterWriter.handle(cmd, data)
+    rescue StandardError => e
+      LetterWriter.set_status("Error: #{e.message}", :danger)
+    end
+  end
+ensure
+  LetterWriter.page = nil
+  Lich::WebUI.close(page) rescue nil
+end

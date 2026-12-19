@@ -1,0 +1,11 @@
+# automatically invoke a bond every five minutes
+
+Main:
+pause 2
+put "invoke bond"
+
+pause 300
+echo "******************************"
+echo "***     You've invoked     ***"
+echo "******************************"
+goto "Main"
