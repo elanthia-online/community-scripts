@@ -13,6 +13,11 @@
 # yet. If a newer commit arrives first, the approval is withdrawn and the new
 # commit is checked on its own. A later push that isn't eligible turns off
 # auto-merge the bot itself turned on; a maintainer's is left alone.
+#
+# Server syncs (lich-5#1678): eo-review-bot's own sync/ PRs, copying uploads
+# from the old repository server for unclaimed scripts, are merged by the bot
+# through its ruleset bypass once validate (in --sync mode) passes. It can't
+# approve its own PR.
 name: automerge
 
 on:

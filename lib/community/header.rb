@@ -45,7 +45,9 @@ module Community
       return nil if text.nil?
 
       m = text.match(FIELD.call(key))
-      v = m && m[1].strip
+      # Old scripts can carry a single-byte (Latin-1) name; the manifest is
+      # JSON, so the field is made valid UTF-8 (the script itself is untouched)
+      v = m && m[1].dup.force_encoding(Encoding::UTF_8).scrub.strip
       v.nil? || v.empty? ? nil : v
     end
 

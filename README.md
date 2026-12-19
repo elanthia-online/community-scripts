@@ -22,6 +22,19 @@ The old server kept one namespace per game, and 32 names exist in both (`forge`,
 `healme` ...), so the games have separate directories here as well. Lich picks the directory for the
 game you are logged in to.
 
+
+## Uploads to the old server
+
+While the old repository server still takes uploads, `elanthia-online/lich_repo_mirror` (private)
+copies them here every three hours as a pull request from `eo-review-bot` on a `sync/` branch:
+updates and new scripts go to `scripts/`, and scripts deleted from the server move to `archive/`.
+Only scripts nobody has claimed are touched; a claimed script is updated by its owner here. The
+bot merges these PRs itself once `validate` passes. `validate` only checks their paths and
+ownership, because what authors uploaded to the server was already live for players and most of
+it predates this repository's header rules. A sync it refuses (one that touches a claimed script,
+or fails `validate`) gets a red check and a comment saying why; no new sync is opened until that PR
+is merged or closed.
+
 ## Installing scripts
 
 The site this repository publishes is a [jinx](https://github.com/elanthia-online/scripts/blob/master/scripts/jinx.lic)

@@ -3,16 +3,19 @@
 
 # Runs the pull-request checks on the files that differ between two commits:
 #
-#   bin/validate [--base REV] [--head REV] [--json FILE] [--flags FILE] [--all]
+#   bin/validate [--base REV] [--head REV] [--json FILE] [--flags FILE] [--all] [--sync]
 #
 # Defaults: base = origin/main (or main), head = HEAD. --all checks every
 # script on head as if it were new, for an audit of the whole tree. Blocking
 # findings exit 1. --flags writes one line per flag kind for automerge.yml.
+# --sync checks a server sync (validate.yml passes it only for eo-review-bot's
+# sync/ branches): paths and ownership only, against owners.yaml on base.
 require "json"
 require "open3"
 require "optparse"
 require "rbconfig"
 require_relative "../lib/community/checks"
+require_relative "../lib/community/owners"
 
 opts = { base: nil, head: "HEAD" }
 OptionParser.new do |o|
@@ -21,6 +24,7 @@ OptionParser.new do |o|
   o.on("--json FILE") { |v| opts[:json] = v }
   o.on("--flags FILE") { |v| opts[:flags] = v }
   o.on("--all") { opts[:all] = true }
+  o.on("--sync") { opts[:sync] = true }
 end.parse!(ARGV)
 opts[:base] ||= system("git rev-parse -q --verify origin/main > /dev/null 2>&1") ? "origin/main" : "main"
 
@@ -40,7 +44,13 @@ changed =
     end
   end
 
-findings = Community::Checks.run(changed, ruby: RbConfig.ruby)
+findings =
+  if opts[:sync]
+    owners = Community::Owners.parse(show(opts[:base], "owners.yaml"))
+    Community::Checks.run_sync(changed, base_owners: owners)
+  else
+    Community::Checks.run(changed, ruby: RbConfig.ruby)
+  end
 blocking = findings.select(&:blocking?)
 flags    = findings.reject(&:blocking?)
 

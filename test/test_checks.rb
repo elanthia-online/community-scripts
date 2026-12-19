@@ -88,6 +88,39 @@ class TestChecks < Minitest::Test
     assert_empty f
   end
 
+  def test_sync_skips_content_rules_for_unclaimed_scripts
+    old = "# no header\necho '\u2713'\n"
+    owners = { "scripts" => { "gs/mine.lic" => { "owners" => ["alice"] }, "gs/free.lic" => { "owners" => [] } } }
+    f = C.run_sync([{ path: "scripts/gs/free.lic", status: "M", head: old, base: "x" },
+                    { path: "archive/gs/new.lic", status: "A", head: old, base: nil },
+                    { path: "scripts/gs/Gone.lic", status: "D", head: nil, base: old }], base_owners: owners)
+    assert_empty f
+  end
+
+  def test_sync_blocks_claimed_scripts_and_other_paths
+    owners = { "scripts" => { "gs/mine.lic" => { "owners" => ["alice"] } } }
+    f = C.run_sync([{ path: "scripts/gs/mine.lic", status: "M", head: "x", base: "y" },
+                    { path: "owners.yaml", status: "M", head: "x", base: "y" },
+                    { path: "data/gs/mine/notes.txt", status: "A", head: "x", base: nil }], base_owners: owners)
+    assert_equal %i[claimed path claimed], f.map(&:kind)
+  end
+
+  def test_owners_yaml_accepts_a_claim_dated_like_its_example
+    text = "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    claimed: 2026-11-02\n  gs/bar.lic:\n    owners: []\n"
+    owners = Community::Owners.parse(text)
+    f = C.run_sync([{ path: "scripts/gs/foo.lic", status: "M", head: "x", base: "y" },
+                    { path: "scripts/gs/bar.lic", status: "M", head: "x", base: "y" }], base_owners: owners)
+    assert_equal [[:claimed, "scripts/gs/foo.lic"]], f.map { |x| [x.kind, x.file] }
+    assert_empty run_checks({ path: "owners.yaml", status: "M", head: text, base: "scripts: {}\n" })
+  end
+
+  def test_an_unreadable_owners_yaml_is_blocked_before_it_reaches_main
+    f = run_checks({ path: "owners.yaml", status: "M", head: "scripts:\n  gs/foo.lic: [\n", base: "scripts: {}\n" })
+    assert_equal [:owners], blocking(f)
+    f = run_checks({ path: "owners.yaml", status: "M", head: "scripts:\n  - not a mapping\n", base: "scripts: {}\n" })
+    assert_equal [:owners], blocking(f)
+  end
+
   def test_archive_requires_exact_copy
     f = run_checks({ path: "archive/gs/thing.lic", status: "A", head: GOOD, base: nil })
     assert_includes blocking(f), :archive
