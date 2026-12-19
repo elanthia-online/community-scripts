@@ -84,7 +84,6 @@ the repository and opens the pull request for you.
 | Update to a script | anyone else | needs approval from an owner or the team |
 | New script | anyone | review by `@elanthia-online/community-scripts-reviewers`, who add the author to `owners.yaml` |
 | Retire a script (move to `archive/`) | an owner | merges on its own |
-| Delete an archived script | anyone | team review, never automatic |
 | `owners.yaml`, `.github/`, tooling | anyone | team review, never automatic |
 
 Imported scripts have no owner yet. To claim one you wrote on the old server, open a
