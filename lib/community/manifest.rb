@@ -17,7 +17,7 @@ module Community
   #       ("md5" is a base64 SHA1, "file" is "/assets/<name>", served by a
   #       symlink to scripts/<game>). Both games' repositories also list
   #       scripts/any/, as "/any-assets/<name>" (a symlink to scripts/any)
-  #   <out>/index.json   one entry per script for ;depot and the registry:
+  #   <out>/index.json   one entry per script, for the registry (script-registry):
   #       name, game, path, version, author, tags, description, size, sha256,
   #       git blob SHA, last commit time, owners
   module Manifest

@@ -6,10 +6,16 @@
 
 ```sh
 git fetch https://github.com/elanthia-online/community-scripts main
-ruby bin/validate --base FETCH_HEAD --head HEAD     # against upstream main, not your fork's
+ruby bin/validate --base "$(git merge-base FETCH_HEAD HEAD)" --head HEAD   # your changes only
 for t in test/test_*.rb; do ruby -Ilib "$t"; done  # the rules' own tests, as CI runs them
 node --test test/automerge.test.cjs                # the auto-merge decision's tests
 ```
+
+`bin/validate` compares two trees, so `--base` is the point your branch left upstream `main`: with
+`--base FETCH_HEAD` on a branch that is behind (server syncs merge every three hours), everything
+upstream changed since shows up as your change. This misses a version bump or name clash that landed
+upstream after your branch point; CI checks against the latest `main` and catches those, or merge
+upstream `main` into your branch first and use `--base FETCH_HEAD`.
 
 **Blocking** (the pull request cannot merge):
 
@@ -63,8 +69,8 @@ message. This is a convention the reviewers ask for; no check enforces it.
 
 ## Names
 
-A new script can take a name a curated repository ships; nothing blocks it here. But `;repository`
-installs `elanthia-online/scripts`' one for a bare name (community only with `community:<name>`), and
+A new script can take a name a curated repository ships; nothing blocks it here. But `;repository` v3
+(in progress) installs `elanthia-online/scripts`' one for a bare name (community only with `community:<name>`), and
 on DragonRealms Lich syncs all of `dr-scripts` into the scripts folder, replacing a file of the same
 name. So check both first.
 

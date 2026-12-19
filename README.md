@@ -35,9 +35,10 @@ updates and new uploads go to `scripts/` (a script the server lists for both gam
 the server stops listing it; a script first uploaded after the import is not archived automatically
 when it leaves the server, and a maintainer archives it if it should go.
 Only scripts nobody has claimed are touched; a claimed script is updated by its owner here. The
-bot merges these PRs itself once `validate` passes. `validate` only checks their paths, ownership and
-names, because what authors uploaded to the server was already live for players and most of it
-predates this repository's header rules. The bot refuses a sync that touches a claimed script (also
+bot merges these PRs itself once `validate` passes. `validate` only checks their paths, ownership,
+names and archive rules (an archived script is never edited or deleted, and a script leaves
+`scripts/` only by moving to `archive/` unchanged), because what authors uploaded to the server was
+already live for players and most of it predates this repository's header rules. The bot refuses a sync that touches a claimed script (also
 one claimed on `main` while the sync waits to merge), contains a commit it didn't write, or fails
 `validate`; the automerge run goes red and the bot comments with the reason. No new sync is opened
 until that PR is merged or closed.
@@ -54,7 +55,7 @@ repository per game, in the same format as EO's curated repositories, so it work
 ```
 
 `index.json` at the site root is the listing [script-registry](https://github.com/elanthia-online/script-registry)
-reads; `;repository` (repository.lic v3) installs through the registry. Files under `data/` are not
+reads; `;repository` v3 (repository.lic, in progress) will install through the registry. Files under `data/` are not
 published.
 
 ## Publishing a script
@@ -79,7 +80,7 @@ published.
    (a convention; no check enforces it).
 
 A curated repository may already ship a script of the name you pick. Nothing blocks that here, but
-`;repository` installs `elanthia-online/scripts`' one for a bare name, and on DragonRealms Lich syncs
+`;repository` v3 (in progress) installs `elanthia-online/scripts`' one for a bare name, and on DragonRealms Lich syncs
 all of `dr-scripts` into the same scripts folder, replacing a file of the same name. So pick a name
 neither uses.
 
