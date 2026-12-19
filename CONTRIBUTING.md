@@ -5,14 +5,18 @@
 `validate.yml` runs `bin/validate` on the files a pull request changes. Run it yourself before pushing:
 
 ```sh
-ruby bin/validate --base origin/main --head HEAD
-ruby -Ilib test/test_checks.rb        # the rules' own tests
+git fetch https://github.com/elanthia-online/community-scripts main
+ruby bin/validate --base FETCH_HEAD --head HEAD     # against upstream main, not your fork's
+for t in test/test_*.rb; do ruby -Ilib "$t"; done  # the rules' own tests, as CI runs them
+node --test test/automerge.test.cjs                # the auto-merge decision's tests
 ```
 
 **Blocking** (the pull request cannot merge):
 
 - Only `scripts/<game>/*.lic`, `data/<game>/<script>/**` and `archive/<game>/*.lic` change, where
-  `<game>` is `gs`, `dr` or `any` (both games). Changes to anything else are for the team.
+  `<game>` is `gs`, `dr` or `any` (both games). Any other path is blocked, except the repository's own
+  files (`.github/`, `bin/`, `lib/`, `test/`, `ref/`, `docs/`, `owners.yaml`, README and the like),
+  which the team reviews.
 - **One name per game.** A script added to `scripts/` (by hand, by a move or by a server sync) can't
   share its name, ignoring case, with a script the same game already sees: a name in `any/` can't
   also be in `gs/` or `dr/`, and no folder holds two names that differ only by case ("names differ
@@ -29,16 +33,24 @@ ruby -Ilib test/test_checks.rb        # the rules' own tests
 - `ruby -c` passes under the Ruby version Lich ships (`.ruby-version`).
 - Only ASCII bytes, the same rule `;repository` applied before an upload.
 - Size: 1 MB per script, 5 MB per data file.
-- Scripts are retired by moving them to `archive/<game>/`, byte for byte, never deleted.
+- Scripts are retired by moving them to `archive/<game>/`, byte for byte, never deleted. Deleting an
+  archived script is flagged for team review (below); a server sync may not do it at all.
+- `owners.yaml` stays in the layout `bin/import` writes, which `validate` and the auto-merge bot both
+  read: one `  <game>/<name>.lic:` line per script, its fields four spaces in (`owners`,
+  `legacy_author`, `header_author`, `claimed`), `owners` as `[login, login]` or a block list of GitHub
+  logins, `claimed` as a date. Anything else, or deleting or emptying the file, is blocked.
 
 **Flags** (the checks pass, the pull request gets `needs-review` and is not merged automatically).
 These look only at lines the change adds, so long-standing code never trips them:
 
-- `eval`/`instance_eval`, shelling out (`system`, backticks, `IO.popen`, `Open3`), network code
-  (`Net::HTTP`, sockets, `open-uri`), file writes or deletes, `pack`/`unpack`, long literals.
+- `eval`/`instance_eval`/`class_eval`/`module_eval`, shelling out (`system`, `exec`, `spawn`,
+  backticks, `%x`, `IO.popen`, `Open3`, `Process.spawn`/`fork`), network code (`Net::HTTP`, sockets,
+  `open-uri`, `OpenSSL::SSL`), file writes, deletes, renames and copies, `pack`/`unpack`,
+  `Base64.decode64`, long literals.
 - `require` of a gem outside Ruby's standard library.
 - Lines over 1000 characters.
-- Rewriting 80% or more of a script in one change.
+- Rewriting 80% or more of a script (over 20 lines) in one change.
+- Deleting an archived script.
 
 RuboCop is not run. Community scripts come in many styles, and lint should not stand between an
 author and publishing.
@@ -46,7 +58,14 @@ author and publishing.
 ## Titles
 
 Conventional Commits, with the script as the scope and the new version first in the subject:
-`fix(bigshot): v2.4.1 stop re-targeting a dead creature`. Squash merges use the title as the commit message.
+`fix(forge): v2.4.1 stop re-targeting a dead creature`. Squash merges use the title as the commit
+message. This is a convention the reviewers ask for; no check enforces it.
+
+## Names
+
+A new script can take a name a curated repository ships; nothing blocks it here. But `;repository`
+installs the curated one for a bare name (community only with `community:<name>`), so check
+`elanthia-online/scripts` (and `dr-scripts` for DragonRealms) first.
 
 ## Owners and claims
 

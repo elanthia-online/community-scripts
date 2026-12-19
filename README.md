@@ -14,30 +14,33 @@ on their own once the checks pass; new scripts and changes to someone else's scr
 scripts/gs/<name>.lic     GemStone IV scripts
 scripts/dr/<name>.lic     DragonRealms scripts
 scripts/any/<name>.lic    scripts that run in both games
-data/<game>/<name>/...    files a script ships with (optional)
-archive/<game>/<name>.lic retired scripts; nothing is deleted
+data/<game>/<name>/...    files a script ships with (optional; kept here, not installed by jinx or ;repository)
+archive/<game>/<name>.lic retired scripts: scripts leave scripts/ only by moving here
 owners.yaml               who may publish which script (source of truth)
 ```
 
-The old server kept one namespace per game, and 32 names exist in both (`forge`, `pick`, `burst`,
-`healme` ...), so the games have separate directories here as well. Lich picks the directory for the
-game you are logged in to. A script for both games goes in `scripts/any/`, once: `;repository` and
-both jinx repositories list it for either game. A name in `any/` can't also be in `gs/` or `dr/`.
+The old server kept one namespace per game, and 32 names existed in both (`forge`, `pick`,
+`healme` ...), so the games have separate directories here as well (20 names are in both `gs/` and
+`dr/` here). Lich picks the directory for the game you are logged in to. A script for both games goes
+in `scripts/any/`, once: `;repository` and both jinx repositories list it for either game. A name in
+`any/` can't also be in `gs/` or `dr/`. Moving a script into `any/` gets a team review, and the team
+moves its `owners.yaml` entry to `any/<name>.lic`.
 
 
 ## Uploads to the old server
 
 While the old repository server still takes uploads, `elanthia-online/lich_repo_mirror` (private)
 copies them here every three hours as a pull request from `eo-review-bot` on a `sync/` branch:
-updates and new uploads go to `scripts/`. A script from the original import moves to `archive/` when
+updates and new uploads go to `scripts/` (a script the server lists for both games, to `scripts/any/`). A script from the original import moves to `archive/` when
 the server stops listing it; a script first uploaded after the import is not archived automatically
 when it leaves the server, and a maintainer archives it if it should go.
 Only scripts nobody has claimed are touched; a claimed script is updated by its owner here. The
-bot merges these PRs itself once `validate` passes. `validate` only checks their paths and
-ownership, because what authors uploaded to the server was already live for players and most of
-it predates this repository's header rules. A sync it refuses (one that touches a claimed script,
-or fails `validate`) gets a red check and a comment saying why; no new sync is opened until that PR
-is merged or closed.
+bot merges these PRs itself once `validate` passes. `validate` only checks their paths, ownership and
+names, because what authors uploaded to the server was already live for players and most of it
+predates this repository's header rules. The bot refuses a sync that touches a claimed script (also
+one claimed on `main` while the sync waits to merge), contains a commit it didn't write, or fails
+`validate`; the automerge run goes red and the bot comments with the reason. No new sync is opened
+until that PR is merged or closed.
 
 ## Installing scripts
 
@@ -47,10 +50,12 @@ repository per game, in the same format as EO's curated repositories, so it work
 ```
 ;jinx repo add community-gs https://community-scripts.elanthia.online/gs
 ;jinx repo add community-dr https://community-scripts.elanthia.online/dr
-;jinx script install --repo=community-gs bigshot
+;jinx script install --repo=community-gs forge
 ```
 
-`index.json` at the site root is the listing `;depot` and [script-registry](https://github.com/elanthia-online/script-registry) read.
+`index.json` at the site root is the listing [script-registry](https://github.com/elanthia-online/script-registry)
+reads; `;repository` (repository.lic v3) installs through the registry. Files under `data/` are not
+published.
 
 ## Publishing a script
 
@@ -70,10 +75,15 @@ repository per game, in the same format as EO's curated repositories, so it work
    ```
 
 3. Open a pull request with a [Conventional Commits](https://www.conventionalcommits.org/) title that
-   carries the version, e.g. `feat(bigshot): v2.4.0 add --flee` or `fix(herbhunt): v1.4.1 wait for hands`.
+   carries the version, e.g. `feat(forge): v2.4.0 add --flee` or `fix(herbhunt): v1.4.1 wait for hands`
+   (a convention; no check enforces it).
+
+A curated repository may already ship a script of the name you pick. Nothing blocks that here, but
+`;repository` installs the curated one for a bare name, so pick a name `elanthia-online/scripts` (and,
+for DragonRealms, `dr-scripts`) doesn't use.
 
 What the checks require is in [CONTRIBUTING.md](CONTRIBUTING.md). Until uploading from inside Lich
-exists, GitHub's web editor works: open `scripts/gs/`, **Add file → Upload files**, and GitHub forks
+exists, GitHub's web editor works: open `scripts/gs/` (or `dr/`, `any/`), **Add file → Upload files**, and GitHub forks
 the repository and opens the pull request for you.
 
 ### Who may merge what
@@ -81,9 +91,12 @@ the repository and opens the pull request for you.
 | Change | Opened by | Result |
 |---|---|---|
 | Update to a script | one of its owners in `owners.yaml` | merges on its own once the checks pass and nothing is flagged |
+| Move a script into `scripts/any/` | anyone | team review (the move is new to `any/`); the team re-keys `owners.yaml` |
 | Update to a script | anyone else | needs approval from an owner or the team |
 | New script | anyone | review by `@elanthia-online/community-scripts-reviewers`, who add the author to `owners.yaml` |
 | Retire a script (move to `archive/`) | an owner | merges on its own |
+| Delete an archived script | anyone | team review (the team removes archived scripts on request) |
+| Server sync (`sync/` branch) | `eo-review-bot` | merged by the bot once `validate --sync` passes (above) |
 | `owners.yaml`, `.github/`, tooling | anyone | team review, never automatic |
 
 Imported scripts have no owner yet. To claim one you wrote on the old server, open a
@@ -104,8 +117,10 @@ see CONTRIBUTING.md.
 
 ## Automation
 
-`eo-review-bot`, an Elanthia Online GitHub App, approves eligible pull requests, opens the CODEOWNERS
-pull request, and asks script-registry to rebuild. Its Client ID is public and written in
+`eo-review-bot`, an Elanthia Online GitHub App, approves and merges eligible pull requests (or turns on
+auto-merge when GitHub won't merge yet), merges its own server-sync pull requests through a ruleset
+bypass, opens the CODEOWNERS pull request, and asks script-registry to rebuild. A second ruleset lets
+only the App push `sync/` branches. Its Client ID is public and written in
 `automerge.yml`, `codeowners.yml` and `publish.yml` (`REVIEW_BOT_CLIENT_ID`); only its private key is a
 secret (`APP_PRIVATE_KEY`). No personal access tokens are used.
 
