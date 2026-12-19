@@ -324,3 +324,16 @@ test('any/ scripts, data and archive copies map to any/ owners keys', () => {
   assert.equal(scriptKey('data/any/queen/x.yaml'), 'any/queen.lic')
   assert.equal(scriptKey('scripts/other/queen.lic'), null)
 })
+
+test('an owner listed as a block list is an owner for the auto-merge decision too', () => {
+  const yaml = require('../.github/scripts/yaml.cjs')
+  const { forms } = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'owners-forms.json'), 'utf8'))
+  for (const form of forms.filter(f => f.valid && f.owned)) {
+    const owners = yaml.parse(form.text)
+    assert.ok(Array.isArray(owners.scripts['gs/foo.lic'].owners), form.name)
+    const d = automerge.decide({ author: 'alice', files: ['scripts/gs/foo.lic'], owners, findings: [], validateConclusion: 'success' })
+    assert.ok(d.eligible, `${form.name}: ${d.reasons.join('; ')}`)
+  }
+  assert.deepStrictEqual(yaml.parse('scripts:\n  gs/a.lic:\n    owners:\n      - "alice"\n      - bob\n    claimed: 2026-11-02\n').scripts['gs/a.lic'],
+    { owners: ['alice', 'bob'], claimed: '2026-11-02' })
+})
