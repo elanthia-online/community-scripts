@@ -50,5 +50,8 @@ class TestHeader < Minitest::Test
   def test_invalid_utf8_does_not_raise
     m = H.parse("=begin\n author: Caf\xE9\n version: 1\n=end\n".b)
     assert_equal "1", m.version
+    assert_predicate m.author, :valid_encoding?
+    assert_equal "Caf\uFFFD", m.author
+    assert_equal "Caf\u00E9", H.parse("=begin\n author: Caf\u00E9\n=end\n").author
   end
 end

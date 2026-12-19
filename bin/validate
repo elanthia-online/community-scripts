@@ -15,6 +15,7 @@ require "open3"
 require "optparse"
 require "rbconfig"
 require_relative "../lib/community/checks"
+require_relative "../lib/community/owners"
 
 opts = { base: nil, head: "HEAD" }
 OptionParser.new do |o|
@@ -45,8 +46,7 @@ changed =
 
 findings =
   if opts[:sync]
-    require "yaml"
-    owners = YAML.safe_load(show(opts[:base], "owners.yaml").to_s) || {}
+    owners = Community::Owners.parse(show(opts[:base], "owners.yaml"))
     Community::Checks.run_sync(changed, base_owners: owners)
   else
     Community::Checks.run(changed, ruby: RbConfig.ruby)

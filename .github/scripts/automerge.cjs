@@ -86,7 +86,7 @@ function body ({ eligible, reasons, author, outcome, runUrl }) {
 // Mergeability is recomputed asynchronously after the approval, so retry a
 // few times before giving up.
 // @returns {Promise<'merged'|'auto-merge'|'unapproved'|'moved'|'pending'>}
-async function land ({ github, core, owner, repo, pr, attempts = 4, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+async function land ({ github, core, owner, repo, pr, directOnly = false, attempts = 4, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   for (let i = 1; i <= attempts; i++) {
     try {
       await github.rest.pulls.merge({ owner, repo, pull_number: pr.number, sha: pr.head.sha, merge_method: 'squash', commit_title: `${pr.title} (#${pr.number})` })
@@ -95,6 +95,12 @@ async function land ({ github, core, owner, repo, pr, attempts = 4, sleep = ms =
       // 409: the head is no longer the commit that was checked.
       if (e.status === 409) return 'moved'
       core.info(`merge, attempt ${i}: ${e.message}`)
+    }
+    // A server sync only ever merges directly: arming auto-merge would leave a
+    // pending merge behind a run that reports failure
+    if (directOnly) {
+      if (i < attempts) await sleep(5000 * i)
+      continue
     }
     try {
       // expectedHeadOid: refuse to arm if the head is no longer the checked commit.
@@ -153,13 +159,21 @@ module.exports = async function automerge ({ github, context, core, run, dir, ph
   const sync = phase2 ? decideSync({ pr, me, owner, repo, files, owners, validateConclusion: run.conclusion }) : { sync: false }
   if (sync.sync) {
     core.info(JSON.stringify(sync))
-    if (!sync.eligible) {
-      await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: `${MARKER}\n## Server sync\n\nNot merged:\n\n${sync.reasons.map(r => `- ${clean(r)}`).join('\n')}` })
-      return
+    let landed = null
+    if (sync.eligible) {
+      landed = await land({ github, core, owner, repo, pr, directOnly: true, ...(sleep ? { sleep } : {}) })
+      core.info(`server sync: ${landed}`)
+      if (landed === 'merged') return
+      core.setFailed(`server sync PR #${pr.number} was not merged (${landed})`)
     }
-    const landed = await land({ github, core, owner, repo, pr, ...(sleep ? { sleep } : {}) })
-    core.info(`server sync: ${landed}`)
-    if (landed !== 'merged') core.setFailed(`server sync PR #${pr.number} was not merged (${landed})`)
+    const runUrl = runPageUrl(context)
+    const reasons = sync.eligible ? [`GitHub would not merge it (${landed})${runUrl ? `; see the [workflow run](${runUrl})` : ''}`] : sync.reasons
+    const text = `${MARKER}\n## Server sync\n\nNot merged:\n\n${reasons.map(r => `- ${sync.eligible ? r : clean(r)}`).join('\n')}`
+    // One status comment, updated in place, as on the ordinary path
+    const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 })
+    const mine = comments.find(c => c.user?.login === me && c.body?.startsWith(MARKER))
+    if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body: text })
+    else await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: text })
     return
   }
 

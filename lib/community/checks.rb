@@ -3,6 +3,7 @@
 require "open3"
 require "yaml"
 require_relative "header"
+require_relative "owners"
 require_relative "ascii"
 
 module Community
@@ -80,6 +81,17 @@ module Community
           next
         end
         next if c[:status] == "D" && !SCRIPT_DIRS.any? { |d| path.start_with?("#{d}/") }
+
+        # A claim edit must leave owners.yaml readable by every tool, or the
+        # next sync, CODEOWNERS run and site build would stop on it
+        if path == "owners.yaml" && c[:head]
+          begin
+            Owners.parse(c[:head])
+          rescue Owners::Invalid => e
+            findings << Finding.new(path, :owners, :block, e.message)
+          end
+          next
+        end
 
         case path
         when %r{\Ascripts/(gs|dr)/([^/]+)\z}

@@ -71,7 +71,7 @@ async function run ({ files = ['scripts/gs/foo.lic'], author = 'alice', phase2 =
 const err = (status, message) => Object.assign(new Error(message), { status })
 
 // A sync PR: opened by the bot from its own sync/ branch
-async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'], conclusion = 'success' }) {
+async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'], conclusion = 'success', merge = [], comments = [] }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-'))
   fs.writeFileSync(path.join(dir, 'pr-number'), '8')
   const cwd = process.cwd()
@@ -85,7 +85,7 @@ async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'
         get: async () => ({ data: { number: 8, node_id: 'N', title: 'sync: server uploads', head: { sha: 's', ref: 'sync/2026-12-19', repo: { full_name: 'o/r' } }, user: { login: 'eo-review-bot[bot]' } } }),
         listFiles: 'listFiles',
         createReview: async () => { calls.push('approve'); return { data: { id: 1 } } },
-        merge: async () => { calls.push('merge') }
+        merge: async () => { const r = merge.shift(); if (r) { calls.push('merge:fail'); throw r } calls.push('merge') }
       },
       issues: {
         addLabels: async () => {},
@@ -95,8 +95,8 @@ async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'
         updateComment: async (a) => calls.push(['update', a.comment_id, a.body])
       }
     },
-    paginate: async (fn) => fn === 'listFiles' ? files.map(f => ({ filename: f })) : [],
-    graphql: async () => {}
+    paginate: async (fn) => fn === 'listFiles' ? files.map(f => ({ filename: f })) : comments,
+    graphql: async (q) => { calls.push(q.includes('enablePullRequestAutoMerge') ? 'enable' : 'graphql') }
   }
   const core = { info () {}, warning () {}, setFailed (m) { calls.push(`setFailed:${m}`) } }
   try {
@@ -218,4 +218,24 @@ test("a sync/ branch opened by anyone but the bot, or from a fork, is an ordinar
   assert.strictEqual(automerge.decideSync({ ...base, pr: pr('eo-review-bot[bot]', 'alice/r') }).sync, false)
   assert.strictEqual(automerge.decideSync({ ...base, me: 'github-actions[bot]', pr: pr('github-actions[bot]', 'o/r') }).sync, false)
   assert.strictEqual(automerge.decideSync({ ...base, pr: pr('eo-review-bot[bot]', 'o/r') }).eligible, true)
+})
+
+test('a sync GitHub refuses to merge never arms auto-merge, and says why', async () => {
+  const no = () => err(405, 'Base branch was modified')
+  const { calls } = await runSync({ merge: [no(), no(), no(), no()] })
+  assert.strictEqual(calls.filter(c => c === 'merge:fail').length, 4)
+  assert.ok(!calls.includes('enable'))
+  assert.ok(calls.some(c => String(c).startsWith('setFailed:')))
+  assert.match(comment(calls)[1], /would not merge it \(pending\)/)
+})
+
+test('a sync that merges on a retry still never arms auto-merge', async () => {
+  const { calls } = await runSync({ merge: [err(405, 'not mergeable yet')] })
+  assert.deepStrictEqual(calls.filter(c => /merge|enable/.test(c)), ['merge:fail', 'merge'])
+})
+
+test("a refused sync updates the bot's one status comment instead of adding another", async () => {
+  const mine = { id: 5, user: { login: 'eo-review-bot[bot]' }, body: '<!-- community-scripts-automerge -->\nold' }
+  const { calls } = await runSync({ files: ['scripts/gs/foo.lic'], comments: [mine] })
+  assert.deepStrictEqual(comment(calls).slice(0, 2), ['update', 5])
 })

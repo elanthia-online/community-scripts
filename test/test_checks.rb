@@ -105,6 +105,22 @@ class TestChecks < Minitest::Test
     assert_equal %i[claimed path claimed], f.map(&:kind)
   end
 
+  def test_owners_yaml_accepts_a_claim_dated_like_its_example
+    text = "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    claimed: 2026-11-02\n  gs/bar.lic:\n    owners: []\n"
+    owners = Community::Owners.parse(text)
+    f = C.run_sync([{ path: "scripts/gs/foo.lic", status: "M", head: "x", base: "y" },
+                    { path: "scripts/gs/bar.lic", status: "M", head: "x", base: "y" }], base_owners: owners)
+    assert_equal [[:claimed, "scripts/gs/foo.lic"]], f.map { |x| [x.kind, x.file] }
+    assert_empty run_checks({ path: "owners.yaml", status: "M", head: text, base: "scripts: {}\n" })
+  end
+
+  def test_an_unreadable_owners_yaml_is_blocked_before_it_reaches_main
+    f = run_checks({ path: "owners.yaml", status: "M", head: "scripts:\n  gs/foo.lic: [\n", base: "scripts: {}\n" })
+    assert_equal [:owners], blocking(f)
+    f = run_checks({ path: "owners.yaml", status: "M", head: "scripts:\n  - not a mapping\n", base: "scripts: {}\n" })
+    assert_equal [:owners], blocking(f)
+  end
+
   def test_archive_requires_exact_copy
     f = run_checks({ path: "archive/gs/thing.lic", status: "A", head: GOOD, base: nil })
     assert_includes blocking(f), :archive
