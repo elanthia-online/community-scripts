@@ -2,7 +2,8 @@
 # frozen_string_literal: true
 
 # Builds the Pages site: bin/manifest [output dir]   (default dist)
-# Scripts are not copied; publish.yml symlinks dist/<game>/assets -> scripts/<game>.
+# Scripts are not copied; publish.yml symlinks dist/<game>/assets -> scripts/<game>
+# and dist/<game>/any-assets -> scripts/any.
 require "yaml"
 require_relative "../lib/community/owners"
 require_relative "../lib/community/manifest"
@@ -12,4 +13,4 @@ out  = File.expand_path(ARGV[0] || "dist", Dir.pwd)
 owners = Community::Owners.load_file(File.join(root, "owners.yaml"))
 index = Community::Manifest.build(root: root, out: out, owners: owners)
 abort "no scripts found" if index.empty?
-puts "built #{index.size} scripts into #{out} (#{index.count { |e| e['game'] == 'gs' }} gs, #{index.count { |e| e['game'] == 'dr' }} dr)"
+puts "built #{index.size} scripts into #{out} (#{%w[gs dr any].map { |g| "#{index.count { |e| e['game'] == g }} #{g}" }.join(', ')})"

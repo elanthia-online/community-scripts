@@ -20,6 +20,24 @@ class TestManifest < Minitest::Test
     end
   end
 
+  def test_any_scripts_are_in_the_index_once_and_in_both_jinx_repositories
+    Dir.mktmpdir do |root|
+      %w[gs any].each { |g| FileUtils.mkdir_p(File.join(root, "scripts", g)) }
+      File.write(File.join(root, "scripts", "gs", "hello.lic"), "=begin\n  author: A\n  game: gs\n  version: 1.0.0\n=end\n")
+      File.write(File.join(root, "scripts", "any", "queen.lic"), "=begin\n  author: B\n  game: any\n  version: 2\n=end\n")
+      out = File.join(root, "dist")
+      Community::Manifest.build(root: root, out: out, now: 5, tree_commit: "c" * 40)
+      index = JSON.parse(File.read(File.join(out, "index.json")))
+      queen = index["scripts"].select { |s| s["name"] == "queen" }
+      assert_equal [["any", "scripts/any/queen.lic"]], queen.map { |s| [s["game"], s["path"]] }
+      gs = JSON.parse(File.read(File.join(out, "gs", "manifest.json")))["available"]
+      dr = JSON.parse(File.read(File.join(out, "dr", "manifest.json")))["available"]
+      assert_equal ["/assets/hello.lic", "/any-assets/queen.lic"], gs.map { |a| a["file"] }
+      assert_equal ["/any-assets/queen.lic"], dr.map { |a| a["file"] }, "dr gets the any/ scripts even with no dr/ folder"
+      assert File.exist?(File.join(out, "dr", "headers", "queen.header"))
+    end
+  end
+
   # An old upload with a single-byte (Latin-1) author line reaches the build
   # through a server sync; the catalog must still build, the script unchanged
   def test_a_latin1_author_does_not_stop_the_build

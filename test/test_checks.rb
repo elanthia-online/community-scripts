@@ -88,6 +88,48 @@ class TestChecks < Minitest::Test
     assert_empty f
   end
 
+  def test_moving_a_script_into_any_is_a_move
+    old = "# no header\necho '\u2713'\n"
+    f = run_checks({ path: "scripts/gs/Queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/dr/Queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/any/Queen.lic", status: "A", head: old, base: nil })
+    assert_empty f, "an unchanged move (from gs/, dr/ or both) keeps the script as it was"
+
+    f = run_checks({ path: "scripts/gs/queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/any/queen.lic", status: "A", head: old + "x = 1\n", base: nil })
+    assert_includes blocking(f), :delete, "a changed copy is not a move"
+    assert_includes blocking(f), :header, "and is judged as a new script"
+
+    f = run_checks({ path: "scripts/gs/queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/dr/queen.lic", status: "D", head: nil, base: old + "y\n" },
+                   { path: "scripts/any/queen.lic", status: "A", head: old, base: nil })
+    assert_includes blocking(f), :delete, "every copy removed must be identical to the any/ one"
+
+    f = run_checks({ path: "scripts/any/queen.lic", status: "D", head: nil, base: old },
+                   { path: "scripts/gs/queen.lic", status: "A", head: old, base: nil })
+    assert_includes blocking(f), :delete, "only moves into any/ are allowed this way"
+  end
+
+  def test_a_name_is_in_any_or_in_a_game_folder_not_both
+    any = GOOD.sub("game: gs", "game: any")
+    f = C.run([{ path: "scripts/any/thing.lic", status: "A", head: any, base: nil }],
+              tree: %w[scripts/gs/Thing.lic scripts/any/thing.lic])
+    assert_equal [:name], blocking(f)
+    f = C.run([{ path: "scripts/dr/thing.lic", status: "A", head: GOOD, base: nil }],
+              tree: %w[scripts/any/thing.lic scripts/dr/thing.lic])
+    assert_equal [:name], blocking(f)
+    f = C.run([{ path: "scripts/dr/thing.lic", status: "A", head: GOOD, base: nil }],
+              tree: %w[scripts/gs/thing.lic scripts/dr/thing.lic])
+    assert_empty f, "gs/ and dr/ may share a name"
+    f = C.run([{ path: "scripts/any/thing.lic", status: "A", head: any, base: nil }], tree: %w[scripts/any/thing.lic])
+    assert_empty f
+  end
+
+  def test_sync_allows_any
+    f = C.run_sync([{ path: "scripts/any/free.lic", status: "M", head: "x", base: "y" }], base_owners: {})
+    assert_empty f
+  end
+
   def test_sync_skips_content_rules_for_unclaimed_scripts
     old = "# no header\necho '\u2713'\n"
     owners = { "scripts" => { "gs/mine.lic" => { "owners" => ["alice"] }, "gs/free.lic" => { "owners" => [] } } }

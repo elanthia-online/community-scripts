@@ -35,7 +35,7 @@ end
 
 changed =
   if opts[:all]
-    `git ls-tree -r --name-only #{opts[:head]}`.lines(chomp: true).grep(%r{\Ascripts/(gs|dr)/}).map do |p|
+    `git ls-tree -r --name-only #{opts[:head]}`.lines(chomp: true).grep(%r{\Ascripts/(gs|dr|any)/}).map do |p|
       { path: p, status: "A", head: show(opts[:head], p), base: nil }
     end
   else
@@ -49,7 +49,8 @@ findings =
     owners = Community::Owners.parse(show(opts[:base], "owners.yaml"))
     Community::Checks.run_sync(changed, base_owners: owners)
   else
-    Community::Checks.run(changed, ruby: RbConfig.ruby)
+    tree = `git ls-tree -r --name-only #{opts[:head]} -- scripts`.lines(chomp: true)
+    Community::Checks.run(changed, ruby: RbConfig.ruby, tree: tree)
   end
 blocking = findings.select(&:blocking?)
 flags    = findings.reject(&:blocking?)

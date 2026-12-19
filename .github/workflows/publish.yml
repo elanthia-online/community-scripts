@@ -38,7 +38,7 @@ jobs:
       - name: Any scripts yet?
         id: any
         run: |
-          n=$(git ls-files 'scripts/gs/*.lic' 'scripts/dr/*.lic' | wc -l)
+          n=$(git ls-files 'scripts/gs/*.lic' 'scripts/dr/*.lic' 'scripts/any/*.lic' | wc -l)
           echo "scripts=$n" >> "$GITHUB_OUTPUT"
           echo "$n scripts"
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -49,9 +49,11 @@ jobs:
         if: steps.any.outputs.scripts != '0'
         run: |
           ruby bin/manifest dist
+          mkdir -p scripts/any
           for game in gs dr; do
             mkdir -p "dist/$game" "scripts/$game"
             ln -s "../../scripts/$game" "dist/$game/assets"
+            ln -s ../../scripts/any "dist/$game/any-assets"
           done
           test -s dist/index.json
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

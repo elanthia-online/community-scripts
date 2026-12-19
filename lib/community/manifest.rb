@@ -15,7 +15,8 @@ module Community
   #       game, the shape jinxp v0.4.0 and scripts/lib/jinx_manifest.rb produce,
   #       so `;jinx repo add community-gs <pages url>/gs` works unchanged
   #       ("md5" is a base64 SHA1, "file" is "/assets/<name>", served by a
-  #       symlink to scripts/<game>)
+  #       symlink to scripts/<game>). Both games' repositories also list
+  #       scripts/any/, as "/any-assets/<name>" (a symlink to scripts/any)
   #   <out>/index.json   one entry per script for ;depot and the registry:
   #       name, game, path, version, author, tags, description, size, sha256,
   #       git blob SHA, last commit time, owners
@@ -24,18 +25,14 @@ module Community
 
     def build(root:, out:, owners: {}, now: Time.now.to_i, tree_commit: head_commit(root))
       index = []
-      %w[gs dr].each do |game|
+      found = %w[gs dr any].to_h do |game|
         dir = File.join(root, "scripts", game)
-        next unless File.directory?(dir)
-
-        headers_dir = File.join(out, game, "headers")
-        FileUtils.mkdir_p(headers_dir)
-        assets = Dir.children(dir).sort.select { |n| n.end_with?(".lic") && File.file?(File.join(dir, n)) }.map do |name|
+        names = File.directory?(dir) ? Dir.children(dir).sort.select { |n| n.end_with?(".lic") && File.file?(File.join(dir, n)) } : []
+        [game, names.map do |name|
           path = File.join(dir, name)
           source = File.binread(path)
           meta = Header.parse(source)
           commit = last_commit(path) || now
-          write_header(headers_dir, name, meta.block) if meta.block
           index << {
             "name" => name.delete_suffix(".lic"), "file" => name, "game" => game, "path" => "scripts/#{game}/#{name}",
             "version" => meta.version, "author" => meta.author, "tags" => meta.tags || [],
@@ -43,8 +40,23 @@ module Community
             "sha256" => Digest::SHA256.hexdigest(source), "blob" => blob_sha(source),
             "last_commit" => commit, "owners" => owners.dig("scripts", "#{game}/#{name}", "owners") || []
           }.compact
-          asset = { "file" => "/assets/#{ERB::Util.url_encode(name)}", "type" => "script",
-                    "md5" => Digest::SHA1.base64digest(source), "last_commit" => commit }
+          { name: name, source: source, meta: meta, commit: commit, game: game }
+        end]
+      end
+      # One jinx repository per game. any/ scripts are in both, served from
+      # dist/<game>/any-assets (a symlink to scripts/any, like assets is to
+      # scripts/<game>); jinx fetches <repo url> + "file".
+      %w[gs dr].each do |game|
+        next unless File.directory?(File.join(root, "scripts", game)) || found["any"].any?
+
+        headers_dir = File.join(out, game, "headers")
+        FileUtils.mkdir_p(headers_dir)
+        assets = (found[game] + found["any"]).map do |s|
+          name, meta = s[:name], s[:meta]
+          write_header(headers_dir, name, meta.block) if meta.block
+          folder = s[:game] == "any" ? "any-assets" : "assets"
+          asset = { "file" => "/#{folder}/#{ERB::Util.url_encode(name)}", "type" => "script",
+                    "md5" => Digest::SHA1.base64digest(s[:source]), "last_commit" => s[:commit] }
           asset["header"] = "/headers/#{name.delete_suffix('.lic')}.header" if meta.block
           asset["tags"] = meta.tags || []
           asset["version"] = meta.version if meta.version

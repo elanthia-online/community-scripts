@@ -12,7 +12,10 @@ ruby -Ilib test/test_checks.rb        # the rules' own tests
 **Blocking** (the pull request cannot merge):
 
 - Only `scripts/<game>/*.lic`, `data/<game>/<script>/**` and `archive/<game>/*.lic` change, where
-  `<game>` is `gs` or `dr`. Changes to anything else are for the team.
+  `<game>` is `gs`, `dr` or `any` (both games). Changes to anything else are for the team.
+- A **new** script's name isn't already in another folder for the same game: a name in `any/` can't
+  also be in `gs/` or `dr/`. Moving a script unchanged from `gs/` or `dr/` (or both) into `any/` is a
+  move, like archiving, and keeps the script as it was.
 - A **new** script's name matches `^[a-z0-9][a-z0-9_-]*\.lic$`. Imported scripts keep the names they
   had, mixed case included, so that `;name` keeps working for the people who use them.
 - A **new** script has a header with `author`, `game` (`gs`, `dr` or `any`), `tags` and a `version`
