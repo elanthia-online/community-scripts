@@ -11,8 +11,26 @@
 	Right before the next tick comes, it will turn red again.
 	
 	Author: Drafix
-	Version: 0.1
+	Version: 0.3
 	Changelog:
+		0.3 - fix right-click/drag: ProgressBar has no GdkWindow so it never got
+		      button events; handle them on a Gtk::EventBox, synchronously (the
+		      GdkEvent is freed once the handler returns, so no Gtk.queue).
+		      Right-click toggles the title bar; the undecorated (pinned) window
+		      ignores drags. Fix restoring the title bar: GTK 3.24 on Windows
+		      left the window layered/click-through with no frame, so the
+		      native window is now rebuilt on each toggle, keeping the bar in
+		      place, its size, and always-on-top.
+		      Stop the window position resetting by itself: track the last good
+		      position/size live and save that on exit instead of querying a
+		      possibly minimized (-32000) or already destroyed window, and only
+		      move the window at startup if it is off every monitor.
+		      Replace deprecated Gdk::Screen monitor calls with Gdk::Display /
+		      Gdk::Monitor. Default window position on first run (was a nil
+		      crash).
+		0.2 - use non-deprecated GTK event mask (:button_press_mask); the old
+		      Gdk::Event::BUTTON_PRESS_MASK constant is deprecated in gtk3 4.3.x
+		      and will be removed
 		0.1 - ignored mana bread refresh, ignored instant absorb exp
 	
 =end
@@ -24,15 +42,26 @@ status_tags
 
 window_width = CharSettings['window_width'] || 120
 window_height = CharSettings['window_height'] || 25
-window_position = CharSettings['window_position']
+window_position = CharSettings['window_position'] || [100, 100]
 window_decorated = CharSettings['window_decorated']
+if script.vars[1] =~ /reset|decorate|titlebar|unpin/
+	# Force the window to reopen *decorated* (title bar on) at a safe, on-screen
+	# position. Use this when the right-click toggle left the bar pinned
+	# (undecorated) and won't restore its title bar. The new state is persisted
+	# when the script exits, so the window stays unpinned next launch too.
+	window_decorated = true
+	window_position = [100, 100]
+	respond "Mana Timer reset: title bar ON, window moved to #{window_position.inspect}."
+end
 if script.vars[1] =~ /trouble/
-	echo "CharSettings['window_width']: #{CharSettings['window_width'].inspect}"
-	echo "CharSettings['window_height']: #{CharSettings['window_height'].inspect}"
-	echo "CharSettings['window_position']: #{CharSettings['window_position'].inspect}"
-	echo "window_width: #{window_width.inspect}"
-	echo "window_height: #{window_height.inspect}"
-	echo "window_position: #{window_position.inspect}"
+	respond "CharSettings['window_width']: #{CharSettings['window_width'].inspect}"
+	respond "CharSettings['window_height']: #{CharSettings['window_height'].inspect}"
+	respond "CharSettings['window_position']: #{CharSettings['window_position'].inspect}"
+	respond "CharSettings['window_decorated']: #{CharSettings['window_decorated'].inspect}"
+	respond "window_width: #{window_width.inspect}"
+	respond "window_height: #{window_height.inspect}"
+	respond "window_position: #{window_position.inspect}"
+	respond "window_decorated: #{window_decorated.inspect}"
 	exit
 end
 
@@ -65,25 +94,112 @@ Gtk.queue {
 	overlay.add(bar)
 	overlay.add_overlay(label)
 	overlay.set_overlay_pass_through(label, true)
-	bar.add_events(Gdk::Event::BUTTON_PRESS_MASK)
-	press_handler = proc { |owner, ev| Gtk.queue { window.decorated = !window.decorated? if ev.button == 3 } }
+	# GTK3 ProgressBar/Overlay are "no-window" widgets (has_window? == false),
+	# so a button_press_event handler on the bar never fires. Wrap them in an
+	# EventBox, which owns a GdkWindow and receives the mouse events.
+	event_box = Gtk::EventBox.new
+	event_box.add_events([:button_press_mask, :button_release_mask])
+	event_box.add(overlay)
+	# Track the last good geometry live, so before_dying never has to query the
+	# window at exit, when it may be minimized (Windows reports -32000,-32000) or
+	# already destroyed by Lich's GTK teardown (0,0 / 1x1). Saving either of those
+	# is what used to snap the timer to a corner on the next launch.
+	track_geometry = proc {
+		gdk_window = window.window unless window.destroyed?
+		if gdk_window && window.visible? && !gdk_window.state.iconified?
+			_pos = window.position
+			if _pos[0] > -30000 && _pos[1] > -30000
+				window_position = _pos
+				window_width, window_height = window.size
+			end
+		end
+	}
+	# Toggling decorated on a mapped window is broken in GTK 3.24 on Windows:
+	# going undecorated makes the native window layered (WS_EX_LAYERED) and
+	# restoring the title bar doesn't undo that, so the "decorated" window is
+	# drawn without its frame and clicks fall through it (it can't be toggled
+	# back). Rebuild the native window instead, keeping the bar's client area
+	# on the same spot on screen, its size, and keep-above.
+	toggle_decorated = proc {
+		_client_x, _client_y = window.window.origin
+		_width, _height = window.size
+		window.hide
+		window.unrealize
+		window.decorated = !window.decorated?
+		window.realize
+		# Offset from the (new) frame's top-left to its client area.
+		_frame = window.window.frame_extents
+		_origin_x, _origin_y = window.window.origin
+		window.move(_client_x - (_origin_x - _frame.x), _client_y - (_origin_y - _frame.y))
+		window.resize(_width, _height)
+		window.show_all
+		window.set_keep_above(true)
+		window_decorated = window.decorated?
+		# Re-sample once the new window has settled on screen.
+		GLib::Timeout.add(100) { track_geometry.call; false }
+	}
+	# Right-click toggles the title bar on/off. Undecorated = pinned: it ignores
+	# drags. While decorated, left-click-drag on the bar also moves the window
+	# (via the window manager's begin_move_drag), same as the title bar.
+	# Handled synchronously: signal handlers already run on the GTK thread, and
+	# the GdkEvent is only valid during the handler (GTK frees it afterwards), so
+	# it must not be read from a deferred Gtk.queue block. begin_move_drag also
+	# needs the button to still be held when it is called. The toggle itself is
+	# deferred (it only needs the button number) because it unrealizes the very
+	# widget whose event is being handled.
+	press_handler = proc { |owner, ev|
+		next false unless ev.event_type == Gdk::EventType::BUTTON_PRESS
+		if ev.button == 1
+			next true unless window.decorated?
+			window.begin_move_drag(ev.button, ev.x_root.to_i, ev.y_root.to_i, ev.time)
+			true
+		elsif ev.button == 3
+			Gtk.queue { toggle_decorated.call unless window.destroyed? }
+			true
+		else
+			false
+		end
+	}
 	_prevent_gc << press_handler
-	bar.signal_connect('button_press_event', &press_handler)
-	window.add(overlay)
-	window.show_all
+	event_box.signal_connect('button_press_event', &press_handler)
+	window.add(event_box)
+	# Apply the saved decoration before the first show, so the native window is
+	# created with the right style rather than toggled after mapping (see above).
 	window.decorated = window_decorated unless window_decorated.nil?
 	window.resize(window_width.to_i, window_height.to_i)
-	_geometry = Gdk::Display.default.default_screen.get_monitor_geometry(Gdk::Display.default.default_screen.get_monitor_at_point(window_position[0].to_i, window_position[1].to_i))
-	window_position[0] = [[0, window_position[0].to_i].max, (_geometry.width-window_width.to_i)].min
-	window_position[1] = [[0, window_position[1].to_i].max, (_geometry.height-window_height.to_i)].min
-	window.move(window_position[0].to_i, window_position[1].to_i)
+	# Gdk::Screen#get_monitor_at_point/#get_monitor_geometry are deprecated since
+	# GTK 3.22; use Gdk::Display/Gdk::Monitor. Restore the saved position as-is
+	# (any monitor, including negative coordinates); only pull the window back
+	# on-screen when its center is on no monitor at all (e.g. that monitor is
+	# unplugged) - get_monitor_at_point then returns the nearest monitor.
+	_x, _y = window_position[0].to_i, window_position[1].to_i
+	_cx, _cy = _x + window_width.to_i / 2, _y + window_height.to_i / 2
+	_geometry = Gdk::Display.default.get_monitor_at_point(_cx, _cy).geometry
+	unless _cx.between?(_geometry.x, _geometry.x + _geometry.width - 1) && _cy.between?(_geometry.y, _geometry.y + _geometry.height - 1)
+		_x = [[_geometry.x, _x].max, (_geometry.x + _geometry.width - window_width.to_i)].min
+		_y = [[_geometry.y, _y].max, (_geometry.y + _geometry.height - window_height.to_i)].min
+	end
+	window_position = [_x, _y]
+	window.move(_x, _y)
+	window.show_all
+	# Move again once mapped: the initial placement is constrained on-screen,
+	# which would nudge a frame hanging off an edge (e.g. x = -8, the invisible
+	# Windows border of a timer dragged flush left) on every launch.
+	window.move(_x, _y)
 	window.set_keep_above(true)
+	window_decorated = window.decorated?
+	configure_handler = proc {
+		track_geometry.call
+		false # let GTK's default configure handling run
+	}
+	_prevent_gc << configure_handler
+	window.signal_connect('configure_event', &configure_handler)
   	
   	# GTK3: style via a CSS provider on the bar's style context.
   	css_provider = Gtk::CssProvider.new
   	bar.style_context.add_provider(css_provider, Gtk::StyleProvider::PRIORITY_APPLICATION)
   	# min-height + padding:0 keep the trough/fill from being squashed by GTK3 theme defaults.
-  	_bar_base = "progressbar { padding: 0; min-height: 18px; } progressbar trough { min-height: 18px; padding: 0; border-width: 0; } progressbar progress { background-image: none; min-height: 18px; "
+  	_bar_base = "progressbar { padding: 0; min-height: 18px; } progressbar trough { min-height: 18px; padding: 0; border-width: 0; background-image: none; background-color: #ffffff; } progressbar progress { background-image: none; min-height: 18px; "
   	normal_bar_style = proc { css_provider.load_from_data("#{_bar_base} background-color: #06b025; }") }
   	bar_style = proc { css_provider.load_from_data("#{_bar_base} background-color: #b02506; }") }
   	bar_style.call
@@ -99,20 +215,23 @@ Gtk.queue {
 wait_until { done }
 
 before_dying {
-	done = false
-	Gtk.queue {
-		window_width = window.allocation.width
-		window_height = window.allocation.height
-		window_decorated = window.decorated?
-		window_position = window.position
-		window.destroy
-		done = true
-	}
-	wait_until { done }
+	# Persist the tracked geometry first, so it is saved even if the GTK loop is
+	# already shutting down and the destroy below never runs.
 	CharSettings['window_width'] = window_width
 	CharSettings['window_height'] = window_height
 	CharSettings['window_decorated'] = window_decorated
-	CharSettings['window_position'] = window_position if (window_position.class == Array) and (window_position[0].to_i > -5) and (window_position[1].to_i > -5)
+	CharSettings['window_position'] = window_position if (window_position.class == Array)
+	done = false
+	Gtk.queue {
+		begin
+			window.destroy unless window.destroyed?
+		ensure
+			done = true
+		end
+	}
+	# Bounded wait: don't hang script shutdown if the queue is never serviced.
+	_deadline = Time.now + 2
+	sleep 0.05 until done || Time.now > _deadline
 }
 
 ticks = 0
@@ -125,9 +244,10 @@ ticked = Proc.new {
 
 Thread.new {
 	#BEGIN Mana pulse catcher init code
-	mc = [Skills.emc, Skills.smc, Skills.mmc].sort.reverse
-	pulse = (mc[0]/10 + mc[1]/20 + mc[2]/20 + maxmana * 0.15).to_i
-	oldexp = Stats.exp
+	# mc = [Skills.emc, Skills.smc, Skills.mmc].sort.reverse
+	# pulse = (mc[0]/10 + mc[1]/20 + mc[2]/20 + maxmana * 0.15).to_i
+	old_exp = Experience.exp
+	old_axp = Experience.axp
 	beforemana = checkmana
 	mana_gain_regex = /Suddenly, a small bolt of energy arcs between the two of you.  You gain .+ mana points!|You call upon a special blessing from Koar\.|You shudder as your life force is torn and reshaped!|As you concentrate on the signal, you feel exceptionally tired as your physical energy rapidly transforms into magical energy\.|An ethereal light washes over you as you sense mana collecting around and in you!|You feel a sudden rush of power as you absorb \d+ mana!|You feel more refreshed\./
 	exp_regex = /You have earned .+ experience points, and .+ silver|You have instantly absorbed \d+ experience points!/
@@ -135,33 +255,46 @@ Thread.new {
 	while line = get
 		if line =~ /<dialogData id='expr'.*?(\d+) (?:experience|until next level)' .*text='mana (\d+)\/.+<\/dialogData>/
 			# [manatimer: <dialogData id='expr'><label id='yourLvl' value='Level 100' top='0' left='0' align='n' width='160' height='15'/><progressBar id='mindState' value='25' text='fresh and clear' top='45' left='3' align='n' width='160' height='15'/><progressBar id='nextLvlPB' value='100' text='28819272 experience' top='20' left='3' align='n' width='160' height='15'/></dialogData><dialogData id='minivitals'><skin id='manaSkin' name='manaBar' controls='mana' left='25%' top='0%' width='25%' height='100%'/><progressBar id='mana' value='100' text='mana 415/415' left='25%' customText='t' top='0%' width='25%' height='100%'/></dialogData><prompt time="1592201945">&gt;</prompt>]
+
+			#dialogData id='expr'><label id='yourLvl' value='Level 100' top='0' left='0' align='n' width='160' height='15'/><progressBar id='mindState' value='50' text='clear' top='45' left='3' field_exp='464' max_field_exp='1208' ascension_exp='110253' fashlonae='1' lumnis='5' exp='33518114' until_next='1886' align='n' width='160' height='15'/><progressBar id='nextLvlPB' value='100' text='33518114 experience' top='20' left='3' align='n' width='160' height='15'/></dialogData><dialogData id='minivitals'><skin id='manaSkin' name='manaBar' controls='mana' left='25%' top='0%' width='25%' height='100%'/><progressBar id='mana' value='51' text='mana 211/407' left='25%' customText='t' top='0%' width='25%' height='100%'/></dialogData><pulse mana="0"/>
+
+			# <dialogData id='minivitals'><skin id='manaSkin' name='manaBar' controls='mana' left='25%' top='0%' width='25%' height='100%'/><progressBar id='mana' value='40' text='mana 115/281' left='25%' customText='t' top='0%' width='25%' height='100%'/></dialogData><dialogData id='expr'><label id='yourLvl' value='Level 77' top='0' left='0' align='n' width='160' height='15'/><progressBar id='mindState' value='0' text='clear as a bell' top='45' left='3' field_exp='0' max_field_exp='1164' ascension_exp='0' lumnis='3' exp='5152206' until_next='60794' align='n' width='160' height='15'/><progressBar id='nextLvlPB' value='41' text='60794 until next level' top='20' left='3' align='n' width='160' height='15'/></dialogData><dialogData id='minivitals'><skin id='manaSkin' name='manaBar' controls='mana' left='25%' top='0%' width='25%' height='100%'/><progressBar id='mana' value='40' text='mana 115/281' left='25%' customText='t' top='0%' width='25%' height='100%'/></dialogData><prompt time="1791692365">&gt;</prompt>
+
 			currentexp = Char.level == 100 ? $1.to_i : Stats.exp
 			currentMana = $2.to_i
-			gained = currentexp - oldexp
-			oldexp = currentexp
 			diff = currentMana - beforemana
-			if gained != 0 && regetall[-10..-1].join !~ exp_regex
+			gained = Experience.exp - old_exp
+			old_exp = Experience.exp
+			axp_gained = Experience.axp - old_axp
+			old_axp = Experience.axp
+			next if diff <= 0 && gained == 0 && axp_gained == 0
+			if regetall[-10..-1].join !~ exp_regex
 				ticks = 120
-				echo "PULSE - (#{diff} mana | #{gained} exp) #{Time.now}"
+				respond "PULSE - (#{diff} mana | (#{gained+axp_gained} total xp) - (#{gained} exp) - (#{axp_gained} axp) #{Time.now}"
 				ticked.call
 			end
 		elsif line =~ /<dialogData id='minivitals'>.*text='mana (\d+)\/.+/
 			# <dialogData id='minivitals'><skin id='manaSkin' name='manaBar' controls='mana' left='25%' top='0%' width='25%' height='100%'/><progressBar id='mana' value='39' text='mana 203/508' left='25%' customText='t' top='0%' width='25%' height='100%'/></dialogData>
 			currentMana = $1.to_i
 			diff = currentMana - beforemana
-			if diff >= pulse && regetall[-30..-1].join !~ mana_gain_regex
+			if diff >= unnoded_pulse && regetall[-30..-1].join !~ mana_gain_regex
 				ticks = 120
-				echo "PULSE - (#{diff} mana) - #{Time.now}"
+				respond "PULSE - (#{diff} mana) - #{Time.now}"
 				ticked.call
 			end
 		elsif line =~ /<progressBar id='nextLvlPB' value='\d+' text='(\d+) (?:experience|until next level)'/
 			# <dialogData id='expr'><label id='yourLvl' value='Level 100' top='0' left='0' align='n' width='160' height='15'/><progressBar id='mindState' value='100' text='must rest' top='45' left='3' align='n' width='160' height='15'/><progressBar id='nextLvlPB' value='100' text='28820668 experience' top='20' left='3' align='n' width='160' height='15'/></dialogData><prompt time="1592206041">&gt;</prompt>
-			currentexp = Char.level == 100 ? $1.to_i : Stats.exp
-			gained = currentexp - oldexp
-			oldexp = currentexp
-			if gained != 0 && regetall[-10..-1].join !~ exp_regex
+			# <dialogData id='expr'><label id='yourLvl' value='Level 100' top='0' left='0' align='n' width='160' height='15'/><progressBar id='mindState' value='62' text='muddled' top='45' left='3' field_exp='727' max_field_exp='1208' ascension_exp='110' fashlonae='1' exp='33518114' until_next='1886' align='n' width='160' height='15'/><progressBar id='nextLvlPB' value='100' text='33518114 experience' top='20' left='3' align='n' width='160' height='15'/></dialogData><pulse mana="0"/>
+			# currentexp = Char.level == 100 ? $2.to_i : Stats.exp
+			# normal_exp_gained = currentexp - old_exp
+			gained = Experience.exp - old_exp
+			old_exp = Experience.exp
+			axp_gained = Experience.axp - old_axp
+			old_axp = Experience.axp
+
+			if (gained+axp_gained) != 0 && regetall[-10..-1].join !~ exp_regex
 				ticks = 60 
-				echo "PULSE - (#{gained} exp) - #{Time.now}"
+				respond "PULSE - (#{gained+axp_gained} total xp) - (#{gained} exp) - (#{axp_gained} axp) #{Time.now}"
 				ticked.call
 			end
 		end

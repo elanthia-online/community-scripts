@@ -1,0 +1,282 @@
+=begin
+  Nyessem Ring Daily Quest 
+  (run around rudely pointing at tormented/tyrannized souls)
+
+  Usage:
+    ;pointinq         Run the Nyessem Ring daily quest patrol.
+    ;pointinq help    Show this help.
+    ;pointinq check   Show whether today's quest completion is recorded.
+
+  The patrol starts at room 36659 and follows a route to room
+  36701. It only points at NPCs with "tormented" or "tyrannized" in
+  their names. Menagerie Madness, Conundrum, and Zephyra Wilds rooms are skipped.
+
+  Completion is saved account-wide when the account name is available:
+    Lich5/data/GSIV/<Account Name>/pointinq.yaml
+
+  If the account name is unavailable, it falls back to character-specific
+  tracking:
+    Lich5/data/GSIV/<Character Name>/pointinq.yaml
+
+  The saved completion date uses MM-DD-YYYY. The check command reads this
+  local record as I do not know a way to query the Nyessem Ring quest giver in-game.
+
+  version: 1.0.2
+  v1.0.2  (2026-12-12)
+    - changed the yaml file to save for the account so the check wont 
+      give false Incomplete on multi-character accounts
+  v1.0.1
+    - fixed the pathing so the script continues if not enough souls are
+      found in the first pathing. Won't point at souls already found
+=end
+
+require 'yaml'
+require 'fileutils'
+
+command = Script.current.vars[1].to_s.downcase
+if command == 'help' || command == '?'
+  help_text = File.read(Script.current.file_name)[/^=begin\s*\n(.*?)^=end\s*$/m, 1]
+  echo(help_text || 'Nyessem Ring help text could not be read.')
+  exit
+elsif !command.empty? && command != 'check'
+  echo 'Nyessem Ring: unknown option. Use ;pointinq help.'
+  exit
+end
+
+start_room = 36659
+end_room = 36701
+route = [
+  36659, 36660, 36661, 36662, 36663, 36664, 36665, 36666, 36665, 36664,
+  36694, 36695, 36694, 36664, 36663, 36662, 36677, 36676, 36675, 36674,
+  36675, 36676, 36681, 36682, 36681, 36676, 36677, 36662, 36678, 36679,
+  36678, 36680, 36683, 36684, 36705, 36706, 36705, 36684, 36683, 36685,
+  36683, 36686, 36703, 36704, 36703, 36686, 36683, 36702, 36683, 36680,
+  36678, 36688, 36687, 36673, 36687, 36688, 36689, 36667, 36689, 36688,
+  36670, 36669, 36668, 36692, 36693, 36692, 36668, 36669, 36670, 36671,
+  36672, 36690, 36691, 36690, 36672, 36671, 36670, 36696, 36697, 36696,
+  36698, 36696, 36699, 36696, 36700, 36696, 36701
+]
+
+manapools_rooms = [36683, 36684, 36685, 36686, 36702, 36703, 36704, 36705, 36706]
+game_area_tags = /menagerie madness|conundrum|zephyra wilds/i
+point_response = /You need to find \d+ more tormented denizens?|You have alerted us to 5|wax-sealed velvet-lined package pops into your hands|You've completed the daily quest for today|You have already discovered the elf and realize you cannot help him further/i
+package_response = /wax-sealed velvet-lined package pops into your hands/i
+daily_complete_response = /You've completed the daily quest for today/i
+
+unless defined?(DATA_DIR) && !DATA_DIR.to_s.empty?
+  echo 'Nyessem Ring: Lich data directory is unavailable; stopping safely.'
+  exit
+end
+
+account_name = Lich::Common::Account.name.to_s.strip
+
+if account_name.empty?
+  character_name = Char.name.to_s.strip
+
+  if character_name.empty?
+    echo 'Nyessem Ring: account and character names are unavailable; stopping safely.'
+    exit
+  end
+
+  data_directory_name = character_name.gsub(/[\\\/]/, '_')
+  data_directory_type = 'character'
+  echo "Nyessem Ring: account name unavailable; using character-specific tracking for #{character_name}."
+else
+  data_directory_name = account_name.gsub(/[\\\/]/, '_')
+  data_directory_type = 'account'
+  echo "Nyessem Ring: using account-wide tracking for #{account_name}."
+end
+
+data_directory = File.join(DATA_DIR, 'GSIV', data_directory_name)
+completion_file = File.join(data_directory, 'pointinq.yaml')
+today = Time.now.strftime('%m-%d-%Y')
+
+if command == 'check'
+  begin
+    if File.file?(completion_file)
+      status_data = YAML.safe_load(File.read(completion_file))
+      unless status_data.nil? || status_data.is_a?(Hash)
+        raise 'invalid YAML structure'
+      end
+      last_completed = status_data && status_data['last_completed']
+      if last_completed == today
+        echo "Nyessem Ring: today's quest is recorded as COMPLETE for #{data_directory_name} (#{data_directory_type} tracking) (#{today})."
+      else
+        echo "Nyessem Ring: today's quest is NOT recorded as complete for #{data_directory_name} (#{data_directory_type} tracking) (#{today}). Last completion: #{last_completed.to_s.empty? ? 'none' : last_completed}."
+      end
+    else
+      echo "Nyessem Ring: no completion record exists for #{data_directory_name} (#{data_directory_type} tracking); today's quest is NOT recorded as complete (#{today})."
+    end
+  rescue StandardError => e
+    echo "Nyessem Ring: unable to check #{completion_file} (#{e.message})."
+  end
+  exit
+end
+
+begin
+  FileUtils.mkdir_p(data_directory)
+  if File.exist?(completion_file)
+    completion_data = YAML.safe_load(File.read(completion_file))
+    unless completion_data.nil? || completion_data.is_a?(Hash)
+      raise 'invalid YAML structure'
+    end
+  else
+    File.write(completion_file, "last_completed: \"\"\n")
+    completion_data = {}
+  end
+rescue StandardError => e
+  echo "Nyessem Ring: unable to read or initialize #{completion_file} (#{e.message}); stopping safely."
+  exit
+end
+
+if completion_data && completion_data['last_completed'] == today
+  echo "Nyessem Ring: daily quest already completed today for #{data_directory_name} (#{data_directory_type} tracking) (#{today}); skipping."
+  exit
+end
+
+save_completion = lambda do
+  begin
+    File.write(completion_file, "last_completed: \"#{today}\"\n")
+    true
+  rescue StandardError => e
+    echo "Nyessem Ring: quest completion confirmed, but failed to save #{completion_file} (#{e.message})."
+    false
+  end
+end
+
+seen_npcs = {}
+remaining = nil
+pointed = 0
+completed = false
+stopped = false
+
+unless route.first == start_room && route.last == end_room
+  echo 'Nyessem Ring: route validation failed.'
+  exit
+end
+
+missing_rooms = route.uniq.reject { |room_id| Map[room_id] }
+unless missing_rooms.empty?
+  echo "Nyessem Ring: map database is missing rooms #{missing_rooms.join(', ')}. Update it with ;repo download-mapdb and retry."
+  exit
+end
+
+unless Map[start_room].uid.include?(8400256) && Map[end_room].uid.include?(8400103)
+  echo 'Nyessem Ring: start/end UID validation failed; stopping safely.'
+  exit
+end
+
+invalid_steps = route.each_cons(2).reject { |from, to| Map[from].wayto.key?(to.to_s) }
+unless invalid_steps.empty?
+  echo 'Nyessem Ring: local map connections differ from the verified route; stopping safely.'
+  exit
+end
+
+echo 'Nyessem Ring: starting patrol.'
+
+loop do
+  route.each do |room_id|
+  if Room.current&.id != room_id
+    Script.run('go2', room_id.to_s)
+    unless Room.current&.id == room_id
+      echo "Nyessem Ring: failed to reach room #{room_id}; stopping safely."
+      stopped = true
+      break
+    end
+  end
+
+  room = Map[room_id]
+  unless room
+    echo "Nyessem Ring: map data missing for room #{room_id}; stopping safely."
+    stopped = true
+    break
+  end
+
+  is_manapools = manapools_rooms.include?(room_id)
+  is_game_area = !is_manapools && room.tags.to_a.any? { |tag| tag.to_s.match?(game_area_tags) }
+
+  if is_game_area
+    echo "Nyessem Ring: game-area room #{room_id} is transit-only."
+    next
+  end
+
+  candidates = GameObj.npcs.to_a.select do |npc|
+    npc.name.to_s.match?(/tormented|tyrannized/i) && !npc.status.to_s.match?(/dead|gone/i)
+  end
+
+  candidates.each do |npc|
+    next if seen_npcs[npc.id]
+    seen_npcs[npc.id] = true
+    waitrt?
+    response = dothistimeout("point ##{npc.id}", 8, point_response)
+
+    unless response
+      echo "Nyessem Ring: no quest confirmation after pointing at #{npc.name}; stopping safely."
+      stopped = true
+      break
+    end
+
+    if response.match?(daily_complete_response)
+      completed = true
+      break
+    elsif response.match?(/You have already discovered the elf and realize you cannot help him further/i)
+      echo 'Nyessem Ring: elf already discovered; ignoring and continuing.'
+      next
+    end
+
+    pointed += 1
+
+    if response =~ /wax-sealed velvet-lined package pops into your hands/i
+      echo 'Nyessem Ring: reward package received. Quest complete.'
+      completed = true
+      break
+    elsif response =~ /You have alerted us to 5/i
+      package = dothistimeout(nil, 5, package_response)
+      if package
+        echo 'Nyessem Ring: reward package received. Quest complete.'
+        completed = true
+      else
+        echo 'Nyessem Ring: final quest response received, but package confirmation was not seen.'
+        stopped = true
+      end
+      break
+    elsif response =~ /You need to find (\d+) more tormented denizens?/i
+      new_remaining = $1.to_i
+      if (remaining.nil? && new_remaining >= 5) || (!remaining.nil? && new_remaining >= remaining)
+        echo "Nyessem Ring: quest count did not decrease (#{new_remaining} remaining); stopping safely."
+        stopped = true
+        break
+      end
+      remaining = new_remaining
+      echo "Nyessem Ring: #{remaining} more target(s) needed."
+      if remaining.zero?
+        package = dothistimeout(nil, 5, package_response)
+        if package
+          echo 'Nyessem Ring: reward package received. Quest complete.'
+          completed = true
+        else
+          echo 'Nyessem Ring: zero remaining, but package confirmation was not seen.'
+          stopped = true
+        end
+        break
+      end
+    end
+  end
+
+  break if completed || stopped
+  end
+
+  break if completed || stopped
+  echo 'Nyessem Ring: route complete; continuing patrol for remaining targets.'
+end
+
+if completed
+  if save_completion.call
+    echo "Nyessem Ring: completion date saved for #{data_directory_name} (#{data_directory_type} tracking) (#{today})."
+  end
+  echo "Nyessem Ring: finished after #{pointed} confirmed point(s)."
+elsif stopped
+  echo "Nyessem Ring: stopped after #{pointed} point response(s)."
+else
+  echo "Nyessem Ring: reached room #{end_room} without receiving the reward. #{remaining || 'Unknown'} remaining."
+end

@@ -1,0 +1,39 @@
+##quiet
+## vim: set ft=ruby:
+=begin
+  add-map-tag
+
+  Add a map tag to the current room and tracks all tag additions in a tags.txt
+  file in the lich folder.
+
+  Usage:
+    ;add-map-tag newtag
+
+  created by someone whose name has been lost
+  modified by Tarjan
+=end
+
+unless $SAFE == 0
+    echo "This script must be trusted to work (;trust #{script.name})"
+    exit
+end
+
+tag_name = script.vars[0]
+
+if tag_name and room = Map.current and not room.tags.include?(tag_name)
+    room.tags.push(tag_name)
+    respond
+    respond "Added " + tag_name + " to current room."
+    respond "This room now has the following tags:"
+    respond room.tags
+    respond
+    File.open("#{$lich_dir}tags.txt", 'a') { |f| f.puts "#{room.id}: #{tag_name}\n" }
+elsif not tag_name
+    respond
+    respond "Usage example:"
+    respond "   ;#{script.name} sea shell"
+    respond
+else
+    echo "The current room already has the " + tag_name + " tag."
+end
+

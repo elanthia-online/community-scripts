@@ -940,7 +940,47 @@ end
 class Bigshot
   class NetTransport
     PREFIX = "BSNET:".freeze
-    MIN_LNET_GAP = 2.5 # Global gap across ALL targets to guarantee zero LNet flood kicks
+    MIN_LNET_GAP = 2.5
+
+    def self.encode_compact(hash)
+      # Compact key=value pairs separated by ';' (typically 25-75 chars, never hits GS4 whisper length cap)
+      parts = hash.map do |k, v|
+        val = case v
+              when true then '1'
+              when false then '0'
+              when nil then ''
+              when Array then v.join(',')
+              else v.to_s.tr(';|', '  ')
+              end
+        "#{k}=#{val}"
+      end
+      PREFIX + parts.join(';')
+    end
+
+    def self.decode_compact(str)
+      out = {}
+      str.split(';').each do |pair|
+        k, v = pair.split('=', 2)
+        next if k.nil? || k.empty?
+
+        out[k] = case k
+                 when 'a', 'm', 'rst', 'j', 'w_ack', 'l', 'rp', 'st', 'sn', 'hd', 'w', 'v', 'i'
+                   v == '1'
+                 when 'rs'
+                   (v == '0' || v.to_s.empty?) ? false : v
+                 when 'r', 'h', 's', 'e', 'me', 'ts'
+                   v.to_i
+                 when 'rt'
+                   v.to_f
+                 when 'rl', 'w_ids'
+                   v.to_s.empty? ? [] : v.split(',')
+                 else
+                   v.to_s.empty? ? nil : v
+                 end
+      end
+
+      out
+    end
 
     def self.lnet_ready?
       return false unless Script.running?('lnet')
@@ -965,16 +1005,19 @@ class Bigshot
     def self.send_msg(target, hash)
       return if target.to_s.empty? || target.to_s.casecmp(Char.name).zero?
 
-      payload = PREFIX + Base64.strict_encode64(hash.to_json)
+      payload = encode_compact(hash)
 
-      # 1. Primary: Silent OOC whisper when target is in the same room (100% hidden by DownstreamHook, zero LNet traffic)
+      # 1. Always use silent OOC whisper when target is in the room
       if defined?(checkpcs) && checkpcs.any? { |pc| pc.casecmp(target.to_s).zero? }
         Game._puts("whisper ooc #{target} #{payload}")
         return
       end
 
-      # 2. Fallback: Globally rate-limited LNet private message when target is in a different room (cross-internet)
-      if lnet_ready? && LNet.respond_to?(:send_message)
+      # 2. Only use LNet when out-of-room for lost-follower recovery ('W' / 'w_ack' / 'J') or resting status
+      op = hash['o'].to_s
+      allow_lnet = (op == 'W' || hash['w_ack'] || op == 'J' || ($bigshot_status == :resting && (op == 'S' || op == 'LS')))
+
+      if allow_lnet && lnet_ready? && LNet.respond_to?(:send_message)
         begin
           to_user = target.to_s.strip.downcase
           throttled_lnet_send({ 'type' => 'private', 'to' => to_user }, payload)
@@ -983,55 +1026,33 @@ class Bigshot
         end
       end
 
-      # 3. Last resort: OOC whisper
+      # 3. Fallback: OOC whisper
       Game._puts("whisper ooc #{target} #{payload}")
     end
 
     def self.announce_group(msg, target = nil)
-      # Prefer silent OOC whisper group when group members are in the room
-      if target.nil? && defined?(checkpcs) && Lich::Gemstone::Group.members.any? { |m| checkpcs.include?(m.noun) }
-        Lich::Util.issue_command("whisper ooc group #{msg}", /<pushStream id="speech"/, silent: true, quiet: true)
-        return
-      end
-
-      if lnet_ready? && LNet.respond_to?(:send_message)
-        begin
-          if target && !target.to_s.empty?
-            to_user = target.to_s.strip.downcase
-            throttled_lnet_send({ 'type' => 'private', 'to' => to_user }, msg)
-            return
-          else
-            members = Lich::Gemstone::Group.members.map(&:noun).reject { |n| n.to_s.empty? || n.casecmp(Char.name).zero? }
-            if members.any?
-              members.each do |m|
-                to_user = m.to_s.strip.downcase
-                throttled_lnet_send({ 'type' => 'private', 'to' => to_user }, msg)
-              end
-              return
-            end
-          end
-        rescue StandardError
-        end
-      end
-
       Lich::Util.issue_command("whisper ooc group #{msg}", /<pushStream id="speech"/, silent: true, quiet: true)
     end
 
-    def self.start_listener(hook_name, &block)
+     def self.start_listener(hook_name, &block)
       DownstreamHook.remove(hook_name)
       seen_packets = {}
 
       dispatch_line = proc do |raw_line|
         plain = raw_line.to_s.gsub(/<[^>]+>/, '')
-        if plain =~ /(?:\[Private\]-GS(?:IV|T|F|Plat):([A-Za-z]+):\s*"?|\(OOC\)\s+([A-Za-z]+)(?:'s player)?\s+whispers,\s*")BSNET:([A-Za-z0-9+\/=]+)/
+        if plain =~ /(?:\[Private\]-GS(?:IV|T|F|Plat):([A-Za-z]+):\s*"?|\(OOC\)\s+(?:You hear the faint whisper of\s+)?([A-Za-z]+)(?:'s player)?\s+(?:whispers(?: to [^,]+)?|saying),\s*")BSNET:([^\r\n"]+)/
           sender = $1 || $2
-          encoded = $3
-          key = "#{sender}:#{encoded}"
+          body = $3.strip.sub(/\.\z/, '')
+          key = "#{sender}:#{body}"
           unless seen_packets[key]
             seen_packets[key] = Time.now
-            seen_packets.delete_if { |_k, t| (Time.now - t) > 20 }
+            seen_packets.delete_if { |_k, t| (Time.now - t) > 10 }
             begin
-              data = JSON.parse(Base64.strict_decode64(encoded))
+              data = if body.include?('=')
+                       decode_compact(body)
+                     else
+                       JSON.parse(Base64.strict_decode64(body))
+                     end
               block.call(sender, data)
             rescue StandardError
             end
@@ -1042,9 +1063,9 @@ class Bigshot
         end
       end
 
-      # 1. DownstreamHook intercepts and completely hides OOC whisper packets from the screen
+      # 1. DownstreamHook intercepts and hides all in-room & faint adjacent OOC whisper packets
       listener = proc do |server_string|
-        if server_string.include?(PREFIX) && server_string =~ /\(OOC\)\s+You\s+(?:quietly\s+)?whisper/i
+        if server_string.include?(PREFIX) && server_string =~ /\(OOC\)\s+(?:You\s+(?:quietly\s+)?whisper|Your voice carries itself)/i
           next nil
         end
 
@@ -1053,25 +1074,31 @@ class Bigshot
       end
       DownstreamHook.add(hook_name, listener)
 
-      # 2. Client buffer watcher catches LNet [Private] lines only when out-of-room fallback is used
-      lnet_thread = Thread.new do
-        loop do
-          break unless running?($current_script_name)
-          buf = reget(25)
-          if buf.is_a?(Array)
-            buf.each do |line|
-              next unless line.include?(PREFIX)
-              next if line.include?('[PrivateTo]-')
-              dispatch_line.call(line)
-            end
-          end
-          sleep 0.35
-        end
-      end
+      @bsnet_listeners ||= {}
+      @bsnet_listeners[hook_name] = dispatch_line
 
       before_dying do
         DownstreamHook.remove(hook_name)
-        lnet_thread.kill rescue nil
+        @bsnet_listeners.delete(hook_name)
+      end
+
+      # 2. Wrap _respond on Object so LNet [Private] / [PrivateTo] BSNET lines are caught immediately
+      #    and hidden from the Thought window
+      unless defined?($bsnet_respond_wrapped) && $bsnet_respond_wrapped
+        $bsnet_respond_wrapped = true
+        target_mod = Object.method_defined?(:_respond) || Object.private_method_defined?(:_respond) ? Object : singleton_class
+        if target_mod.method_defined?(:_respond) || target_mod.private_method_defined?(:_respond)
+          orig_respond = target_mod.instance_method(:_respond)
+          target_mod.define_method(:_respond) do |*args|
+            str = args.first.to_s
+            if str.include?('BSNET:')
+              listeners = Bigshot::NetTransport.instance_variable_get(:@bsnet_listeners) || {}
+              listeners.values.each { |fn| fn.call(str) }
+              return nil
+            end
+            orig_respond.bind(self).call(*args)
+          end
+        end
       end
     end
   end
@@ -1186,26 +1213,36 @@ class Bigshot
         loop do
           break unless running?($current_script_name)
 
-          payload = {
-            'o' => 'S',
-            'r' => Room.current.id,
-            'rt' => (checkrt > 0 ? checkrt : 0),
-            'l' => $looting_inactive,
-            'rp' => bs.rest_prep_done?,
-            'rd' => bs.ready_to_hunt?,
-            'rs' => bs.ready_to_rest?,
-            'st' => bs.saturated?,
-            'e' => Char.percent_encumbrance,
-            'me' => bs.ENCUMBERED,
-            'sn' => bs.sneaky_hunt?,
-            'hd' => hidden?,
-            'w' => bs.wounded?
-          }
+          begin
+            rest_reason = bs.ready_to_rest?
+            payload = {
+              'o' => 'S',
+              'r' => Room.current.id,
+              'rt' => (checkrt > 0 ? checkrt : 0),
+              'l' => $looting_inactive,
+              'rp' => bs.rest_prep_done?,
+              'rd' => bs.ready_to_hunt?,
+              'rs' => rest_reason,
+              'st' => bs.saturated?,
+              'e' => Char.percent_encumbrance,
+              'me' => bs.instance_variable_get(:@ENCUMBERED) || 101,
+              'sn' => bs.sneaky_hunt?,
+              'hd' => hidden?,
+              'w' => bs.wounded?
+            }
 
-          if payload != last_payload || (Time.now - last_keepalive) >= 12
-            NetTransport.send_msg(@leader_name, payload)
-            last_payload = payload
-            last_keepalive = Time.now
+            keepalive_gap = rest_reason && !leader_resting? ? 2.5 : 12.0
+            if payload != last_payload || (Time.now - last_keepalive) >= keepalive_gap
+              if rest_reason && !leader_resting? && (last_payload.nil? || last_payload['rs'] != rest_reason)
+                bs.message("yellow", "Triggering group rest (#{rest_reason})...")
+              end
+              NetTransport.send_msg(@leader_name, payload)
+              last_payload = payload
+              last_keepalive = Time.now
+            end
+          rescue StandardError => e
+            bs.message("yellow", "Heartbeat error: #{e.class}: #{e.message}")
+            sleep 1.0
           end
           sleep 0.4
         end
@@ -1302,11 +1339,11 @@ class Bigshot
       end
     end
 
-    # Yields each active member (keep expected party members for 5 minutes before pruning)
+    # Yields each active member (keep expected party members for 30 minutes before pruning)
     def member_online
       @members.keys.each do |name|
         state = @member_states[name] || {}
-        if state['last_seen'] && (Time.now - state['last_seen']) > 300
+        if state['last_seen'] && (Time.now - state['last_seen']) > 1800
           @leader&.message("yellow", "Timed out waiting for #{name}. Removing!")
           @members.delete(name)
           @member_states.delete(name)
@@ -10111,17 +10148,20 @@ def bs_move
 
       if @followers.waiting_for_lost_follower? || !@followers.all_present? || Lich::Gemstone::Group.broken?
         message("yellow", "Waiting for followers....")
+        Lich::Util.quiet_command_xml("group open", /Your group status/)
 
         until !@followers.waiting_for_lost_follower? && @followers.all_present?
           # If a creature enters the room while we wait, break out to fight it in place!
           break if (bigclaim? || !new_room) && !should_flee?(true) && sort_npcs.any? { |i| valid_target?(i, false) }
           @followers.add_event(:FOLLOW_NOW)
           sleep 1.5
+          groupcheck
         end
 
         groupcheck
         next if sort_npcs.any? { |i| valid_target?(i, false) }
       end
+
 
       # Wait for follower to finish looting if needed
       wait_while { !@followers.looting_done }

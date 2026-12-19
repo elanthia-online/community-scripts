@@ -1,0 +1,148 @@
+# mm-wander.lic
+# written by grok prompted by Malvash
+# Direct Message Malvash on GS4 Discord for any issues
+# version: 1.0
+# changes:
+#   1.0 initial release
+#
+#   Usage:
+#   ;mm-wander
+#
+#   Prerequisites:
+#   Script go2 is required for returning to the Magister
+#
+#   Intro:
+#   The script mm-wander.lic auto-wanders Firmfoot Marsh, prioritizes higher-point creatures, skips 25-point ones until 15 rooms without a capture, ignores non-creatures/stunned/traps, and auto-reenters when the round ends.
+#
+#;mm-wander
+#Looks for creatures, points at the highest-value one available, and moves randomly when none are present. Resets the room counter on 75+ point captures.
+
+SKIP = /\b(wolf|warden|log|thicket|cattails|mushrooms?|tripwire|cairn|waymarker|plow|pack|traveler|barrier|blocking|nest|moss|plate|edges|map|compass|wall|flowers|bladder|stunned)\b/i
+ENDED = /wind calms as you leave Firmfoot|ejected from the arena|Thank you so very much for your participation|contest ended|Testing Module/
+
+REVERSE = {
+  "north" => "south", "south" => "north",
+  "east" => "west", "west" => "east",
+  "northeast" => "southwest", "southwest" => "northeast",
+  "northwest" => "southeast", "southeast" => "northwest",
+  "up" => "down", "down" => "up"
+}
+
+# Point values observed from logs (higher = priority)
+POINTS = {
+  /skelorith/i                    => 500,
+  /earth elemental|treekin/i      => 200,
+  /hag|troll king|wraith|banshee|snake|stone giant|fire sprite|sprite/i => 75,
+  /boar|chieftain|moccasin|bog troll|corpse|jungle troll|rat|swamp troll|shambler|wasp/i => 25
+}
+
+def score_for(name)
+  POINTS.each { |pattern, pts| return pts if name =~ pattern }
+  0  # unknown / non-creature
+end
+
+@last = nil
+@rooms_since_point = 0
+ROOM_THRESHOLD = 15
+
+def creatures
+  look = dothistimeout "look", 5, /You also see|Testing Module/
+  return :outside if look.to_s =~ /Testing Module/
+  also = look.to_s[/You also see (.+?)\./i, 1] || ""
+  list = also.split(/,| and /).map(&:strip).reject { |c| c.empty? || c =~ SKIP }
+
+  # Prefer >25 always. Include 25s only after threshold rooms with no points.
+  min_score = @rooms_since_point >= ROOM_THRESHOLD ? 25 : 26
+  list.select { |c| score_for(c) >= min_score }.sort_by { |c| -score_for(c) }
+end
+
+def noun_for(name)
+  name.sub(/\s+that is .+$/i, "").sub(/\s+that appears .+$/i, "").split.last
+end
+
+def exits
+  line = dothistimeout "look", 5, /Obvious (paths|exits)/
+  raw = line.to_s[/Obvious (?:paths|exits): (.+)/i, 1] || ""
+  raw.split(/,| and /).map(&:strip).select { |d| d =~ /^(north|south|east|west|up|down|northeast|northwest|southeast|southwest)$/i }
+end
+
+def empty_box
+  hands = dothistimeout "hands", 5, /hand/
+  return unless hands =~ /box/
+  echo "mm-wander: emptying box"
+  fput "open my box"
+  look = dothistimeout "look in my box", 5, /Special \[\d+\]:|Total items|empty/
+  item = look.to_s[/Special \[\d+\]: an? (.+)/i, 1]
+  if item
+    noun = item.strip.split.last
+    fput "get my #{noun} from my box"
+    fput "stow my #{noun}"
+  end
+  fput "drop my box"
+end
+
+def reenter
+  echo "mm-wander: outside, collecting reward"
+  empty_box
+  echo "mm-wander: go2 36665"
+  start_script "go2", ["36665"]
+  wait_while { running? "go2" }
+  sleep 1
+  2.times do |i|
+    echo "asking Magister about entry (#{i + 1}/2)"
+    result = dothistimeout "ask Magister about entry", 10, /Who are you trying to ask|entry|aevarch|free|paid|begin|start|good luck/
+    exit if result =~ /Who are you trying to ask/
+    sleep 2
+  end
+  echo "mm-wander: back in, resuming"
+  @rooms_since_point = 0
+end
+
+echo "mm-wander: starting. stop with ;kill mm-wander"
+
+loop do
+  crits = creatures
+  if crits == :outside
+    reenter
+    next
+  end
+
+  if crits.any?
+    name = crits.first
+    noun = noun_for(name)
+    pts = score_for(name)
+    echo "pointing at #{name} (#{noun}) [#{pts} pts] (rooms since: #{@rooms_since_point})"
+    result = dothistimeout "point #{noun}", 20, /darts off|can't|cannot|don't see|Get what|wait|stand up|What were you referring to|#{ENDED.source}/
+    if result =~ ENDED
+      reenter
+      next
+    end
+    if result =~ /stand up/
+      fput "stand"
+      redo
+    end
+    # Only reset room count when pointing at something better than 25
+    @rooms_since_point = 0 if pts > 25
+    waitrt?
+  else
+    dirs = exits
+    back = REVERSE[@last]
+    choices = dirs.reject { |d| d.downcase == back }
+    choices = dirs if choices.empty?
+    if choices.any?
+      dir = choices.sample
+      echo "moving #{dir} (rooms since: #{@rooms_since_point})"
+      result = dothistimeout dir, 8, /Obvious|stand up|slip|dodge the spikes|log slams|You manage to dodge|#{ENDED.source}/
+      if result =~ /stand up/
+        fput "stand"
+        redo
+      end
+      if result =~ ENDED
+        reenter
+        next
+      end
+      @last = dir.downcase
+      @rooms_since_point += 1
+    end
+  end
+end

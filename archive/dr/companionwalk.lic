@@ -1,0 +1,48 @@
+=begin
+
+Attunement "Companion" script. The purpose of this script is to work
+attunement via a powerwalk with a companion. This prevents you from leaving
+them behind while walking.
+
+Synatx: ;companionwalk
+
+written by: Zadrix
+
+=end
+
+unless File.exists? ("#{$lich_dir}scripts/powerwalk.lic")
+   echo "***You need the Powerwalk script in order to run! Terminating...***"
+   exit
+end
+
+no_kill_all
+no_pause_all
+silence_me
+
+companion = ""
+
+wait_for_whisper:
+   line = get
+
+   if line.include? 'CompanionWalk'
+      companion = line.split(" ")[0]
+      echo "***Companion is: #{companion}***"
+      goto "wait_for_whisper2"
+   else
+      goto "wait_for_whisper"
+   end
+
+wait_for_whisper2:
+   line = get
+
+   if line.include? 'Perceive'
+      goto "power"
+   else
+      goto "wait_for_whisper2"
+   end
+
+power:
+   fput "power"
+   waitrt?
+   fput "whisper #{companion} Companion Ready!"
+   goto "wait_for_whisper2"

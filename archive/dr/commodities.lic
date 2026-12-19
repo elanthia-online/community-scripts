@@ -1,0 +1,159 @@
+=begin
+Script stores the commodity values and stock at each outpost as you visit them. After reading the board, you'll get a report that places all prices and stocks for each commodity side by side.
+Script is for traders as access to the trader pits is limited to traders or trader-accompanied personnel
+=end
+
+commod = { 
+     "clock"       => ["0","0","0"], 
+     "diam"       => ["0","0","0"], 
+     "pear"      => ["0","0","0"], 
+     "gold"            => ["0","0","0"], 
+     "silv"         => ["0","0","0"], 
+     "iron"         => ["0","0","0"], 
+     "ambe"         => ["0","0","0"], 
+     "saff"         => ["0","0","0"], 
+     "cinn"         => ["0","0","0"], 
+     "papy"         => ["0","0","0"], 
+     "oran"         => ["0","0","0"], 
+     "lime"         => ["0","0","0"], 
+     "slat"         => ["0","0","0"], 
+     "bras"         => ["0","0","0"], 
+     "lead"         => ["0","0","0"], 
+     "copp"         => ["0","0","0"], 
+     "bron"         => ["0","0","0"], 
+     "silk"         => ["0","0","0"], 
+     "cott"         => ["0","0","0"], 
+     "wool"         => ["0","0","0"], 
+     "velv"         => ["0","0","0"], 
+     "lace"         => ["0","0","0"], 
+     "deob"         => ["0","0","0"], 
+     "myrr"         => ["0","0","0"], 
+     "salt"         => ["0","0","0"], 
+     "indi"         => ["0","0","0"], 
+     "purp"         => ["0","0","0"], 
+     "barl"         => ["0","0","0"], 
+     "whea"         => ["0","0","0"], 
+     "oats"         => ["0","0","0"], 
+     "corn"         => ["0","0","0"], 
+     "acan"         => ["0","0","0"], 
+     "taff"         => ["0","0","0"], 
+     "appl"         => ["0","0","0"], 
+} 
+
+
+loc = -1
+
+loop {
+	 line = get
+
+     if line =~/(.*) Trader Guild Commodity Pit Board/  
+ 	prompttime =Time.now.to_i + XMLData.server_time_offset
+          	locat = $1.strip 
+               if locat =~ /The Crossing/ 
+                    loc = 1 
+               elsif locat =~ /Leth Deriel/ 
+                    loc = 2 
+               elsif locat =~ /Arthe Dale/ 
+                    loc = 0 
+               end 
+       	commod["clock"][loc] =Time.now
+elsif line =~ /Diamonds (.*).*Pearls(.*)/
+	commod["diam"][loc] = $1.strip
+	commod["pear"][loc] = $2.strip
+elsif line =~/Gold (.*).*Silver(.*)/
+	commod["gold"][loc] = $1.strip
+	commod["silv"][loc] = $2.strip	
+elsif line =~/Iron ore (.*).*Charcoal(.*)/
+	commod["iron"][loc] = $1.strip
+	commod["char"][loc] = $2.strip	
+elsif line =~/Amber (.*).*Saffron(.*)/
+	commod["ambe"][loc] = $1.strip
+	commod["saff"][loc] = $2.strip	
+elsif line =~/Cinnamon (.*).*Papyrus(.*)/
+	commod["cinn"][loc] = $1.strip
+	commod["papy"][loc] = $2.strip	
+elsif line =~/Oranges (.*).*Limes(.*)/
+	commod["oran"][loc] = $1.strip
+	commod["lime"][loc] = $2.strip	
+elsif line =~/Slate (.*).*Brass(.*)/
+	commod["slat"][loc] = $1.strip
+	commod["bras"][loc] = $2.strip	
+elsif line =~/Lead (.*).*Copper(.*)/
+	commod["lead"][loc] = $1.strip
+	commod["copp"][loc] = $2.strip	
+elsif line =~/Bronze (.*).*Silk(.*)/
+	commod["bron"][loc] = $1.strip
+	commod["silk"][loc] = $2.strip	
+elsif line =~/Cotton (.*).*Wool(.*)/
+	commod["cott"][loc] = $1.strip
+	commod["wool"][loc] = $2.strip	
+elsif line =~/Velvet (.*).*Lace(.*)/
+	commod["velv"][loc] = $1.strip
+	commod["lace"][loc] = $2.strip	
+elsif line =~ /Deobar oil (.*).*Myrrh(.*)/
+	commod["deob"][loc] = $1.strip
+	commod["myrr"][loc] = $2.strip
+elsif line =~ /Salt (.*).*Indigo(.*)/
+	commod["salt"][loc] = $1.strip
+	commod["indi"][loc] = $2.strip
+elsif line =~ /Purple dye (.*).*Barley(.*)/
+	commod["purp"][loc] = $1.strip
+	commod["barl"][loc] = $2.strip	
+elsif line =~ /Wheat (.*).*Oats(.*)/
+	commod["whea"][loc] = $1.strip
+	commod["oats"][loc] = $2.strip	
+elsif line =~ /Corn (.*).*Acanth(.*)/
+	commod["corn"][loc] = $1.strip
+	commod["acan"][loc] = $2.strip
+elsif line =~ /Taffelberries (.*).*Apples(.*)/
+	commod["taff"][loc] = $1.strip
+	commod["appl"][loc] = $2.strip
+	echo "Time now: #{Time.now}"
+	echo "Last update for Arthe Dale: #{commod["clock"][0]}"
+	echo "Last update for Crossing: #{commod["clock"][1]}"
+	echo "Last update for Leth Deriel: #{commod["clock"][2]}"
+	echo 
+	echo "Presented in the form of   Commodity - Arthe Dale / Crossing / Leth Deriel"
+	echo 
+	echo "Diamonds.....: #{commod["diam"][0]}  /   #{commod["diam"][1]}  /   #{commod["diam"][2]}" 
+	echo "Pearls...........: #{commod["pear"][0]}  /   #{commod["pear"][1]}  /   #{commod["pear"][2]}" 
+	echo "Gold.............: #{commod["gold"][0]}  /   #{commod["gold"][1]}  /   #{commod["gold"][2]}" 
+	echo "Silver............: #{commod["silv"][0]}  /   #{commod["silv"][1]}  /   #{commod["silv"][2]}" 
+	echo "Iron Ore........: #{commod["iron"][0]}  /   #{commod["iron"][1]}  /   #{commod["iron"][2]}" 
+	echo "Amber..........: #{commod["ambe"][0]}  /   #{commod["ambe"][1]}  /   #{commod["ambe"][2]}" 
+	echo "Saffron.........: #{commod["saff"][0]}  /   #{commod["saff"][1]}  /   #{commod["saff"][2]}" 
+	echo "Cinnamon.....: #{commod["cinn"][0]}  /   #{commod["cinn"][1]}  /   #{commod["cinn"][2]}" 
+	echo "Papyrus.......: #{commod["papy"][0]}  /   #{commod["papy"][1]}  /   #{commod["papy"][2]}" 
+	echo "Oranges.......: #{commod["oran"][0]}  /   #{commod["oran"][1]}  /   #{commod["oran"][2]}" 
+	echo "Limes..........: #{commod["lime"][0]}  /   #{commod["lime"][1]}  /   #{commod["lime"][2]}" 
+	echo "Slate...........: #{commod["slat"][0]}  /   #{commod["slat"][1]}  /   #{commod["slat"][2]}" 
+	echo "Brass..........: #{commod["bras"][0]}  /   #{commod["bras"][1]}  /   #{commod["bras"][2]}" 
+	echo "Lead............: #{commod["lead"][0]}  /   #{commod["lead"][1]}  /   #{commod["lead"][2]}" 
+	echo "Copper........: #{commod["copp"][0]}  /   #{commod["copp"][1]}  /   #{commod["copp"][2]}" 
+	echo "Bronze........: #{commod["bron"][0]}  /   #{commod["bron"][1]}  /   #{commod["bron"][2]}" 
+	echo "Silk.............: #{commod["silk"][0]}  /   #{commod["silk"][1]}  /   #{commod["silk"][2]}" 
+	echo "Cotton.........: #{commod["cott"][0]}  /   #{commod["cott"][1]}  /   #{commod["cott"][2]}" 
+	echo "Wool...........: #{commod["wool"][0]}  /   #{commod["wool"][1]}  /   #{commod["wool"][2]}" 
+	echo "Velvet..........: #{commod["velv"][0]}  /   #{commod["velv"][1]}  /   #{commod["velv"][2]}" 
+	echo "Lace............: #{commod["lace"][0]}  /   #{commod["lace"][1]}  /   #{commod["lace"][2]}" 
+	echo "Deobar Oil....: #{commod["deob"][0]}  /   #{commod["deob"][1]}  /   #{commod["deob"][2]}" 
+	echo "Myrrh...........: #{commod["myrr"][0]}  /   #{commod["myrr"][1]}  /   #{commod["myrr"][2]}" 
+	echo "Salt.............: #{commod["salt"][0]}  /   #{commod["salt"][1]}  /   #{commod["salt"][2]}" 
+	echo "Indigo..........: #{commod["indi"][0]}  /   #{commod["indi"][1]}  /   #{commod["indi"][2]}" 
+	echo "Purple dye...: #{commod["purp"][0]}  /   #{commod["purp"][1]}  /   #{commod["purp"][2]}" 
+	echo "Barley.........: #{commod["barl"][0]}  /   #{commod["barl"][1]}  /   #{commod["barl"][2]}" 
+	echo "Wheat.........: #{commod["whea"][0]}  /   #{commod["whea"][1]}  /   #{commod["whea"][2]}" 
+	echo "Oats............: #{commod["oats"][0]}  /   #{commod["oats"][1]}  /   #{commod["oats"][2]}" 
+	echo "Corn............: #{commod["corn"][0]}  /   #{commod["corn"][1]}  /   #{commod["corn"][2]}" 
+	echo "Acanth........: #{commod["acan"][0]}  /   #{commod["acan"][1]}  /   #{commod["acan"][2]}"
+	echo "Taffelberries.: #{commod["taff"][0]}  /   #{commod["taff"][1]}  /   #{commod["taff"][2]}"
+	echo "Apples........: #{commod["appl"][0]}  /   #{commod["appl"][1]}  /   #{commod["appl"][2]}"
+	echo
+	echo
+
+
+end
+
+}
+
+

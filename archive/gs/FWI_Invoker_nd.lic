@@ -1,0 +1,508 @@
+=begin
+  FWI Invoker helper for GemStone IV Premium.
+
+  author: NecroDeus
+  name: fwi_invoker_nd
+  tags: utility, premium, invoker, spellup, gui
+  version: 1.0.1
+
+  Commands:
+    ;fwi_invoker_nd          Watch for the Invoker and ask before travelling.
+    ;fwi_invoker_nd gui      Open settings and optionally begin watching.
+    ;fwi_invoker_nd visit    Make one confirmed visit now (does not wait for a window).
+    ;fwi_invoker_nd status   Show saved settings and the next Invoker window.
+    ;fwi_invoker_nd help     Show this help.
+
+  The selected transport item defaults to go2's FWI Trinket setting.  It must be
+  worn or accessible in inventory.  A visit remembers the exact starting room,
+  pauses only the configured scripts while you travel, pays up to 10,000 silvers,
+  asks the Invoker twice, uses the same transport item to return, then resumes
+  only scripts this helper paused.
+=end
+
+begin
+  require "tzinfo"
+rescue LoadError
+  # The normal invoker script installs this dependency.  Refuse to guess at DST.
+end
+
+module FwiInvokerND
+  extend self
+
+  VERSION = "1.0.1"
+  INVOKER_ROOM = 3677
+  BANK_ROOM = 3672
+  FWI_ROOMS = [3668, 3672, 3677, 28742].freeze
+  DEFAULT_PAUSE_SCRIPTS = %w[ashborne huntpro bigshot eloot].freeze
+  TELEPORT_TEXT = /(?:everything goes black|feel turned inside out|swirling portal|you are elsewhere|suddenly find yourself)/i
+  INVOKER_PRESENT = /(?:half-elven invoker|invoker observes|invoker touches several pockets)/i
+  COST_PROMPT = /cost for my services is 10,000 silver.*ASK me again/i
+  SUCCESS_PROMPT = /(?:releases upon you a flurry of abjurations|hand over your payment)/i
+  ALREADY_PROMPT = /already granted you some spells/i
+  NO_INVOKER_PROMPT = /(?:don't see|do not see|not here|not present)/i
+
+  def defaults
+    {
+      "enabled" => true,
+      "check_seconds" => 30,
+      "prompt_seconds" => 45,
+      "auto_visit" => false,
+      "trinket" => "",
+      "silver" => 10_000,
+      "pause_hunting" => true,
+      "pause_scripts" => DEFAULT_PAUSE_SCRIPTS.join(","),
+      "bank_room" => BANK_ROOM,
+      "invoker_room" => INVOKER_ROOM
+    }
+  end
+
+  def settings
+    saved = Settings[:fwi_invoker_nd]
+    saved = {} unless saved.is_a?(Hash)
+    defaults.merge(saved.transform_keys(&:to_s))
+  end
+
+  def save(values)
+    Settings[:fwi_invoker_nd] = defaults.merge(values.transform_keys(&:to_s))
+  end
+
+  def message(text)
+    echo("[FWI Invoker] #{text}")
+  end
+
+  def eastern_time
+    return nil unless defined?(TZInfo)
+
+    TZInfo::Timezone.get("America/New_York").to_local(Time.now)
+  rescue TZInfo::InvalidTimezoneIdentifier
+    nil
+  end
+
+  def invoker_window?
+    now = eastern_time
+    now && now.hour.even? && now.min.between?(0, 15)
+  end
+
+  def window_key
+    now = eastern_time
+    now ? now.strftime("%Y%m%d%H") : nil
+  end
+
+  def next_window_text
+    now = eastern_time
+    return "unavailable (tzinfo is missing)" unless now
+
+    candidate = now + 60
+    candidate += 60 until candidate.hour.even? && candidate.min.zero?
+    candidate.strftime("%I:%M %p Eastern")
+  end
+
+  def configured_trinket(config = settings)
+    configured = config["trinket"].to_s.strip
+    return configured unless configured.empty? || configured.casecmp("go2").zero?
+
+    go2_item = UserVars.mapdb_fwi_trinket.to_s.strip
+    return "" if go2_item.empty? || go2_item.casecmp("off").zero?
+
+    go2_item
+  rescue StandardError
+    ""
+  end
+
+  def status
+    config = settings
+    item = configured_trinket(config)
+    message("v#{VERSION}; watching=#{config['enabled'] ? 'on' : 'off'}; next window #{next_window_text}.")
+    message("Teleport item: #{item.empty? ? 'NOT SET' : item}; withdraw target: #{config['silver']} silver.")
+    message("Pause hunting while visiting: #{config['pause_hunting'] ? 'on' : 'off'}; Invoker room #{config['invoker_room']}; bank room #{config['bank_room']}.")
+  end
+
+  def help
+    message(";fwi_invoker_nd watches the two-hour Invoker window and opens a Yes/No popup.")
+    message("Use ;fwi_invoker_nd gui to choose your FWI pendant or other transport item.")
+    message("The item defaults to go2's FWI Trinket setting.  A successful visit withdraws enough coin to hold #{settings['silver']} silver, asks twice, returns to your starting room, and resumes only scripts it paused.")
+    message("Use ;fwi_invoker_nd visit for a one-time confirmed trip, or ;fwi_invoker_nd status to review settings.")
+  end
+
+  def gui_available?
+    defined?(Gtk) && Gtk.const_defined?(:Version) && Gtk::Version::MAJOR == 3
+  end
+
+  def ask_player(config)
+    return true if config["auto_visit"]
+    return game_prompt(config) unless gui_available?
+
+    answer = nil
+    Gtk.queue do
+      dialog = Gtk::MessageDialog.new(
+        nil,
+        Gtk::DialogFlags::MODAL,
+        Gtk::MessageType::QUESTION,
+        Gtk::ButtonsType::YES_NO,
+        "The Invoker is available in Mist Harbor. Visit now?"
+      )
+      dialog.title = "FWI Invoker"
+      dialog.secondary_text = "This will use #{configured_trinket(config).empty? ? 'your configured FWI teleport item' : configured_trinket(config)}, carry up to #{config['silver']} silver, ask for spells twice, then return you to this room."
+      dialog.set_default_response(Gtk::ResponseType::NO)
+      answer = dialog.run == Gtk::ResponseType::YES
+      dialog.destroy
+    end
+    wait_while { answer.nil? }
+    answer
+  rescue StandardError => error
+    message("Could not open the popup (#{error.message}); using the game prompt instead.")
+    game_prompt(config)
+  end
+
+  def game_prompt(config)
+    message("Invoker is available. Type YES within #{config['prompt_seconds']} seconds to visit, or SHAKE to skip this window.")
+    response = matchtimeout(config["prompt_seconds"].to_i, /A good positive attitude never hurts\.|Shake what\?/)
+    response.to_s.include?("positive attitude")
+  end
+
+  def pause_for_visit(config)
+    return [] unless config["pause_hunting"]
+
+    paused = []
+    config["pause_scripts"].to_s.split(",").map(&:strip).reject(&:empty?).each do |script|
+      next unless Script.running?(script)
+
+      Script.pause(script)
+      paused << script
+    rescue StandardError => error
+      message("Could not pause #{script}: #{error.message}")
+    end
+    paused
+  end
+
+  def resume_after_visit(paused)
+    paused.each do |script|
+      Script.unpause(script) if Script.paused?(script)
+    rescue StandardError => error
+      message("Could not resume #{script}: #{error.message}")
+    end
+  end
+
+  def go_to(room, label)
+    target = room.to_i
+    return true if Room.current.id == target
+    if Script.running?("go2")
+      message("Cannot travel to #{label}; go2 is already running.")
+      return false
+    end
+
+    waitrt?
+    waitcastrt?
+    Script.run("go2", "#{target} --disable-confirm")
+    deadline = Time.now + 150
+    until Room.current.id == target || Time.now >= deadline
+      break unless Script.running?("go2")
+
+      sleep 0.25
+    end
+    if Room.current.id == target
+      true
+    else
+      message("Could not reach #{label} (room #{target}); stopped safely in room #{Room.current.id}.")
+      false
+    end
+  end
+
+  def turn_trinket(config, direction)
+    trinket = configured_trinket(config)
+    if trinket.empty?
+      message("No FWI transport item is configured. Open ;fwi_invoker_nd gui and select your pendant or other item.")
+      return false
+    end
+
+    item = GameObj[trinket]
+    retrieved = false
+    unless item
+      pickup = dothistimeout("get my #{trinket}", 8, /(?:You remove|You pick up|You already have|You are already holding|could not find|do not seem to have)/i)
+      if pickup.to_s =~ /could not find|do not seem to have/i
+        message("Could not find your configured FWI item: #{trinket}.")
+        return false
+      end
+      retrieved = true
+      item = GameObj[trinket]
+    end
+
+    before_room = Room.current.id
+    command = item && item.id ? "turn ##{item.id}" : "turn my #{trinket}"
+    dothistimeout(command, 12, TELEPORT_TEXT)
+    sleep 1
+    moved = Room.current.id != before_room
+    message("#{direction.capitalize} teleport #{moved ? 'confirmed' : 'did not change rooms'}." )
+    fput("stow ##{item.id}") if retrieved && item && item.id && moved
+    moved
+  rescue StandardError => error
+    message("#{direction.capitalize} teleport failed: #{error.message}")
+    false
+  end
+
+  def carry_silvers(config)
+    target = config["silver"].to_i
+    held = Lich::Util.silver_count.to_i
+    return true if held >= target
+    return false unless go_to(config["bank_room"], "the FWI bank")
+
+    need = target - Lich::Util.silver_count.to_i
+    response = dothistimeout("withdraw #{need} silver", 12, /(?:You withdraw|do not have|insufficient|cannot withdraw)/i)
+    if response.to_s =~ /do not have|insufficient|cannot withdraw/i
+      message("The bank could not provide #{need} silver. Returning without asking the Invoker.")
+      return false
+    end
+    Lich::Util.silver_count.to_i >= target
+  rescue StandardError => error
+    message("Bank step failed: #{error.message}")
+    false
+  end
+
+  def wait_for_invoker
+    return true if GameObj.npcs.any? { |npc| npc.noun.to_s.casecmp("invoker").zero? }
+
+    deadline = Time.now + 120
+    while Time.now < deadline && invoker_window?
+      return true if GameObj.npcs.any? { |npc| npc.noun.to_s.casecmp("invoker").zero? }
+
+      sleep 3
+    end
+    message("The Invoker did not appear in time. Returning to your starting room.")
+    false
+  end
+
+  def collect_spells
+    return false unless wait_for_invoker
+
+    first = dothistimeout("ask invoker about spells", 12, Regexp.union(COST_PROMPT, SUCCESS_PROMPT, ALREADY_PROMPT, NO_INVOKER_PROMPT))
+    case first.to_s
+    when SUCCESS_PROMPT
+      message("Invoker spellup received.")
+      true
+    when ALREADY_PROMPT
+      message("You already received an Invoker spellup recently.")
+      true
+    when COST_PROMPT
+      second = dothistimeout("ask invoker about spells", 15, Regexp.union(SUCCESS_PROMPT, ALREADY_PROMPT, NO_INVOKER_PROMPT))
+      if second.to_s =~ SUCCESS_PROMPT
+        message("Invoker spellup received.")
+        true
+      elsif second.to_s =~ ALREADY_PROMPT
+        message("Invoker says the spellup is already active.")
+        true
+      else
+        message("Second Invoker request did not complete. Returning safely.")
+        false
+      end
+    else
+      message("The Invoker did not accept the first request. Returning safely.")
+      false
+    end
+  rescue StandardError => error
+    message("Invoker request failed: #{error.message}")
+    false
+  end
+
+  def return_to_start(config, start_room)
+    unless turn_trinket(config, "return")
+      message("Return teleport failed; you remain in Mist Harbor. No cross-continent go2 route was attempted.")
+      return false
+    end
+    return true if Room.current.id == start_room
+
+    go_to(start_room, "your starting room")
+  end
+
+  def visit(config = settings)
+    item = configured_trinket(config)
+    if item.empty?
+      message("Visit cancelled: select an FWI teleport item in ;fwi_invoker_nd gui or set go2's FWI Trinket first.")
+      return false
+    end
+    if Script.running?("go2")
+      message("Visit cancelled: go2 is already travelling. Let it finish, then try again.")
+      return false
+    end
+
+    start_room = Room.current.id
+    paused = pause_for_visit(config)
+    message("Starting Invoker visit from room #{start_room} using #{item}.")
+    arrived = FWI_ROOMS.include?(Room.current.id) || turn_trinket(config, "outbound")
+    unless arrived
+      message("Outbound teleport did not complete; none of your travel scripts were restarted or moved.")
+      return false
+    end
+
+    success = false
+    if carry_silvers(config) && go_to(config["invoker_room"], "the Invoker")
+      success = collect_spells
+    end
+    success
+  ensure
+    if defined?(start_room) && start_room && Room.current.id != start_room && FWI_ROOMS.include?(Room.current.id)
+      return_to_start(config, start_room)
+    end
+    resume_after_visit(paused || []) if defined?(paused)
+  end
+
+  def monitor
+    unless eastern_time
+      message("tzinfo is required for DST-safe Invoker timing. Run the standard ;invoker once to install it, then restart this script.")
+      return
+    end
+
+    config = settings
+    unless config["enabled"]
+      message("Watching is turned off. Open ;fwi_invoker_nd gui to enable it.")
+      return
+    end
+
+    message("Watching for the Invoker. Next window #{next_window_text}. Use ;fwi_invoker_nd gui to change the transport item or timer.")
+    handled_key = nil
+    loop do
+      if invoker_window?
+        key = window_key
+        if key != handled_key
+          handled_key = key
+          if ask_player(config)
+            visit(config)
+          else
+            message("Skipping this Invoker window.")
+          end
+        end
+      end
+      sleep([config["check_seconds"].to_i, 10].max)
+    end
+  end
+
+  def build_row(box, label, widget, tip)
+    row = Gtk::Box.new(:horizontal, 8)
+    title = Gtk::Label.new(label)
+    title.width_request = 250
+    title.xalign = 0
+    title.set_tooltip_text(tip)
+    widget.set_tooltip_text(tip)
+    row.pack_start(title, expand: false, fill: false, padding: 2)
+    row.pack_start(widget, expand: true, fill: true, padding: 2)
+    box.pack_start(row, expand: false, fill: false, padding: 2)
+  end
+
+  def gui
+    unless gui_available?
+      message("The settings window needs the GTK3 Lich client. Set go2's FWI Trinket, then use ;fwi_invoker_nd to watch with the in-game prompt.")
+      return
+    end
+
+    config = settings
+    action = nil
+    window = nil
+    # Gtk.queue runs in a separate callback scope.  Predeclare every control
+    # whose value is read after the window closes.
+    enabled = nil
+    auto_visit = nil
+    trinket = nil
+    silver = nil
+    poll = nil
+    pause_hunting = nil
+    pause_scripts = nil
+    Gtk.queue do
+      window = Gtk::Window.new
+      window.title = "FWI Invoker - #{Char.name}"
+      window.set_default_size(650, 450)
+      window.border_width = 12
+      window.keep_above = true
+
+      box = Gtk::Box.new(:vertical, 8)
+      intro = Gtk::Label.new("Watches for the Mist Harbor Invoker, asks before travelling, pays up to the chosen amount, requests spells twice, and returns you to your starting room.")
+      intro.wrap = true
+      intro.xalign = 0
+      box.pack_start(intro, expand: false, fill: false, padding: 2)
+
+      enabled = Gtk::CheckButton.new("Watch for the Invoker")
+      enabled.active = !!config["enabled"]
+      build_row(box, "Timer", enabled, "When enabled, ;fwi_invoker_nd checks the live two-hour Invoker window and opens a Yes/No prompt.")
+
+      auto_visit = Gtk::CheckButton.new("Travel automatically when the window opens")
+      auto_visit.active = !!config["auto_visit"]
+      build_row(box, "Automatic travel", auto_visit, "Off by default. Leave it off to approve every trip from the popup.")
+
+      trinket = Gtk::Entry.new
+      trinket.text = config["trinket"].to_s
+      trinket.placeholder_text = "Blank = use go2 FWI Trinket setting"
+      build_row(box, "FWI teleport item", trinket, "Use the item's name or noun, such as pendant. Leave blank to use go2's FWI Trinket setting.")
+
+      silver_adjustment = Gtk::Adjustment.new(config["silver"].to_i, 0, 100_000, 1000, 5000, 0)
+      silver = Gtk::SpinButton.new(silver_adjustment, 1, 0)
+      build_row(box, "Silver to carry", silver, "The script withdraws only enough coin to reach this amount in hand. The Invoker costs 10,000.")
+
+      poll_adjustment = Gtk::Adjustment.new(config["check_seconds"].to_i, 10, 300, 5, 15, 0)
+      poll = Gtk::SpinButton.new(poll_adjustment, 1, 0)
+      build_row(box, "Check every seconds", poll, "How often the watcher checks the Invoker schedule. Thirty seconds is a light, sensible default.")
+
+      pause_hunting = Gtk::CheckButton.new("Pause active hunting/loot scripts during the visit")
+      pause_hunting.active = !!config["pause_hunting"]
+      build_row(box, "Travel safety", pause_hunting, "Pauses only the listed scripts once you approve travel, then resumes only those it paused after returning.")
+
+      pause_scripts = Gtk::Entry.new
+      pause_scripts.text = config["pause_scripts"].to_s
+      build_row(box, "Scripts to pause", pause_scripts, "Comma-separated script names. Default: ashborne, huntpro, bigshot, eloot.")
+
+      buttons = Gtk::Box.new(:horizontal, 8)
+      visit_button = Gtk::Button.new(label: "Visit Now")
+      save_button = Gtk::Button.new(label: "Save & Start Watch")
+      cancel_button = Gtk::Button.new(label: "Cancel")
+      visit_button.signal_connect("clicked") { action = :visit }
+      save_button.signal_connect("clicked") { action = :monitor }
+      cancel_button.signal_connect("clicked") { action = :cancel }
+      window.signal_connect("delete-event") { action = :cancel }
+      buttons.pack_start(visit_button, expand: false, fill: false, padding: 2)
+      buttons.pack_end(cancel_button, expand: false, fill: false, padding: 2)
+      buttons.pack_end(save_button, expand: false, fill: false, padding: 2)
+      box.pack_end(buttons, expand: false, fill: false, padding: 2)
+      window.add(box)
+      window.show_all
+    end
+
+    wait_while { action.nil? }
+    if action == :cancel
+      message("Settings window closed without changes.")
+      return
+    end
+
+    config["enabled"] = enabled.active?
+    config["auto_visit"] = auto_visit.active?
+    config["trinket"] = trinket.text.to_s.strip
+    config["silver"] = silver.value.to_i
+    config["check_seconds"] = poll.value.to_i
+    config["pause_hunting"] = pause_hunting.active?
+    config["pause_scripts"] = pause_scripts.text.to_s.strip
+    save(config)
+    message("Settings saved for #{Char.name}.")
+
+    # Close setup before entering either long-running action.  Waiting until
+    # ensure would leave this window open for the entire monitor lifetime.
+    requested_action = action
+    settings_window = window
+    window = nil
+    Gtk.queue { settings_window.destroy if settings_window }
+    requested_action == :visit ? visit(settings) : monitor
+  ensure
+    Gtk.queue { window.destroy if window } if defined?(Gtk)
+  end
+end
+
+command = Script.current.vars[1].to_s.downcase
+case command
+when "help", "?"
+  FwiInvokerND.help
+when "gui", "setup", "settings"
+  FwiInvokerND.gui
+when "visit", "now"
+  FwiInvokerND.visit
+when "status"
+  FwiInvokerND.status
+when ""
+  FwiInvokerND.monitor
+else
+  FwiInvokerND.message("Unknown command: #{command}. Use ;fwi_invoker_nd help.")
+end

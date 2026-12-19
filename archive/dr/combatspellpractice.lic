@@ -1,0 +1,83 @@
+=begin
+This script will continuously cast debilitation, targeted, and warding spells
+for training purposes.  This script can be ran alongside just about any
+other script that does not cast spells and should not interfere with any actions.
+
+usage: ;combatspellpractice <debilitation> <mana> <targeted> <mana> <warding> <mana>
+
+example: ;spellpractice daz 15 do 15 psy 15
+
+Created by Demrin
+=end
+
+#If you want to silence this script, delete the next hash tag
+#silence_me
+
+#convert to shorter variables
+deb = "#{script.vars[1]}"
+debmana = "#{script.vars[2]}"
+tar = "#{script.vars[3]}"
+tarmana = "#{script.vars[4]}"
+war = "#{script.vars[5]}"
+warmana = "#{script.vars[6]}"
+
+#make it so that the script can't be "kill alled"
+no_kill_all
+
+#main program
+main:
+echo "*"
+echo "*"
+echo "* THIS PROGRAM WILL WAIT UNTIL YOU HAVE AT LEAST 50% OF YOUR MANA BEFORE CASTING."
+echo "*"
+echo "*"
+echo "* THIS PROGRAM WILL ALSO RESET AND WAIT FOR 60 SECONDS IF YOU ARE IN AN AREA WHERE SPELLCASTING DOES NOT WORK."
+echo "*"
+echo "*"
+
+debroutine:
+wait_while {checkmana < 50}
+waitrt?
+fput "prepare #{deb} #{debmana}"
+match "prevent", "Something in the area prevents"
+pause; waitcastrt?
+pause; waitrt?
+fput "cast"
+match "prevent", "Something in the area prevents"
+fput "exp deb"
+match "tarroutine", "34/34"
+match "debroutine", "EXP HELP"
+matchwait
+
+tarroutine:
+wait_while {checkmana < 50}
+waitrt?
+fput "prepare #{tar} #{tarmana}"; fput "target"
+match "prevent", "Something in the area prevents"
+pause; waitcastrt?
+pause; waitrt?
+fput "cast"
+match "prevent", "Something in the area prevents"
+fput "exp tar"
+match "warroutine", "34/34"
+match "tarroutine", "EXP HELP"
+matchwait
+
+warroutine:
+wait_while {checkmana < 50}
+waitrt?
+fput "prepare #{war} #{warmana}"
+match "prevent", "Something in the area prevents"
+pause; waitcastrt?
+pause; waitrt?
+fput "cast"
+match "prevent", "Something in the area prevents"
+fput "exp war"
+match "debroutine", "34/34"
+match "warroutine", "EXP HELP"
+matchwait
+
+prevent:
+pause 60
+goto "main"
+

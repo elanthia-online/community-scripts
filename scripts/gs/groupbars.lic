@@ -1,12 +1,12 @@
 =begin
-  Shows every character you're playing in one "Group" window: health, mana and mind bars, spirit, and dead / stunned / webbed / bleeding.
+  Shows every character you're playing in one "Group" window: health, mana, mind and encumbrance bars, spirit, and dead / stunned / webbed / bleeding.
   For people running several characters at once on one computer (for example a bigshot head and tails). Nothing is sent over the network.
 
         author: Grhim
           game: Gemstone
           tags: group, window, health, mana, multibox, saga, wrayth, bigshot
       required: Lich >= 5.0, all characters on the same computer, Wrayth or Saga
-       version: 2.0.1
+       version: 2.1.0
 
   Usage:
     ;groupbars          on the character that should show the window (also shares that character's status)
@@ -45,6 +45,7 @@ module GroupBars
       'spirit'     => Char.spirit.to_i,
       'max_spirit' => Char.max_spirit.to_i,
       'mind'       => Lich::Gemstone::Experience.percent_fxp.to_f.round,
+      'enc'        => (Char.percent_encumbrance.to_i rescue 0),
       'bleeding'   => bleeding? ? true : false,
       'stunned'    => stunned? ? true : false,
       'webbed'     => webbed? ? true : false,
@@ -99,7 +100,7 @@ module GroupBars
 
   def bar(id, value, text, top, left)
     "<progressBar id='#{id}' value='#{value.to_i.clamp(0, 100)}' text='#{esc(text)}' " \
-      "top='#{top}' left='#{left}' width='80' height='14' align='n'/>"
+      "top='#{top}' left='#{left}' width='61' height='14' align='n'/>"
   end
 
   def open_window(rows)
@@ -126,8 +127,9 @@ module GroupBars
       next unless ok
 
       out << bar("h#{i}", s['hp'],   "HP #{s['hp']}%",     top + 16, 2)
-      out << bar("m#{i}", s['mp'],   "Mana #{s['mp']}%",   top + 16, 85)
-      out << bar("x#{i}", s['mind'], "Mind #{s['mind']}%", top + 16, 168)
+      out << bar("m#{i}", s['mp'],   "MP #{s['mp']}%",     top + 16, 64)
+      out << bar("x#{i}", s['mind'], "Mind #{s['mind']}%", top + 16, 126)
+      out << bar("e#{i}", s['enc'],  "Enc #{s['enc'].to_i}%", top + 16, 188)
     end
     out << '</dialogData>'
   end

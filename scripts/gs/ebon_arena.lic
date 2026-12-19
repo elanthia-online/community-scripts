@@ -1,6 +1,13 @@
 =begin
     author: Lucullan
-    date: 10/12/2024
+    version: 1.1.2
+    date: 10/28/2026
+
+    1.1.2: After leaving the arena, use BOOST LONG for each full 500 field experience.
+    1.1.1: Recognize arena equipment-release and ghost-death messages; STORE ALL,
+    then LOOT ROOM after each opponent, before readying weapons for the next.
+    1.1.0: Use redeemed entries with PAY at the arena entrance; remove cube handling
+    and the cube-sack setting; organize the settings GUI into tabs.
 
     This script will run the EG arena, rest when it hits above 100% mind, and wait until you are ready
     to fight again. Unless you're at or above 99% mind it will ALWAYS make the first run regardless.
@@ -35,9 +42,8 @@
        max_encumbrance_percent:    Scale is 1-100. The maximum percentage of encumbrance you should have before running the arena. Default is 20.
                                    Important: Script will exit when encumbered since waiting will not solve this problem.
        mind_threshold:             Scale is 0-1. The percentage of mind you should have before being done resting. Default is 0.75.
-       cube_sack:                  The name of the sack you keep your cube in. Default is 'cloak'.
        loot_sack:                  The name of the sack you keep your loot in. Default is 'bag'.
-       should_use_boost_long:      true or false. Whether or not to use boost long when your mind is above 60%. Default is false.
+       should_use_boost_long:      true or false. After leaving the arena, use BOOST LONG for each full 500 field experience; also use it before resting when mind is above 60%. Default is false.
        use_bigshot_quick:          true or false. Whether or not to use bigshot quick for hunting logic. Default is true.
        attack_script_name:         The name of the attack script you want to use if not using bigshot.
                                    Default is 'lucattack'... you know... because Lucullan
@@ -59,7 +65,7 @@
         You don't need it for this script, though and it can slow things down.
 	  
 	  NOTE: because ;eloot can take too long it is possible that there is a timing issue when the arena finishes that will 
-	  prevent you from getting your prise. Make sure ;eloot is disabled as your loot script. The script will STORE WEAPON 
+	  prevent you from getting your prise. Make sure ;eloot is disabled as your loot script. The script will STORE ALL 
 	  and LOOT ROOM between each kill. 
 	  
       Commands Tab:
@@ -70,7 +76,7 @@
 
       Start the script with your combat gear in your hands, or with empty hands and it will use GIRD.
 
-    Step 2: Go to EG
+    Step 2: Go to EG with redeemed arena entries. The script uses PAY at the arena entrance.
     Step 3: Run the script
     Step 4: Profit.. well.. charge your necrotic ring anyway.
 
@@ -108,6 +114,10 @@ module ConfigManager
                   end
 
     config_data = defaults.merge(config_data)
+    if config_name.to_s == 'ebon_arena'
+      config_data.delete(:cube_sack)
+      config_data.delete('cube_sack')
+    end
     config_data
   end
 
@@ -119,8 +129,10 @@ module ConfigManager
     begin
       File.open(config_file_path, "w") { |file| file.write(data.to_yaml) }
       echo("Preferences successfully saved to #{config_file_path}.")
+      true
     rescue StandardError => e
       echo("Failed to save preferences: #{e.message}")
+      false
     end
   end
 end
@@ -132,25 +144,42 @@ module ConfigGUI
     config = ConfigManager.load_config(config_name, defaults)
     window = nil
     window_closed = false
+    saved = false
 
     begin
       Gtk.queue {
         # Create a window
-        window = Gtk::Window.new("Configure #{config_name}")
-        window.set_default_size(400, 300)
+        window = Gtk::Window.new("Ebon Arena settings (v1.1.2)")
+        window.set_default_size(560, 400)
+        window.border_width = 16
 
         # Create a main container
         vbox = Gtk::Box.new(:vertical, 10)
         window.add(vbox)
+        intro = Gtk::Label.new("PAY at the arena entrance uses your redeemed entries.")
+        intro.xalign = 0
+        vbox.pack_start(intro, expand: false, fill: false, padding: 0)
+        notebook = Gtk::Notebook.new
+        vbox.pack_start(notebook, expand: true, fill: true, padding: 0)
 
         # Create a hash to store the entries
         entries = {}
+        groups = {}
+        ["Combat & loot", "Rest & readiness", "Run options"].each do |name|
+          grid = Gtk::Grid.new
+          grid.row_spacing = 10
+          grid.column_spacing = 16
+          grid.border_width = 12
+          notebook.append_page(grid, Gtk::Label.new(name))
+          groups[name] = [grid, 0]
+        end
 
         # Create entry fields for each config item
         config.each do |key, value|
-          hbox = Gtk::Box.new(:horizontal, 10)
-
-          label = Gtk::Label.new(format_key(key.to_s))
+          group = display_params.dig(key, :group) || "Run options"
+          grid, row = groups.fetch(group)
+          label = Gtk::Label.new(display_params.dig(key, :label) || format_key(key.to_s))
+          label.xalign = 0
           datatype = display_params.dig(key, :datatype) || :text
           tooltip = display_params.dig(key, :tooltip) || ""
 
@@ -171,16 +200,17 @@ module ConfigGUI
                    end
 
           widget.tooltip_text = tooltip if tooltip
+          label.tooltip_text = tooltip if tooltip
+          widget.hexpand = true
           entries[key] = widget
 
-          hbox.pack_start(label, expand: false, fill: false, padding: 5)
-          hbox.pack_start(widget, expand: true, fill: true, padding: 5)
-
-          vbox.pack_start(hbox, expand: false, fill: false, padding: 5)
+          grid.attach(label, 0, row, 1, 1)
+          grid.attach(widget, 1, row, 1, 1)
+          groups[group][1] += 1
         end
 
         # Add a save button
-        save_button = Gtk::Button.new(label: "Save")
+        save_button = Gtk::Button.new(label: "Save settings")
         save_button.signal_connect("clicked") do
           # Save the changes back to config
           entries.each do |key, widget|
@@ -194,10 +224,15 @@ module ConfigGUI
                     end
             config[key] = value
           end
-          ConfigManager.save_config(config_name, config)
-          window.destroy
-          window_closed = true
+          if ConfigManager.save_config(config_name, config)
+            saved = true
+            window.destroy
+            window_closed = true
+          end
         end
+
+        cancel_button = Gtk::Button.new(label: "Cancel")
+        cancel_button.signal_connect("clicked") { window.destroy }
 
         # Add a close event that does NOT save
         window.signal_connect("destroy") do
@@ -205,7 +240,11 @@ module ConfigGUI
         end
 
         # Add the button to the layout
-        vbox.pack_start(save_button, expand: false, fill: false, padding: 5)
+        actions = Gtk::Box.new(:horizontal, 8)
+        actions.halign = :end
+        actions.pack_start(cancel_button, expand: false, fill: false, padding: 0)
+        actions.pack_start(save_button, expand: false, fill: false, padding: 0)
+        vbox.pack_start(actions, expand: false, fill: false, padding: 0)
 
         # Show the window
         window.show_all
@@ -218,6 +257,7 @@ module ConfigGUI
       puts e.backtrace # Optional: Print the stack trace for debugging
       exit(1)
     end
+    saved
   end
 
   # Format key to Title Case for display
@@ -278,7 +318,6 @@ defaults = {
   min_mana_percent: 20,
   max_encumbrance_percent: 20,
   mind_threshold: 0.75,
-  cube_sack: 'cloak',
   loot_sack: 'bag',
   should_use_boost_long: false,
   use_bigshot_quick: true,
@@ -294,32 +333,33 @@ GameObj.containers.keys.each { |container_id|
 }
 
 display_params = {
-  min_stamina_percent: { datatype: :text, tooltip: "Scale 1-100. Minimum stamina percentage before starting a fight." },
-  min_mana_percent: { datatype: :text, tooltip: "Scale 1-100. Minimum mana percentage before starting a fight." },
-  max_encumbrance_percent: { datatype: :text, tooltip: "Scale 1-100. Maximum percentage encumbrance before starting a fight." },
-  mind_threshold: { datatype: :text, tooltip: "Scale 0-1. Percentage of mind to rest to before starting again once fried/saturated. Default is 0.75 (75%)" },
-  cube_sack: { datatype: :text, tooltip: "Container for cube." },
-  loot_sack: { datatype: :text, tooltip: "Container for loot." },
-  should_use_boost_long: { datatype: :boolean, tooltip: "Use boost long when mind is high." },
-  use_bigshot_quick: { datatype: :boolean, tooltip: "Use Bigshot Quick for hunting logic." },
-  attack_script_name: { datatype: :text, tooltip: "Name of the attack script to use if not using Bigshot.\n If blank and use_bigshot_quick is false, then it just loops fput \"attack\" until the bad guy is dead." },
-  should_pause_before_run: { datatype: :boolean, tooltip: "Pause before each arena run." },
-  should_run_continuously: { datatype: :boolean, tooltip: "Run the script continuously. Will only do an encumberance check. Note: DO NOT AFK Script in prime!" },
-  resting_room_id: { datatype: :text, tooltip: "The room number you want to rest in to clear your mind." },
+  min_stamina_percent: { group: "Rest & readiness", label: "Minimum stamina (%)", datatype: :text, tooltip: "Scale 1-100. Minimum stamina percentage before starting a fight." },
+  min_mana_percent: { group: "Rest & readiness", label: "Minimum mana (%)", datatype: :text, tooltip: "Scale 1-100. Minimum mana percentage before starting a fight." },
+  max_encumbrance_percent: { group: "Run options", label: "Maximum encumbrance (%)", datatype: :text, tooltip: "Scale 1-100. The script stops at or above this encumbrance percentage." },
+  mind_threshold: { group: "Rest & readiness", label: "Resume at mind (0-1)", datatype: :text, tooltip: "Scale 0-1. Rest until mind is at or below this value. Default is 0.75 (75%)." },
+  loot_sack: { group: "Combat & loot", label: "Loot container", datatype: :text, tooltip: "Container for loot." },
+  should_use_boost_long: { group: "Rest & readiness", label: "Use BOOST LONG", datatype: :boolean, tooltip: "After leaving the arena, use BOOST LONG for each full 500 field experience. Also use it before resting when mind is above 60%." },
+  use_bigshot_quick: { group: "Combat & loot", label: "Use Bigshot Quick", datatype: :boolean, tooltip: "Use Bigshot Quick for hunting logic." },
+  attack_script_name: { group: "Combat & loot", label: "Alternative attack script", datatype: :text, tooltip: "Used only when Bigshot Quick is off. Leave blank to use the ATTACK command." },
+  should_pause_before_run: { group: "Run options", label: "Pause before each run", datatype: :boolean, tooltip: "Pause before each arena run. Unpause to continue." },
+  should_run_continuously: { group: "Run options", label: "Run continuously", datatype: :boolean, tooltip: "Skip mind, mana and stamina rest checks. Encumbrance is still checked. Do not AFK script in Prime." },
+  resting_room_id: { group: "Rest & readiness", label: "Resting room ID", datatype: :text, tooltip: "The room number you want to rest in to clear your mind." },
 }
 
 # Load configuration data
 config = ConfigManager.load_config(:ebon_arena, defaults)
 
 if script.vars[0] == 'setup'
-  ConfigGUI.run(:ebon_arena, defaults, display_params)
-  config = ConfigManager.load_config(:ebon_arena, defaults)
-  message "Configuration has been saved!"
+  saved = ConfigGUI.run(:ebon_arena, defaults, display_params)
+  message(saved ? "Configuration has been saved!" : "Configuration unchanged.")
   exit
 elsif script.vars[0] == 'help'
   puts <<~HEREDOC
     author: Lucullan
-    date: 10/12/2024
+    version: 1.1.2
+    date: 10/28/2026
+
+    Uses redeemed entries with PAY at the arena entrance.
 
     This script will run the EG arena, rest when it hits above 100% mind, and wait until you are ready 
     to fight again. Unless you're at or above 99% mind it will ALWAYS make the first run regardless. 
@@ -354,9 +394,8 @@ elsif script.vars[0] == 'help'
        max_encumbrance_percent:    Scale is 1-100. The maximum percentage of encumbrance you should have before running the arena. Default is 20.
                                    Important: Script will exit when encumbered since waiting will not solve this problem.
        mind_threshold:             Scale is 0-1. The percentage of mind you should have before resting. Default is 0.75. 
-       cube_sack:                  The name of the sack you keep your cube in. Default is 'cloak'.
        loot_sack:                  The name of the sack you keep your loot in. Default is 'bag'.
-       should_use_boost_long:      true or false. Whether or not to use boost long when your mind is above 60%. Default is false.
+       should_use_boost_long:      true or false. After leaving the arena, use BOOST LONG for each full 500 field experience; also use it before resting when mind is above 60%. Default is false.
        use_bigshot_quick:          true or false. Whether or not to use bigshot quick for hunting logic. Default is true.
        attack_script_name:         The name of the attack script you want to use if not using bigshot. 
                                    Default is 'lucattack'... you know... because Lucullan
@@ -385,7 +424,7 @@ elsif script.vars[0] == 'help'
 
       Start the script with your combat gear in your hands, or with empty hands and it will use GIRD.
 
-    Step 2: Go to EG
+    Step 2: Go to EG with redeemed arena entries. The script uses PAY at the arena entrance.
     Step 3: Run the script
     Step 4: Profit.. well.. charge your necrotic ring anyway.
 
@@ -397,7 +436,6 @@ end
 min_stamina_percent = config[:min_stamina_percent]
 min_mana_percent = config[:min_mana_percent]
 mind_threshold = config[:mind_threshold]
-cube_sack = config[:cube_sack]
 loot_sack = config[:loot_sack]
 should_use_boost_long = config[:should_use_boost_long]
 use_bigshot_quick = config[:use_bigshot_quick]
@@ -417,9 +455,24 @@ def store_weapons
   fput "stow all"
 end
 
+def loot_arena_opponent(config)
+  attack_name = config[:use_bigshot_quick] ? 'bigshot' : config[:attack_script_name].to_s
+  unless attack_name.empty?
+    attack_script = Script.list.find { |active| File.basename(active.name).casecmp?(File.basename(attack_name)) }
+  end
+  resume_attack = attack_script && !attack_script.paused?
+  attack_script.pause if resume_attack
+  waitrt?
+  fput "store all"
+  fput "loot room"
+  ready_weapons
+ensure
+  attack_script.unpause if resume_attack && attack_script.running?
+end
+
 
 # echo "Config settings loaded: #{config.inspect}"
-message "Welcome to the Ebon Gate Arena script!"
+message "Welcome to Ebon Gate Arena v1.1.2!"
 message "Please make sure you have your combat gear ready to go!"
 message "IMPORTANT: "
 message "Run ;ebon_arena setup to configure your settings."
@@ -466,12 +519,13 @@ end
 
 store_weapons
 iterations = 1
+boost_long_unavailable = false
 while true
   if config[:should_run_continuously] == true
     message("Running continuously. DO NOT AFK SCRIPT IN PRIME!")
     check_encumbrance(config[:max_encumbrance_percent])
   elsif exp_mon.get_true_percentage(true) > 0.95 || !check_ready(config[:min_stamina_percent], config[:min_mana_percent], config[:max_encumbrance_percent])
-    if config[:should_use_boost_long] && exp_mon.get_true_percentage > 0.6
+    if config[:should_use_boost_long] && !boost_long_unavailable && exp_mon.get_true_percentage > 0.6
       fput "boost long"
     end
 	
@@ -508,26 +562,9 @@ while true
     message("Unpause to continue")
     pause_script
   end
-  cube_sack = config[:cube_sack]
   loot_sack = config[:loot_sack]
-  fput "get my stone cube"
-  have_cube = waitfor /You remove/,/You reach/,/You discreetly remove/,/You retrieve/,/You grab/, "Get what?"
-  if have_cube == "Get what?"
-    # fput "open my " + cube_sack
-    fput "get my cube from my " + cube_sack
-    have_cube_yet = waitfor /You grab an enruned stone cube /, "Get what?", /You remove an enruned/
-    if have_cube_yet == "Get what?"
-      puts "You don't have a cube!"
-      puts "Go get you a cube, brutha!"
-      exit
-    end
-  end
 
   fput "pay"
-  fput "look at my cube"
-  fput "open my " + cube_sack
-  fput "put my cube in my " + cube_sack
-  # fput "close my " + cube_sack
   ready_weapons
   waitfor "A sinister voice announces,"
   fput "beg"
@@ -563,12 +600,13 @@ while true
     when /is triumphant/, /Necrotic energy is absorbed/, /Skeletal hands clatter /
       i_win
       still_fighting = false
-    when / vanquished the opponent!"/
-      message('dead guy')
-      waitrt?
-	  fput "store weapon"
-      fput "loot room"
-	  fput "gird"
+    # These messages release equipment; a combatant's vanishing dodge does not.
+    when / vanquished the opponent!"/,
+         /An intense flash of crimson lightning consumes .+, ridding the dead of any lodged projectiles or equipment!/,
+         /^The .+ eidolon (?:vanishes into thin air\.|cries out in agony one last time before vanishing\.)$/,
+         /^The .+ phantasma shrieks in terror for an instant, then begins to rapidly dissipate!$/
+      message('Opponent defeated; storing gear and looting the room.')
+      loot_arena_opponent(config)
     when /A lithe dark-skinned abyran'ra escorts you from the cursed pit./
       i_win
       still_fighting = false
@@ -603,6 +641,25 @@ while true
   iterations += 1
   thing = matchfind "and regurgitates ? into your right hand."
   puts "the thing is: " + thing.to_s
+  if config[:should_use_boost_long]
+    boost_long_unavailable = false
+    field_exp = exp_mon.get_exp(true).first
+    (field_exp / 500).times do
+      break if field_exp < 500
+      if fput("boost long") == false
+        boost_long_unavailable = true
+        message("BOOST LONG failed; continuing without further boost attempts this run.")
+        break
+      end
+      remaining_exp = exp_mon.get_exp(true).first
+      if remaining_exp > field_exp - 500
+        boost_long_unavailable = true
+        message("BOOST LONG did not reduce field experience by 500; continuing without further boost attempts this run.")
+        break
+      end
+      field_exp = remaining_exp
+    end
+  end
   fput "glance"
   is_silvers_prize = false
   if GameObj.right_hand.noun == "heart"

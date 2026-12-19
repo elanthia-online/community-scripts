@@ -1,0 +1,23 @@
+=begin
+
+This script can be set to run in the background. Everytime you look inside a container, it will add the total count of items to the bottom of the container listing.
+
+=end
+
+setpriority(-2)
+
+main:
+
+line = matchwait("In the .+ you see","There is nothing in there","Hanging from your .+ you see", "You rummage through a .+ and see")
+
+if line =~ /^There is nothing in there/
+	echo("No items in the container")
+	goto "main"
+else
+
+	contents = line.gsub(/(?:you see|and) (?:an?|some) /,',').sub('.','')
+	num = contents.scan(/\,|\./).length
+
+	respond("Total of #{num} items.")
+end
+goto "main"

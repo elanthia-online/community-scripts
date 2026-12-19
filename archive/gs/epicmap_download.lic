@@ -1,0 +1,25 @@
+=begin
+  EpicMap Download Guide
+      author: Vaelzhar
+        game: Gemstone
+        tags: mapping, map, utility, installation
+     version: 1.0.0
+  description: Download the complete EpicMap package and maps from GitHub.
+
+  Usage: ;epicmap_download
+  This small repository script only displays the download link and instructions.
+  It does not download files, open a browser, send game commands, or start tracking.
+=end
+
+respond ''
+respond 'EpicMap - Complete Download'
+respond 'The Lich repository provides this guide; the full maps and installer are hosted on GitHub.'
+respond 'Download the latest complete package:'
+respond 'https://github.com/WIdowDark30/EpicMap/releases/latest'
+respond ''
+respond '1. Under Assets, download the complete EpicMap ZIP, not Source code.'
+respond '2. Windows: right-click the ZIP, choose Extract All, then run Install-EpicMap.cmd from the extracted folder.'
+respond '3. In game, run ;epicmap. Other characters use ;epicmap noopen to share the same map.'
+respond 'Updating? Stop an already-running tracker with ;kill epicmap before installing, then run ;epicmap again.'
+respond 'Refresh an existing map tab with Ctrl+F5. Follow the release instructions for other platforms.'
+respond ''

@@ -1,0 +1,194 @@
+=begin
+
+This script will check your backpack for box's, disarm them,
+pick them, and loot the coins.
+
+Will cycle through all your box's.
+
+Uses the scripts UD and RD (undress and redress) to remove armor
+
+Change to variable container to match your backpack
+
+***Not all traps are accounted for!
+
+USE AT YOUR OWN RISK!!!
+
+###Added banking system. Will exchange the variables
+exch2 and exch3 turning them into exch1 then deposit. 
+
+~Relaife
+
+=end
+
+c = 0
+
+container = "carry"
+
+bank = "732"
+
+exchange = "1902"
+window = "1900"
+
+exch1 = "kron"
+
+exch2 = "dok"
+exch3 = "lir"
+
+start:
+waitrt?
+clear
+start_script "ud"
+pause 5
+goto "disarm"
+
+disarm:
+pause 1
+pause 1
+waitrt?
+clear
+put "l in my #{container}"
+put "enc"
+match "chest", "chest"
+match "casket", "casket"
+match "trunk", "trunk"
+match "caddy", "caddy"
+match "strongbox", "strongbox"
+match "box", "box"
+match "crate", "crate"
+match "coffer", "coffer"
+match "done", "Encumbrance"
+matchwait
+
+box:
+box = "box"
+goto "disarm2"
+
+crate:
+box = "crate"
+goto "disarm2"
+
+
+coffer:
+box = "coffer"
+goto "disarm2"
+
+strongbox:
+box = "strongbox"
+goto "disarm2"
+
+caddy:
+box = "caddy"
+goto "disarm2"
+
+trunk:
+box = "trunk"
+goto "disarm2"
+
+chest:
+box = "chest"
+goto "disarm2"
+
+casket:
+box = "casket"
+goto "disarm2"
+
+disarm2:
+pause 1
+pause 1
+waitrt?
+clear
+put "get my #{box}"
+waitrt?
+clear
+put "disarm my #{box} careful"
+match "disarm2", "Roundtime:"
+match "disarm", "It's moving too fast!"
+match "pick", "It looks safe enough\\."
+match "pick", "blocking whatever would have come out\\."
+match "pick", "The seal has been pried away from the lid\\."
+match "pick", "It seems far enough away from the lock to be harmless\\."
+match "pick", " You deem it quite safe."
+match "wake", "\\[Use WAKE to wake yourself up\\.\\]"
+match "disarm2", "...wait"
+matchwait
+
+wake:
+pause 1
+pause 1
+waitrt?
+clear
+put "wake"
+pause 40
+waitrt?
+clear
+put "stand"
+goto "disarm2"
+
+pick:
+pause 1
+pause 1
+waitrt?
+clear
+put "get my lockpick"
+waitrt?
+clear
+put "pick my #{box} careful"
+match "pick", "Roundtime:"
+match "open", "It's not even locked, why bother\\?"
+match "pick", "...wait"
+matchwait
+
+open:
+pause 1
+pause 1
+waitrt?
+clear
+put "stow lockpick"
+waitrt?
+clear
+put "open my #{box}"
+pause 0.1
+waitrt?
+clear
+put "get my coin"
+waitrt?
+clear
+put "get my coin"
+pause 0.1
+waitrt?
+clear
+put "drop #{box}"
+goto "disarm"
+
+done:
+goto "bank"
+
+bank:
+goto "bankx"
+start_script('go2', [ '#{exchange}' ])
+wait_while { running?('go2') }
+put "exch all #{exch2} to #{exch1}"
+put "exch all #{exch3} to #{exch1}"
+start_script('go2', [ '#{window}' ])
+wait_while { running?('go2') }
+
+bankx:
+start_script('go2', [ '#{bank}' ])
+wait_while { running?('go2') }
+put "go bank"
+put "go booth"
+pause 0.1
+put "exch all #{exch2} to #{exch1}"
+put "exch all #{exch3} to #{exch1}"
+pause 0.1
+put "out"
+put "go window"
+pause 0.1
+put "depo all"
+pause 1
+put "out"
+put "out"
+pause 1
+waitrt?
+clear
+start_script "dd"

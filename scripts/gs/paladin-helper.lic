@@ -1,5 +1,5 @@
 =begin
-  Handles paladin things, run as an autostart.
+  Handles paladin things, runs as an autostart.
 
   Author: Felang Goredrinker
   Currently handles:
@@ -7,7 +7,7 @@
     - Removing Disease (Self)
     - Casting rejuvenation, based on stamina threshold
     - Casting rejuvenation evoke, based on health threshold
-    - Unstunning people in the room, will not unstun if running bigshot, unless set to do so
+    - Unstunning people in the room, will not unstun if running bigshot unless set to do so
       * Incorporates unstun.lic by Darkcipher
   Requirements:
     - 1607 - Rejuvenation
@@ -19,6 +19,8 @@
     - v1.1 - Added player-defined thresholds and reuse timer
     - v1.2 - Incorporated unstun.lic by Darkcipher
     - v1.3 - Added debugging setting
+    - v1.4 - Enabled array of checks based on spells known, removing specific requirements.
+    - v1.5 - Enables turning on/off unstunning pcs
 =end
 
 class PaladinHelper
@@ -32,18 +34,28 @@ class PaladinHelper
     @rejuv_reuse_timer = 10 # In seconds
     @stamina_threshold = 40
     @health_threshold = 80
+    @unstun_pcs = true
     @unstun_during_bigshot = false
     
-    run
+    run(setup_checks)
   end
 
-  def run
+  def setup_checks
+    checks = []
+    if Spell[1607].known?
+      checks << 'check_stamina' 
+      checks << 'check_health'
+    end
+    checks << 'check_disease' if Spell[113].known?
+    checks << 'check_poison' if Spell[114].known?
+    checks << 'check_unstun' if Spell[108].known? && @unstun_pcs
+    checks
+  end
+
+  def run(checks)
+    echo "run()::checks:: #{checks}" if @debug_mode_ph
     loop do
-      check_stamina
-      check_health
-      check_disease
-      check_poison
-      check_unstun
+      checks.each { |check| send(check) }
       pause 0.5
     end
   end
@@ -51,7 +63,7 @@ class PaladinHelper
   def check_unstun
     return if checkstunned || checkdead
     return if Script.running?('bigshot') && !@unstun_during_bigshot
-    echo 'check_unstun' if @debug_mode_ph
+    echo 'check_unstun()' if @debug_mode_ph
 
     if (players = GameObj.pcs)
       players.each do |p|
@@ -70,7 +82,7 @@ class PaladinHelper
 
   def check_disease
     return unless checkdisease
-    echo 'check_disease' if @debug_mode_ph
+    echo 'check_disease()' if @debug_mode_ph
 
     pause_scripts
     stance_def
@@ -83,7 +95,7 @@ class PaladinHelper
 
   def check_poison
     return unless checkpoison    
-    echo 'check_poison' if @debug_mode_ph
+    echo 'check_poison()' if @debug_mode_ph
 
     pause_scripts
     stance_def
@@ -99,7 +111,7 @@ class PaladinHelper
     return unless (Time.now - @last_rejuv_snap) > @rejuv_reuse_timer
     return unless percentstamina < @stamina_threshold
     return unless Spell[1607].affordable?
-    echo 'check_stamina' if @debug_mode_ph
+    echo 'check_stamina()' if @debug_mode_ph
 
     pause_scripts
     stance_def
@@ -116,7 +128,7 @@ class PaladinHelper
     return unless (Time.now - @last_rejuv_snap) > @rejuv_reuse_timer
     return unless percenthealth < @health_threshold
     return unless Spell[1607].affordable?
-    echo 'check_health' if @debug_mode_ph
+    echo 'check_health()' if @debug_mode_ph
 
     pause_scripts
     stance_def

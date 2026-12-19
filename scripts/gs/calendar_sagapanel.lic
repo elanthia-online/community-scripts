@@ -7,7 +7,8 @@
   Houses, Meeting Hall Organizations, TownCrier), expands recurring events,
   and shows them in your local time. Toggle between Upcoming, Week and Month
   views; click a day or an event for details. Click the + beside an event to
-  set an alarm that echoes warnings before it starts; about a minute after
+  set an alarm that echoes warnings before it starts, or the red arrow beside
+  it to remove that event from your calendar; about a minute after
   login, every alarm you have set is listed once, soonest first.
 
   Each calendar can be switched on or off; the defaults follow your game
@@ -28,7 +29,9 @@
     *cal day <YYYY-MM-DD>       - Show one day's events.
     *cal delete <#>             - Delete one of your own events.
     *cal event <n>              - Show an event's details.
-    *cal goto <room>            - Copy a room number to the clipboard and go2 there.
+    *cal hide <n>               - Remove one event from the calendar (the red arrow does this).
+    *cal hidden                 - List events you have removed.
+    *cal goto <room>     - Copy a room number to the clipboard and go2 there.
     *cal group                  - Separate the lists into one section per calendar.
     *cal help                   - List commands.
     *cal mine                   - List the events you have added.
@@ -37,6 +40,7 @@
     *cal refresh                - Re-download all calendars now.
     *cal show <calendar>        - Toggle a calendar (prime, premium, platinum, general, houses, mho, towncrier, mine).
     *cal today                  - Jump back to the current week/month/day.
+    *cal unhide <#> / all       - Bring back a removed event (numbers from *cal hidden).
     *cal up <calendar>          - Move a calendar up in the grouped list (the up arrow).
     *cal upcoming               - Show the Upcoming view.
     *cal week                   - Show the Week view.
@@ -44,9 +48,11 @@
   Author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and Review), RuseofFools (Very Little)
   Required: Lich >= 5.20.0
   Tags: saga, frontend, mod, window, panel, calendar, events, schedule
-  Version: 1.9.0
+  Version: 1.10.0
 
   Recently changed:
+    v1.10.0 (2026-12-04)
+      - Click the red arrow beside an event to remove it from the calendar; *cal hidden / *cal unhide bring it back.
     v1.9.0  (2026-11-15)
       - Added *cal add / *cal mine / *cal delete for your own events, kept in a new Mine calendar.
     v1.8.0  (2026-11-13)
@@ -551,9 +557,9 @@ module CalendarPanel
     "<d cmd='#{xml(cmd)}'>#{xml(label)}</d>"
   end
 
+  # Clear and redraw in one message, so Saga gets the new view in one piece.
   def self.write(lines)
-    _respond("<clearStream id='#{WINDOW_ID}'/>")
-    _respond("<pushStream id='#{WINDOW_ID}'/>#{lines.join("\n")}\n<popStream/>\r\n")
+    _respond("<clearStream id='#{WINDOW_ID}'/><pushStream id='#{WINDOW_ID}'/>#{lines.join("\n")}\n<popStream/>\r\n")
   end
 
   # Windows spells zones out ("Central Standard Time"); shorten to "CST".
@@ -604,7 +610,92 @@ module CalendarPanel
   def self.event_line(occ)
     @shown << occ
     n = @shown.size - 1
-    "#{alarm_marker(occ, n)} #{time_label(occ)}  #{dlink("*cal event #{n}", title(occ.event))}"
+    "#{alarm_marker(occ, n)}#{remove_marker(n)} #{time_label(occ)}  #{dlink("*cal event #{n}", title(occ.event))}"
+  end
+
+  # ---------- removed events ----------
+
+  # The small red arrow other panels (timers, exp) use for "remove this row".
+  REMOVE_ICON = '&#x1F53B;'.freeze # as an entity so this file stays ASCII
+
+  def self.remove_marker(index)
+    "<d cmd='*cal hide #{index}'>#{REMOVE_ICON}</d>"
+  end
+
+  # One removed occurrence per entry, keyed like alarms (uid|start), so
+  # removing one night of a weekly event leaves the other weeks alone.
+  # Entries for events that ended more than a day ago are dropped on save.
+  def self.hidden
+    list = plain(CharSettings['hidden'])
+    return [] unless list.is_a?(Array)
+
+    list.select { |h| h.is_a?(Hash) && h['key'] && h['start'] }.each { |h| h['start'] = h['start'].to_i }
+  end
+
+  def self.save_hidden(list)
+    cutoff = Time.now.to_i - 86_400
+    CharSettings['hidden'] = list.reject { |h| h['start'] < cutoff }
+  end
+
+  def self.hidden_keys
+    hidden.map { |h| h['key'] }
+  end
+
+  # Every view reads occurrences through here, so removed events never show.
+  def self.visible_occurrences(from, to)
+    keys = hidden_keys
+    occs = CalendarEngine.occurrences(events, from, to)
+    keys.empty? ? occs : occs.reject { |o| keys.include?(alarm_key(o)) }
+  end
+
+  def self.hide_event(index)
+    occ = @shown[index.to_i]
+    return respond('Calendar: That event is no longer on screen. Please select it again.') unless occ
+
+    key = alarm_key(occ)
+    name = CalendarEngine.to_ascii(title(occ.event))
+    list = hidden
+    unless list.any? { |h| h['key'] == key }
+      list << { 'key' => key, 'title' => name, 'start' => occ.start.to_i }
+      save_hidden(list)
+    end
+    alarm_list = alarms
+    save_alarms(alarm_list.reject { |a| a['key'] == key }) if alarm_list.any? { |a| a['key'] == key }
+    when_text = local(occ.start).strftime('%a %b %-d')
+    respond "Calendar: #{name} on #{when_text} has been removed from your calendar. Type *cal hidden to see removed events, or *cal unhide <#> to bring one back."
+    if @view == :event && @detail && alarm_key(@detail) == key
+      back!
+    else
+      render
+    end
+  end
+
+  def self.list_hidden
+    list = hidden.sort_by { |h| h['start'] }
+    return respond('Calendar: You have not removed any events.') if list.empty?
+
+    lines = ["Calendar: You have removed #{list.size} event#{list.size == 1 ? '' : 's'}:"]
+    list.each_with_index { |h, i| lines << "  ##{i + 1}  #{Time.at(h['start']).strftime('%a %b %-d, %-I:%M %p')} - #{h['title']}" }
+    lines << 'Type *cal unhide <#> to bring one back, or *cal unhide all.'
+    respond lines.join("\n")
+  end
+
+  def self.unhide(which)
+    list = hidden.sort_by { |h| h['start'] }
+    return respond('Calendar: You have not removed any events.') if list.empty?
+
+    if which =~ /\Aall\z/i
+      save_hidden([])
+      respond "Calendar: All #{list.size} removed event#{list.size == 1 ? '' : 's'} are back on your calendar."
+    else
+      entry = list[which.to_i - 1]
+      return respond("Calendar: There is no removed event ##{which}. Type *cal hidden to see the list.") unless entry && which.to_i > 0
+
+      list.delete(entry)
+      save_hidden(list)
+      respond "Calendar: #{entry['title']} is back on your calendar."
+    end
+    render
   end
 
   def self.day_header(date)
@@ -631,7 +722,8 @@ module CalendarPanel
               else
                 'not loaded yet'
               end
-    lines << "Local time (#{zone_abbr(Time.now)}), #{updated}  #{dlink('*cal refresh', '[refresh]')}"
+    now = Time.now
+    lines << "#{now.strftime('%-I:%M %p')} (#{zone_abbr(now)}), Current Time, #{updated}  #{dlink('*cal refresh', '[refresh]')}"
     lines << ''
     lines
   end
@@ -854,10 +946,10 @@ module CalendarPanel
   def self.render_upcoming
     lines = header(false)
     now = Time.now
-    occs = CalendarEngine.occurrences(events, now, now + UPCOMING_DAYS * 86_400).first(UPCOMING_MAX)
+    occs = visible_occurrences(now, now + UPCOMING_DAYS * 86_400).first(UPCOMING_MAX)
     lines << (@events.empty? ? 'Downloading calendars, this takes a few seconds the first time...' : "Nothing scheduled in the next #{UPCOMING_DAYS} days.") if occs.empty?
     if grouped? && !occs.empty?
-      all = CalendarEngine.occurrences(events, now, now + UPCOMING_DAYS * 86_400)
+      all = visible_occurrences(now, now + UPCOMING_DAYS * 86_400)
       lines.concat(grouped_lines(all, "in the next #{UPCOMING_DAYS} days") { |list| days_lines(list.first(UPCOMING_MAX)) })
     else
       lines.concat(days_lines(occs))
@@ -876,7 +968,7 @@ module CalendarPanel
     lines << ''
     from, = day_bounds(first)
     to, = day_bounds(first + 7)
-    occs = CalendarEngine.occurrences(events, from, to)
+    occs = visible_occurrences(from, to)
     if grouped?
       lines.concat(grouped_lines(occs, 'this week') { |list| days_lines(list) })
       return write(lines)
@@ -899,7 +991,7 @@ module CalendarPanel
     from, = day_bounds(first)
     to, = day_bounds(last + 1)
     counts = Hash.new(0)
-    CalendarEngine.occurrences(events, from, to).each { |o| counts[local(o.start).to_date] += 1 }
+    visible_occurrences(from, to).each { |o| counts[local(o.start).to_date] += 1 }
 
     lines << "<pushBold/>#{first.strftime('%B %Y')}<popBold/>"
     lines << '<output class="mono"/>'
@@ -926,7 +1018,7 @@ module CalendarPanel
     lines << dlink('*cal back', '[back]') unless @stack.empty?
     lines << ''
     from, to = day_bounds(@anchor)
-    occs = CalendarEngine.occurrences(events, from, to).select { |o| o.start >= from }
+    occs = visible_occurrences(from, to).select { |o| o.start >= from }
     lines << '  (nothing scheduled)' if occs.empty?
     if grouped? && !occs.empty?
       lines.concat(grouped_lines(occs, 'on this day') { |list| list.map { |o| event_line(o) } + [''] })
@@ -960,6 +1052,8 @@ module CalendarPanel
                  "Alarm: off  <d cmd='*cal alarm #{idx}'>[+ set alarm]</d>"
                end
     end
+    @shown << occ
+    lines << "<d cmd='*cal hide #{@shown.size - 1}'>#{REMOVE_ICON} [remove from calendar]</d>"
     lines << dlink("*cal delete #{ev.uid.sub('mine-', '')}", '[delete this event]') if ev.cal == 'mine'
     lines << ''
     CalendarEngine.plain_text(ev.description).split("\n").each { |l| lines << link_rooms(xml(l)) }
@@ -1100,7 +1194,7 @@ module CalendarPanel
   # safe for trying out highlights and sounds.
   def self.alarm_test
     now = Time.now
-    picks = CalendarEngine.occurrences(events, now, now + 30 * 86_400).select { |o| alarmable?(o) }
+    picks = visible_occurrences(now, now + 30 * 86_400).select { |o| alarmable?(o) }
     return respond('Calendar: There are no upcoming timed events to test an alarm with.') if picks.empty?
 
     occ = picks.sample
@@ -1380,6 +1474,8 @@ module CalendarPanel
     '*cal combine           - mix all calendars into one list (default)',
     '*cal day YYYY-MM-DD    - one day',
     '*cal delete <#>        - delete one of your own events',
+    '*cal hide <n>          - remove an event from the calendar (click the red arrow)',
+    '*cal hidden            - list events you have removed',
     '*cal goto <room>       - copy a room number and go2 there (click it in event details)',
     '*cal group             - separate the list into a section per calendar',
     '*cal mine              - list the events you have added',
@@ -1388,6 +1484,7 @@ module CalendarPanel
     '*cal refresh           - re-download calendars',
     '*cal show <calendar>   - toggle prime, premium, platinum, general, houses, mho, towncrier, mine',
     '*cal today             - jump to today',
+    '*cal unhide <#>|all    - bring back a removed event',
     '*cal up <calendar>     - move a calendar up in the grouped list (the up arrow)',
     '*cal week              - Week view'
   ].freeze
@@ -1416,6 +1513,9 @@ module CalendarPanel
     when /\Aadd\s+(.+)\z/i then add_event(Regexp.last_match(1))
     when /\A(?:mine|my\s*events)\z/i then list_mine
     when /\A(?:delete|remove)\s+#?(\d+)\z/i then delete_event(Regexp.last_match(1))
+    when /\Ahide\s+(\d+)\z/i then hide_event(Regexp.last_match(1))
+    when /\Ahidden\z/i then list_hidden
+    when /\Aunhide\s+#?(\d+|all)\z/i then unhide(Regexp.last_match(1))
     when /\Ahelp\z/i then HELP.each { |l| respond l }
     else respond("Calendar: '#{arg}' is not a calendar command. Type *cal help to see the list of commands.")
     end
@@ -1433,7 +1533,7 @@ UpstreamHook.add(hook_id, proc do |command|
   end
 end)
 
-_respond("<streamWindow id='#{CalendarPanel::WINDOW_ID}' title='Calendar' ifClosed='' resident='true'/>")
+_respond("<streamWindow id='#{CalendarPanel::WINDOW_ID}' title='Calendar' ifClosed='' resident='true' scroll='manual'/>")
 sleep 0.05
 _respond("<exposeStream id='#{CalendarPanel::WINDOW_ID}'/>")
 
@@ -1462,9 +1562,12 @@ loop do
         login_summary_at = nil
         CalendarPanel.alarm_summary!
       end
-      # Keep the Upcoming list current (drops finished events) every 15 minutes.
-      if Time.now.min != last_minute && (Time.now.min % 15).zero?
-        CalendarPanel.render if CalendarPanel.instance_variable_get(:@view) == :upcoming
+      # Redraw once a minute so the header clock and "updated N min ago" stay
+      # current (this also drops finished events from Upcoming). An event's
+      # detail page is left alone, so a long description isn't scrolled back
+      # to the top while it is being read.
+      if Time.now.min != last_minute
+        CalendarPanel.render unless CalendarPanel.instance_variable_get(:@view) == :event
       end
       last_minute = Time.now.min
       sleep 0.5

@@ -1,0 +1,239 @@
+=begin
+
+Brikhouse production
+
+Will attack with a specific weapon until mindlocked using "tactics"
+then will cycle to the next weapon on your list.
+can cycle up to 3 weapon types currently
+
+First, there are some setting you will need to set up...
+
+;set change trainthis < first weapon to train >
+		**valid options currently are:	thw (twohanded edged)
+										lb (large blunt)
+										polearm
+										brawl
+;set change thenthis <next weapon style>
+;set change finallythis <last weapon style>
+;set change thw <twohanded edged weapon to use>
+;set change lb <large blunt weapon>
+;set change polearm <polearm weapon>
+
+make sure your "STORE" settings are correct
+
+=end
+
+start:
+echo "-=:{Brikhouse}:=- Starting at #{Lich.trainthis} -=:{Brikhouse}:=-"
+match Lich.trainthis, "you put"
+match Lich.trainthis, "Stow what?"
+match "start", "...wait"
+fput "stow right"
+matchwait
+
+
+####### Brawling Setup ########
+brawl:
+waitrt?
+match "brawl2", "you put"
+match "error", "Wield what?"
+match "brawl", "...wait"
+match "brawl2", "stow what?"
+fput "stow right"
+matchwait
+
+brawl2:
+UserVars.mane = 'palm'
+UserVars.training = 'Brawling'
+goto "expcheck"
+
+error:
+echo "-=:{Brikhouse}:=- Unable to empty your hands! -=:{Brikhouse}:=-"
+exit
+
+
+####### Large Blunt Setup #######
+lb:
+waitrt?
+match "lb2", "you draw out"
+match "error", "Wield what?"
+match "lb", "...wait"
+match "lb2", "You're already holding"
+fput "wield my #{Lich.lb}"
+matchwait
+
+lb2:
+UserVars.mane = 'crash'
+UserVars.training = 'Large blunt'
+goto "expcheck"
+
+error:
+echo "-=:{Brikhouse}:=- Unable to find your #{Lich.lb} -=:{Brikhouse}:=-"
+exit
+
+
+####### Two Handed Edge Setup #######
+thw:
+waitrt?
+match "thw2", "you draw out"
+match "error", "Wield what?"
+match "thw", "...wait"
+match "thw2", "You're already holding"
+fput "wield my #{Lich.thw}"
+matchwait
+
+thw2:
+UserVars.mane = 'cleave'
+UserVars.training = 'Twohanded edge'
+goto "expcheck"
+
+error:
+echo "-=:{Brikhouse}:=- Unable to find your #{Lich.thw} -=:{Brikhouse}:=-"
+exit
+
+
+#######################################
+tactics:
+echo "Starting Combat Tactics"
+goto "checktarget"
+
+checktarget:
+match "analyze", "at you"
+match "analyze", "advance"
+matchwait
+
+
+analyze:
+pause 1
+
+fput "analyze #{Lich.analyze}"
+match "parseline", "Your analysis reveals"
+match "parseline", "With a keen eye you study the battlefield"
+match "parseline", "You reveal"
+match "engage", "You must be closer to use tactical abilities"
+match "pause6", "Analyze what"
+match "checktarget", "You fail to find"
+match "checktarget", "There is nothing else to face"
+matchwait
+
+engage:
+fput "engage"
+match "engaging", "you begin advancing"
+match "analyze", "melee"
+matchwait
+
+engaging:
+waitfor "you close to melee"
+goto "analyze"
+
+pause6:
+match "checktarget", "there is nothing else to face"
+match "engage", "you turn to face"
+fput "face next"
+matchwait
+
+parseline:
+waitrt?
+
+line = get
+match = line.match(/by landing (.*)/)[1]
+
+unless match.nil?
+   my_arr = match.split(' ')
+   
+   my_arr.each { |action|
+      #puts "Action is: #{action}."
+      if action.include? 'claw'
+         waitrt?
+		 fput "claw"
+         waitrt
+      elsif action.include? 'gouge'
+         waitrt?
+		 fput "gouge"
+         waitrt
+      elsif action.include? 'slam'
+         waitrt?
+		 fput "slam"
+         waitrt
+      elsif action.include? 'punch'
+         waitrt?
+		 fput "punch"
+         waitrt
+      elsif action.include? 'elbow'
+         waitrt?
+		 fput "elbow"
+         waitrt
+      elsif action.include? 'kick'
+         waitrt?
+		 fput "kick"
+         waitrt
+      elsif action.include? 'slap'
+         waitrt?
+		 fput "slap"
+         waitrt
+      elsif action.include? 'feint'
+         waitrt?
+		 fput "feint"
+         waitrt
+      elsif action.include? 'jab'
+         waitrt?
+		 fput "jab"
+         waitrt
+      elsif action.include? 'draw'
+         waitrt?
+		 fput "draw"
+         waitrt
+      elsif action.include? 'slice'
+         waitrt?
+		 fput "slice"
+		 waitrt
+      elsif action.include? 'thrust'
+		 waitrt?
+         fput "thrust"
+		 waitrt
+      elsif action.include? 'chop'
+         waitrt?
+		 fput "chop"
+         waitrt
+      elsif action.include? 'sweep'
+         waitrt?
+		 fput "sweep"
+         waitrt
+      elsif action.include? 'lunge'
+         waitrt?
+		 fput "lunge"
+         waitrt
+      elsif action.include? 'swing'
+         waitrt?
+		 fput "swing"
+         waitrt
+      elsif action.include? 'bash'
+         waitrt?
+		 fput "bash"
+         waitrt
+      else
+      end
+   }
+   goto "expcheck"
+end
+
+# Check tactics mind locked #
+expcheck:
+   fput "exp #{Lich.training}"
+   match "weaplocked", "mind lock"
+   match "analyze", "EXP HELP"
+   matchwait
+
+weaplocked:
+echo "-=:{Brikhouse}:=- #{Lich.training} LOCKED -=:{Brikhouse}:=-"
+echo "-=:{Brikhouse}:=- moving on to #{Lich.thenthis} -=:{Brikhouse}:=-"
+
+saved = "#{Lich.trainthis}"
+
+UserVars.trainthis = Lich.thenthis
+UserVars.thenthis = Lich.finallythis
+UserVars.finallythis = "#{saved}"
+match Lich.trainthis, "you put"
+match Lich.trainthis, "stow what?"
+fput "stow right"
+matchwait

@@ -1,21 +1,23 @@
 =begin
   grinsawl.lic  --  A Friendly Grinsawl Assistant
 
-  Select the creature you want, and it attempts to capture the
-  creature to build a stock of unfoiled cards, then foils them until one reaches your
-  chosen tier (it accepts that tier or anything better).
+  Check the creatures you want (X) and grinsawl works them all at once: capturing to
+  build a stock of unfoiled cards, then foiling those toward gold. Star one creature (*)
+  to give it first dibs. Finishing a gold marks that creature done and keeps working the
+  rest -- grinsawl stays active across every target you've checked.
 
-  An in-game window is the control panel. From it you pick the target creature
-  and the foil goal, watch your capture and foil cooldowns and your collection, and
-  manage your tome: scan it, store finished cards into it, and pull a filed card
-  back to your hand when you want it.
+  An in-game window is the control panel. From it you check target creatures and star a
+  priority, watch your capture and foil cooldowns and your collection, and manage your
+  tome: scan it, store finished cards into it, and pull a filed card back to your hand.
 
   [Organize tome] opens a separate window where you arrange your filed cards into
   the exact leaf/slot layout you want, then sends the moves to the game.
 
   USAGE
     ;grinsawl                                    open the control panel
-    ;grinsawl <bronze|silver|gold> <creature>    set a goal and start at once
+    GRINSAWL TARGET <creature>                   check/uncheck a creature (aims for gold)
+    GRINSAWL PRIORITY <creature>                 star it as your priority (only one)
+    ;grinsawl <creature>                         check + star + start on one creature
     ;k grinsawl                                  stop
 
   FIRST-TIME SETUP
@@ -23,41 +25,73 @@
     tome, clicking to assign each. They are remembered by name between sessions. Your
     Collector vissi must be slotted in both your aversaris and vangaris arcarium.
 
-  WHAT'S NEW (v0.5.19)
-    - One command to see and change every setting, no panel needed: ;grinsawl set (or
-      ;grinsawl settings) lists them all with the current values; ;grinsawl set <key>
-      <value> changes one, e.g. ;grinsawl set container <noun>, set floor gold, set
-      spares 5, set spell 709, set maxmobs 2. Adds a setter for the spares target, which
-      previously had none. Great for Wizard/Avalon where there are no clickables.
+  WHAT'S NEW (v0.5.22)
+    Multi-target hunting
+    - Check as many creatures as you like and grinsawl works them all, aiming every one
+      at gold. Star one to give it first dibs. (GRINSAWL TARGET / PRIORITY / UNTARGET)
+
+    Firmfoot Marsh, on autopilot
+    - Reads the marsh map the game prints, so every path is known from your first step.
+    - Walks the marsh for you once the clock starts, capturing and foiling as it goes,
+      and keeps lapping until time runs out. (GRINSAWL EXPLORE STOP to take over)
+    - Chases legendary alerts to the right room, checking every room with that name.
+      Knows all 8 legendaries seen so far, learns new ones from their payout, and treats
+      an unknown creature in the announced room as the likely legendary.
+    - Routes around rooms with slippery moss, mushrooms, or flowers when it can.
+    - Much faster per room: no disabling spell (spells are blocked there) and no
+      heads-up delay.
+    - SHOUTs past the warden's tutorial, hides room descriptions during the run, and
+      keeps energywings paused until you leave.
+    - At the end: empties the prize box into your card container, tosses the box, and
+      prints a run summary (points, captures, foils by tier, legendaries caught).
+
+    Other
+    - Starts ON when you're wearing a Collector arcarium, OFF when you're not.
+    - Reads the new arcarium ANALYZE layout.
+    - Fixed foiling with a card pulled from your tome.
+    - GRINSAWL CLEAN explains when a white card comes out (you own its gold).
+    - The panel stays up to date during the event and draws in Saga.
+
+  WHAT'S NEW (v0.5.21)
+    - Firmfoot marsh room mapper: as you wander the area, grinsawl learns each room as
+      "title -> uid" and saves it (announcing each new one). GRINSAWL ROOMS lists them,
+      GRINSAWL ROOMS CLEAR resets. This is the groundwork for auto-navigating to rare
+      "legendary creature just arrived" alerts.
+    - Blitz now always returns a grinsawl card to your pack when an attempt fails or
+      doesn't fire, so cards never pile up in your hand during a rapid capture-fest.
 
   EARLIER HIGHLIGHTS
+    - Event mode for the firmfoot marsh capture-fest: in a "firmfoot marsh" room (both
+      arcarium cooldowns zeroed) grinsawl blitzes every creature you don't own a gold of
+      -- foiling toward gold when it can, else capturing. GRINSAWL EVENT OFF to stop.
+    - GRINSAWL SET (or GRINSAWL SETTINGS) lists and changes every setting from one command, no
+      panel needed -- e.g. GRINSAWL SET CONTAINER <noun>, SET TARGET <creature>, SET SPARES 5.
     - Works on the Wizard and Avalon front-ends: they can't draw the dialog panel, so
-      grinsawl gives them on-demand text -- ;grinsawl for status, ;grinsawl view setup.
+      grinsawl gives them on-demand text -- GRINSAWL for status, GRINSAWL VIEW SETUP.
     - Faster filing/retrieving: grinsawl turns straight to a leaf with the ledger's page
       navigation (TURN ... TO #) instead of flipping one leaf at a time.
     - Foil shorthand tags (G/S/B/W) behind every creature name, unified across Target,
       Collection, and Retrieve, with DONE flags on golds you already own; the
       Collection header shows your whole-collection total.
     - Capture/foil wait out your roundtime (including the disabling spell's cast time)
-      and retry instead of giving up; ;grinsawl clean updates live by watching THROWs.
-    - Full Collection and Retrieve lists with [-] / [+] collapse; the goal's
-      Start/Stop button is centered on its own line so long names can't push it off.
-    - Goal line has [Start] / [Stop] (Stop pauses but keeps your target); a "Cap only"
-      foil goal that captures without ever foiling; "Bad foils" byproduct count.
+      and retry instead of giving up; GRINSAWL CLEAN updates live by watching THROWs.
+    - Full Collection and Retrieve lists with [-] / [+] collapse; the Start/Stop button is
+      centered on its own line so long names can't push it off.
+    - [Start] / [Stop] pauses the whole engine but keeps your checked targets and star.
     - Cleaner control panel + Setup: inline toggles/removes/steppers, assign or clear
       your card container and card book from their rows, not-standing pause toggle.
     - Safety holds: pause when not standing or when too many monsters are in the room;
       respect other players' claims; stay with a resisted "battle of wills".
     - Quiet by default; target list shows hostile mobs only, room creatures first.
-    - Disabling spell (INCANT, e.g. 709); ;grinsawl clean to THROW bronze/silver one at
+    - Disabling spell (INCANT, e.g. 709); GRINSAWL CLEAN to THROW bronze/silver one at
       a time; "Rescan for cards" rebuilds from your tome AND your card pack.
     - Tome organizer: arrange filed cards into the exact layout you want; foiling can
       pull an unfoiled card out of the tome; tome tier auto-detected.
     - Works around whatever you are holding; never targets corpses; pauses while you are
-      dead; remembers your goal between sessions.
+      dead; remembers your checked targets and starred priority between sessions.
 
   author: Zedarius
-  version: 0.5.19
+  version: 0.5.22
 =end
 
 # Lich reopens this script's modules on every reload, so redefining our constants
@@ -67,10 +101,31 @@ $grinsawl_prior_verbose = $VERBOSE
 $VERBOSE = nil
 
 module Grinsawl
-  VERSION = '0.5.19'
+  VERSION = '0.5.22'
   # Front-ends that can't render the StormFront/Wrayth dialog panel (they choke on its
-  # XML) -- grinsawl drives these with on-demand text instead. Add others here as needed.
+  # XML) -- grinsawl drives these with on-demand text instead. Only a fallback: Lich
+  # answers this properly with Frontend.supports_room_window? (see text_fe?).
   TEXT_FES = %w[wizard avalon].freeze
+  # Event mode auto-engages while the room title matches this (the capture-fest area
+  # where both arcarium cooldowns are zeroed). Matched anywhere in the title so the
+  # leading "[" / sub-area suffix don't matter.
+  EVENT_ROOM_RX = /firmfoot marsh/i
+  EXPLORE_RETRIES = 3 # auto-explore re-attempts a stubborn exit this many times (SMR/maneuver checks) before skipping it
+  WALK_STEP_TRIES = 4 # auto-walk re-attempts each step this many times (push through roundtime / a knockdown)
+  RARE_HUNT_SECS = 180 # give up chasing a rare alert after this long
+  # Legendary Nyessem creatures (500 base points), from every payout in the June and
+  # December logs. grinsawl adds any new one it sees award 500+ and remembers it.
+  LEGENDARY_DEFAULT = ['mossy skitterpelt', 'draped skelorith', 'bulbous mottled grey phrizak',
+                       'midnight blue stalkvir', 'lithe bog vryxil', 'bristly dual-jawed rendhound',
+                       'burly kalythri barbarian', 'glossy black yulghast'].freeze
+  # Marsh creatures seen paying under 500 (common/rare/epic). In a room a legendary was
+  # just announced in, a creature on NEITHER list is treated as the legendary.
+  ORDINARY_DEFAULT = ['greater earth elemental', 'earth elemental', 'treekin warrior', 'minotaur warrior',
+                      'huge earth elemental', 'disfigured troll king', 'bog spectre', 'winged viper',
+                      'necrotic snake', 'sabre-tooth tiger', 'bog wraith', 'swamp hag', 'stone giant',
+                      'fire sprite', 'banshee', 'swamp troll', 'jungle troll chieftain', 'dark shambler',
+                      'greater bog troll', 'great boar', 'jungle troll', 'mud wasp', 'water moccasin',
+                      'wood wight', 'rotting corpse', 'ghoul master', 'lesser orc', 'giant rat'].freeze
 
   TIER_RANK  = { bronze: 1, silver: 2, gold: 3 }.freeze
   ACTIVATORS = %w[rub tap push pull poke].freeze
@@ -103,7 +158,7 @@ module Grinsawl
     # A Collector vissi row inside an arcarium ANALYZE table, e.g.
     #   "     Collector       Primal      tap      3    Abilities: While holding..."
     # An arcarium can slot several activatable vissi, so we key on the Collector row.
-    COLLECTOR_ROW = /^\s*Collector\s+\S+\s+(rub|tap|push|pull|poke)\s+(\d+)\s+Abilities:/i
+    COLLECTOR_ROW = /^\s*Collector\s+\S+\s+(rub|tap|push|pull|poke)\s+(\d+)\b/i # old table had "Abilities:" after the tier; the Woven Vissi Details table doesn't
 
     def clean_creature(raw)
       raw.to_s.sub(/\A(?:an?|the|some)\s+/i, '').strip.downcase
@@ -148,6 +203,38 @@ module Grinsawl
       { creature: creature, foil: foil }
     end
 
+    # A LOOSE card's GameObj name (no trailing period) -> { creature:, foil: }, or nil.
+    # "a radiant bronze grinsawl bearing the image of a dark shambler" => {"dark shambler", :bronze}
+    # "a radiant white grinsawl bearing the image of a kobold"        => {"kobold", nil}
+    def loose_card_name(name)
+      n = name.to_s
+      return nil unless n =~ /grinsawl/i
+
+      foil = (m = n.match(/radiant\s+(bronze|silver|gold)\s+grinsawl/i)) ? m[1].downcase.to_sym : nil
+      cre  = n[/bearing the image of\s+(.+?)\s*[.,]?\s*\z/i, 1]
+      { creature: cre ? Match.normalize(cre) : nil, foil: foil }
+    end
+
+    # Rare-arrival broadcast -> the room name it names, else nil. e.g.
+    # "*** A legendary Nyessem creature just arrived in Firmfoot Marsh, Mudstep Flats! ***"
+    def rare_arrival(line)
+      m = line.to_s.match(/legendary\b.+?\barriv\w+\s+in\s+(.+?)\s*[!.]/i) or return nil
+
+      m[1].strip
+    end
+
+    # A "You remove/get a radiant <tier> grinsawl bearing the image of <creature> from ..."
+    # line -> { creature:, foil: }, else nil. Distinct from loose_card_name because this line
+    # has trailing "from ..." text after the creature, so we stop the capture at "from".
+    def removed_card(line)
+      s = line.to_s
+      return nil unless s =~ /grinsawl/i && s =~ /bearing the image of/i
+
+      foil = (m = s.match(/radiant\s+(bronze|silver|gold)\s+grinsawl/i)) ? m[1].downcase.to_sym : nil
+      cre  = s[/bearing the image of\s+(.+?)\s+from\b/i, 1] || s[/bearing the image of\s+(.+?)\s*[.,]/i, 1]
+      { creature: cre ? Match.normalize(cre) : nil, foil: foil }
+    end
+
     # A grinsawl you THREW away -> { creature:, foil: } (white = unfoiled), else nil.
     # e.g. "Uninterested in a radiant silver grinsawl bearing the image of a bloody
     # halfling cannibal, you cast it aside." Lets clean drop it from the cache live,
@@ -167,7 +254,7 @@ module Grinsawl
       if (m = s.match(/solidifies into a radiant white grinsawl bearing the image of\s+(.+?)\./i))
         return { creature: clean_creature(m[1]) }
       end
-      return :fail if s =~ /failed card capture|the (?:magical )?link (?:fades|expires|dissipates|is broken)|fail(?:s|ed) to (?:capture|imprint|link)|tether (?:becomes impossible|untwines)|radiance fades into nothingness|too much distance between you/i
+      return :fail if s =~ /failed card capture|the (?:magical )?link (?:fades|expires|dissipates|is broken)|fail(?:s|ed) to (?:capture|imprint|link)|tether (?:becomes impossible|untwines|dissolves)|radiance fades into nothingness|too much distance between you|anchor is lost|grasping empty air|already dead/i
 
       nil
     end
@@ -180,7 +267,7 @@ module Grinsawl
         return { tier: m[1].downcase.to_sym }
       end
       return :mismatch if s =~ /only attempt to foil this grinsawl by establishing a link with an identical creature/i
-      return :broke if s =~ /tether (?:becomes impossible|untwines)|too much distance between you|leaving your grinsawl unharmed/i
+      return :broke if s =~ /tether (?:becomes impossible|untwines|dissolves)|too much distance between you|leaving your grinsawl unharmed|anchor is lost|grasping empty air|already dead/i
 
       nil
     end
@@ -220,12 +307,15 @@ module Grinsawl
       !a.empty? && a == normalize(present_creature)
     end
 
-    # The goal label may be a partial/base name: "hinterboar" should match the
-    # in-game "gold-bristled hinterboar". Used to pick what to CAPTURE and which
-    # cards count toward the goal (foiling itself still needs identical?).
+    # The goal label may be a partial/base name: "hinterboar" should match the in-game
+    # "gold-bristled hinterboar". Used to pick what to CAPTURE and which cards count toward
+    # the goal (foiling itself still needs identical?). Matches on WHOLE WORDS so "ooze" hits
+    # "a sanguine ooze" but NOT "oozeling" -- a plain substring over-matched sub-words.
     def goal_match?(goal_creature, name)
       g = normalize(goal_creature)
-      !g.empty? && normalize(name).include?(g)
+      return false if g.empty?
+
+      normalize(name).match?(/\b#{Regexp.escape(g)}\b/) ? true : false
     end
 
     def wanted?(creature, want, avoid)
@@ -237,32 +327,357 @@ module Grinsawl
 
       w.any? { |x| c.include?(normalize(x)) }
     end
+
+    def kept?(creature, keep_list)
+      c = normalize(creature)
+      !c.empty? && Array(keep_list).any? { |k| !k.to_s.strip.empty? && c.include?(normalize(k)) }
+    end
+
+    # Which of these candidate `cards` (each a hash with :creature and :foil -- nil foil = a
+    # white/unfoiled card; extra keys pass through) `clean` may THROW. Rules per creature:
+    #   - own a GOLD of it  -> done; throw EVERYTHING else (white/bronze/silver), keep the gold.
+    #   - otherwise         -> keep your WHITES (foil fodder), and among the foils keep exactly
+    #                          one of the highest tier (silver over bronze) and throw the rest.
+    #   - keep-listed       -> throw nothing.
+    # Input order is preserved; the FIRST kept-tier card is the one kept (callers put
+    # already-in-hand cards last so a keeper is never a card that's already out to throw).
+    def cleanable_cards(cards, gold_creatures, keep_list)
+      golds = Array(gold_creatures)
+      groups = {}
+      Array(cards).each { |c| (groups[normalize(c[:creature])] ||= []) << c }
+
+      out = []
+      groups.each do |cre, list|
+        next if cre.empty? || kept?(cre, keep_list)
+
+        if golds.any? { |g| identical?(g, cre) }
+          out.concat(list) # own a gold -> throw all non-gold copies (white included)
+          next
+        end
+
+        # ungolded: whites are foil fodder -> keep them all. Keep one of the highest foil tier.
+        foils = list.select { |c| %i[bronze silver].include?(c[:foil]) }
+        next if foils.empty?
+
+        highest = foils.any? { |c| c[:foil] == :silver } ? :silver : :bronze
+        kept_one = false
+        foils.each do |c|
+          if !kept_one && c[:foil] == highest
+            kept_one = true # preserve exactly one of the highest tier
+            next
+          end
+          out << c
+        end
+      end
+      out
+    end
   end
 
   module Planner
     module_function
 
-    # state: { goal:{creature,min}, present:[names], unfoiled_creatures:[names],
-    #          stock:Int, aversaris_ready:Bool, vangaris_ready:Bool, buffer:Int }
-    # Foil takes priority (it is the scarce, goal-advancing step).
+    # Multi-target: act on the creatures you've CHECKED, always toward gold, with one
+    # optional STARRED creature getting first dibs. state:
+    #   { present:[names], targets:[base-names], priority:base-name|nil, gold:[names],
+    #     have_unfoiled:[names], unfoiled_counts:{base-name=>Int}, buffer:Int,
+    #     aversaris_ready:Bool, vangaris_ready:Bool }
+    # Foil takes priority as an ACTION (the scarce, gold-advancing step); within each action
+    # the starred creature goes first. A creature you already own a GOLD of is done/skipped.
     # => [:foil, present_name] | [:capture, present_name] | :idle
     def next_action(state)
-      goal     = state[:goal] || {}
       present  = Array(state[:present])
-      unfoiled = Array(state[:unfoiled_creatures])
+      targets  = Array(state[:targets])
+      priority = state[:priority]
+      gold     = Array(state[:gold])
+      have_unf = Array(state[:have_unfoiled])
+      counts   = state[:unfoiled_counts] || {}
+      buffer   = state[:buffer].to_i
 
-      # FOIL: a present creature IDENTICAL to one of our unfoiled goal cards.
-      # Skipped entirely in capture-only mode (goal min :cap) -- we keep the captures.
-      if state[:vangaris_ready] && goal[:min] != :cap
-        p = present.find { |name| unfoiled.any? { |cc| Match.identical?(cc, name) } }
-        return [:foil, p] if p
+      # Eligible = present creatures you've targeted (whole-word base-name match) that you do
+      # not already own a gold of. Move the starred creature to the front (partition keeps
+      # the rest in candidate order) so it gets first dibs on whichever action fires.
+      eligible = present.select { |n| targets.any? { |t| Match.goal_match?(t, n) } }
+                        .reject { |n| gold.any? { |g| Match.identical?(g, n) } }
+      pri, rest = eligible.partition { |n| priority && Match.goal_match?(priority, n) }
+      eligible = pri + rest
+
+      # FOIL: the first eligible creature you hold an IDENTICAL unfoiled copy of.
+      if state[:vangaris_ready]
+        f = eligible.find { |n| have_unf.any? { |u| Match.identical?(u, n) } }
+        return [:foil, f] if f
       end
-      # CAPTURE: a present creature matching the goal, while backlog below buffer.
-      if state[:aversaris_ready] && state[:stock].to_i < state[:buffer].to_i
-        p = present.find { |name| Match.goal_match?(goal[:creature], name) }
-        return [:capture, p] if p
+      # CAPTURE: the first eligible creature still under its per-creature spares buffer.
+      if state[:aversaris_ready]
+        c = eligible.find { |n| unfoiled_held(counts, targets, n) < buffer }
+        return [:capture, c] if c
       end
       :idle
+    end
+
+    # Unfoiled copies you hold of the target that matches this in-room name, for the spares
+    # buffer gate. Counts are keyed by the target base-name (as stored in state[:targets]).
+    def unfoiled_held(counts, targets, name)
+      t = targets.find { |tt| Match.goal_match?(tt, name) }
+      t ? counts[t].to_i : 0
+    end
+
+    # Event blitz (firmfoot marsh): act on ANY present creature you do not already own a
+    # GOLD of -- foil it (toward gold) when you hold an unfoiled card of it, else capture
+    # one. Foil takes priority over capture. The caller pre-filters `present` by the avoid
+    # list and forces both *_ready true (cooldowns are zeroed during the event).
+    # state: { present:[names], gold:[names], have_unfoiled:[names],
+    #          aversaris_ready:Bool, vangaris_ready:Bool }
+    # => [:foil, name] | [:capture, name] | :idle
+    # A present LEGENDARY (state[:legendary], names) goes before everything else: foil it
+    # if you hold an unfoiled copy, else capture it, ahead of foiling anything common.
+    def event_action(state)
+      present  = Array(state[:present])
+      gold     = Array(state[:gold])
+      have_unf = Array(state[:have_unfoiled])
+      eligible = present.reject { |n| gold.any? { |g| Match.identical?(g, n) } }
+
+      legend = eligible.find { |n| Array(state[:legendary]).any? { |l| Match.identical?(l, n) } }
+      if legend
+        return [:foil, legend] if state[:vangaris_ready] && have_unf.any? { |u| Match.identical?(u, legend) }
+        return [:capture, legend] if state[:aversaris_ready]
+      end
+
+      if state[:vangaris_ready]
+        f = eligible.find { |n| have_unf.any? { |u| Match.identical?(u, n) } }
+        return [:foil, f] if f
+      end
+      return [:capture, eligible.first] if state[:aversaris_ready] && !eligible.empty?
+
+      :idle
+    end
+  end
+
+  # Pure BFS over a learned room graph (the area has no Lich mapdb, so we build our own
+  # while wandering). edges: { "fromUid" => { "command" => toUid } } -- uids are the GS
+  # room ids, commands are the exact movement strings to replay (e.g. "n", "go gate").
+  module Nav
+    module_function
+
+    OPPOSITE = { 'north' => 'south', 'south' => 'north', 'east' => 'west', 'west' => 'east',
+                 'northeast' => 'southwest', 'southwest' => 'northeast',
+                 'northwest' => 'southeast', 'southeast' => 'northwest',
+                 'up' => 'down', 'down' => 'up', 'in' => 'out', 'out' => 'in' }.freeze
+
+    # The reverse of a movement command, or nil for "go X"/odd exits (no safe reverse).
+    def opposite_dir(cmd) = OPPOSITE[cmd.to_s.downcase]
+
+    # Shortest list of commands to walk `from` -> `to`, or nil if no known path.
+    def path(edges, from, to)
+      from = from.to_i
+      to   = to.to_i
+      return [] if from == to
+
+      edges ||= {}
+      came  = { from => nil } # uid => [prev_uid, command]
+      queue = [from]
+      until queue.empty?
+        cur = queue.shift
+        (edges[cur.to_s] || {}).each do |cmd, nxt|
+          nxt = nxt.to_i
+          next if came.key?(nxt)
+
+          came[nxt] = [cur, cmd]
+          return rebuild(came, to) if nxt == to
+
+          queue << nxt
+        end
+      end
+      nil
+    end
+
+    def rebuild(came, to)
+      cmds = []
+      node = to.to_i
+      while (entry = came[node])
+        cmds.unshift(entry[1])
+        node = entry[0]
+      end
+      cmds
+    end
+
+    # Nearest room (reachable from `from` by known edges) that still has an exit we haven't
+    # walked or marked dead -- the auto-explorer's next frontier. nil when fully mapped.
+    # room_exits/tried/edges are keyed by stringified uid.
+    def frontier(edges, room_exits, tried, from)
+      best = nil
+      best_len = nil
+      (room_exits || {}).each do |uid, exits|
+        known  = ((edges || {})[uid] || {}).keys
+        failed = (tried || {})[uid] || []
+        next if (Array(exits) - known - failed).empty?
+
+        p = path(edges, from, uid.to_i)
+        next unless p
+        next if best_len && p.size >= best_len
+
+        best = uid.to_i
+        best_len = p.size
+      end
+      best
+    end
+  end
+
+  # The firmfoot marsh prints its whole map after every move: a fixed diamond of rooms
+  # with this run's connections drawn in and your room marked [U] (the center Tent is
+  # [X] while you are elsewhere). The shape never changes, the connections re-roll each
+  # run, and room NAMES are reshuffled per run too (several rooms share "Bog" and
+  # "Weathered Track"). So the map gives every path for free; only names need visiting.
+  #   [ ]--[ ]     "--" joins rooms east/west
+  #    |           "|" under a room joins it to the room two lines down (south/north)
+  # A cell is identified by [line, column] of its "[" within the map, which is stable
+  # for the whole run.
+  module Marsh
+    module_function
+
+    CELL_LINE = /\A\s*\[[ UX]\](?:(?:--|\s{2})\[[ UX]\])*\s*\z/.freeze
+    CONN_LINE = /\A[\s|]*\|[\s|]*\z/.freeze
+    TITLE_RX  = /\A\s*\[(Firmfoot Marsh,[^\]]+)\]/i.freeze
+
+    def map_line?(s) = (s.to_s =~ CELL_LINE || s.to_s =~ CONN_LINE) ? true : false
+
+    # The room-name line ("[Firmfoot Marsh, Bog]") -> "Firmfoot Marsh, Bog", else nil.
+    def title_of(s)
+      m = TITLE_RX.match(s.to_s) or return nil
+
+      m[1].strip
+    end
+
+    # Map lines (blank lines ignored) -> { cells:, edges:, you:, sig: } or nil if this
+    # isn't a map. edges: { [r, c] => { 'north' => [r, c], ... } }. sig is the layout with
+    # the position markers blanked, so it changes only when a new run re-rolls the paths.
+    def parse(lines)
+      rows = Array(lines).map { |l| l.to_s.rstrip }.reject { |l| l.strip.empty? }
+      return nil unless rows.size >= 9 && rows.any? { |l| l.include?(']--[') }
+
+      cells = {}
+      you = nil
+      rows.each_with_index do |l, r|
+        l.to_enum(:scan, /\[([ UX])\]/).each do
+          m = Regexp.last_match
+          cells[[r, m.begin(0)]] = true
+          you = [r, m.begin(0)] if m[1] == 'U'
+        end
+      end
+      edges = Hash.new { |h, k| h[k] = {} }
+      cells.each_key do |(r, c)|
+        if rows[r][c + 3, 2] == '--' && cells[[r, c + 5]]
+          edges[[r, c]]['east'] = [r, c + 5]
+          edges[[r, c + 5]]['west'] = [r, c]
+        end
+        next unless rows[r + 1] && rows[r + 1][c + 1] == '|' && cells[[r + 2, c]]
+
+        edges[[r, c]]['south'] = [r + 2, c]
+        edges[[r + 2, c]]['north'] = [r, c]
+      end
+      { cells: cells.keys, edges: Hash[edges], you: you,
+        sig: rows.map { |l| l.gsub(/\[[UX]\]/, '[ ]') }.join("\n") }
+    end
+
+    # BFS from `from` => { cell => [prev_cell, dir] } over every reachable cell.
+    def bfs(grid, from)
+      came = { from => nil }
+      queue = [from]
+      until queue.empty?
+        cur = queue.shift
+        ((grid && grid[:edges]) || {}).fetch(cur, {}).each do |dir, nxt|
+          next if came.key?(nxt)
+
+          came[nxt] = [cur, dir]
+          queue << nxt
+        end
+      end
+      came
+    end
+
+    def dirs_to(came, to)
+      return nil unless came.key?(to)
+
+      out = []
+      node = to
+      while (e = came[node])
+        out.unshift(e[1])
+        node = e[0]
+      end
+      out
+    end
+
+    # Directions from `from` to `to`, [] if already there, nil if unreachable.
+    def path(grid, from, to) = dirs_to(bfs(grid, from), to)
+
+    # Every cell you can walk to from `from` (including it).
+    def reachable(grid, from) = bfs(grid, from).keys
+
+    # The closest of `targets` => [cell, dirs], or nil if none is reachable. Ties go to
+    # the earlier target, so callers can pass them in preference order.
+    # avoid: trap rooms. Their traps fire as you LEAVE, so walking out of one costs
+    # AVOID_COST extra steps; a detour shorter than that is taken instead. Leaving the
+    # room you're standing in is free (you have to leave it anyway).
+    AVOID_COST = 6
+    def nearest(grid, from, targets, avoid: [])
+      came = avoid.empty? ? bfs(grid, from) : cheapest(grid, from, avoid)
+      best = nil
+      Array(targets).each do |t|
+        d = dirs_to(came, t) or next
+        c = came[t] ? came[t][2] || d.size : 0
+        best = [t, d, c] if best.nil? || c < best[2]
+      end
+      best && best[0, 2]
+    end
+
+    # Dijkstra over the map with trap rooms weighted => { cell => [prev, dir, cost] }.
+    def cheapest(grid, from, avoid)
+      edges = (grid && grid[:edges]) || {}
+      came = { from => nil }
+      cost = { from => 0 }
+      open = [from]
+      until open.empty?
+        cur = open.min_by { |c| cost[c] }
+        open.delete(cur)
+        step = 1 + (cur != from && avoid.include?(cur) ? AVOID_COST : 0)
+        edges.fetch(cur, {}).each do |dir, nxt|
+          nc = cost[cur] + step
+          next if cost.key?(nxt) && cost[nxt] <= nc
+
+          cost[nxt] = nc
+          came[nxt] = [cur, dir, nc]
+          open << nxt unless open.include?(nxt)
+        end
+      end
+      came
+    end
+
+    # Reassembles a map from the game stream one line at a time. Blank lines inside the
+    # map are skipped; the first other line ends it. feed => the parsed map when one has
+    # just finished, else nil.
+    class Reader
+      def initialize
+        @buf = []
+      end
+
+      def feed(text)
+        s = text.to_s.chomp
+        return nil if s.strip.empty?
+
+        if Marsh.map_line?(s)
+          # The game sometimes prints the map twice back to back (e.g. after a moss fall).
+          # A full map has 9 cell rows; a cell row past that starts the next map.
+          if s =~ CELL_LINE && @buf.count { |l| l =~ CELL_LINE } >= 9
+            done = Marsh.parse(@buf)
+            @buf = [s]
+            return done
+          end
+          @buf << s
+          return nil
+        end
+        done = @buf.size >= 9 ? Marsh.parse(@buf) : nil
+        @buf = []
+        done
+      end
     end
   end
 
@@ -270,6 +685,15 @@ module Grinsawl
   # the status window. => { "kobold" => { unfoiled:, bronze:, silver:, gold: }, ... }
   module Summary
     module_function
+
+    # Which cooldown milestone to announce for `left` seconds remaining, given the marks
+    # already announced. The TIGHTEST milestone still >= left -- so a first (possibly late)
+    # announcement reports the real bucket (e.g. "0:10"), not the largest one ("1:30").
+    # nil when nothing applies or that milestone was already announced.
+    def cooldown_milestone(milestones, left, marks)
+      m = Array(milestones).select { |ms| ms >= left }.min
+      (m.nil? || Array(marks).include?(m)) ? nil : m
+    end
 
     def by_creature(entries)
       out = {}
@@ -640,24 +1064,41 @@ if defined?(Script)
 
   module Grinsawl
     class << self
-      attr_accessor :state, :goal, :ledger, :cooldowns
+      attr_accessor :state, :ledger, :cooldowns
+    end
+
+    # Restore the checked target set + the one starred creature. Migrates a pre-multi-target
+    # saved single goal (CharSettings['goal']) into a starred target the first time, so an
+    # existing goal carries over (idle until you hit Start). => [targets, priority].
+    def self.restore_targets
+      saved = CharSettings['targets']
+      if saved.nil?
+        g = CharSettings['goal']
+        if g.is_a?(Hash) && !g[:creature].to_s.strip.empty?
+          c = g[:creature].to_s.downcase
+          return [[c], c]
+        end
+        return [[], nil]
+      end
+      tgts = plain_array(saved) { |x| x.to_s.downcase }.reject(&:empty?).uniq
+      prio = CharSettings['priority'].to_s.downcase
+      prio = nil if prio.empty? || !tgts.include?(prio)
+      [tgts, prio]
     end
 
     def self.boot
       self.ledger    = {}                         # card-id => { creature:, foil: }
       self.cooldowns = { aversaris: 0.0, vangaris: 0.0 }
-      self.goal      = nil
-      g = CharSettings['goal'] # restore last goal (idle until you click Go)
-      self.goal = { creature: g[:creature].to_s, min: (Grinsawl::Tier.normalize(g[:min]) || :gold) } \
-        if g.is_a?(Hash) && !g[:creature].to_s.strip.empty?
+      tgts, prio = restore_targets
       self.state = {
         running: true, active: false, want: [], avoid: [], buffer: 3,
-        byproducts: 0, view: :status, last_status: nil, config_dirty: false,
+        targets: tgts, priority: prio,             # checked creatures + the one starred (nil if none)
+        view: :status, last_status: nil, config_dirty: false,
         cd_marks: { aversaris: [], vangaris: [] }, # cooldown milestones already announced
+        cd_first: { aversaris: false, vangaris: false }, # first alert of a cooldown shows the exact time left
         discarded: Queue.new,                       # cards seen thrown away (DownstreamHook -> main loop)
         organizer: nil, org_open_request: false,   # GTK organizer window + open flag
         tome_cap: (CharSettings['tome_cap'] || 2).to_i, # stack per slot: tier1 2, tier2 5, tier3 20
-        default_min: (CharSettings['default_min'] ? CharSettings['default_min'].to_s.to_sym : :gold),
         aversaris: nil, vangaris: nil,
         card_sack_id: CharSettings['card_sack_id'], card_sack_name: CharSettings['card_sack_name'],
         tome_id: CharSettings['tome_id'], tome_name: CharSettings['tome_name'],
@@ -667,11 +1108,35 @@ if defined?(Script)
         disable_spell: (CharSettings['disable_spell'] || '').to_s, # which spell to cast on the target first
         disable_enabled: (CharSettings['disable_enabled'] ? true : false), # whether to cast it at all
         pause_list: (pl = plain_array(CharSettings['pause_list']) { |x| x.to_s }).empty? ? %w[energywings spellactive] : pl,
+        keep_list: plain_array(CharSettings['keep_list']) { |x| x.to_s }, # creatures clean must never throw
         max_mobs: (CharSettings['max_mobs'] || 0).to_i, # pause if MORE than this many monsters are in the room (0 = off)
         respect_claims: (CharSettings['respect_claims'].nil? ? true : (CharSettings['respect_claims'] ? true : false)), # hold when another hunter has claimed the room (default on)
         fold_collection: (CharSettings['fold_collection'] ? true : false), # collapse the Collection list in the panel
         fold_retrieve: (CharSettings['fold_retrieve'] ? true : false),     # collapse the Retrieve list in the panel
         pause_not_standing: (CharSettings['pause_not_standing'].nil? ? true : (CharSettings['pause_not_standing'] ? true : false)), # hold when not standing (default on)
+        event_enabled: (CharSettings['event_enabled'].nil? ? true : (CharSettings['event_enabled'] ? true : false)), # auto-blitz in firmfoot marsh (default on)
+        event_engaged: false,                           # edge-trigger for the engage/disengage notice
+        # The marsh reshuffles its exits every run, so the map is PER-RUN and in memory
+        # only -- never persisted. Reset on (re)load, on re-entry after a break, or ;newrun.
+        event_rooms: {},                                # this run: room title (downcased) => game uid
+        event_edges: {},                                # this run: "fromUid" => { command => toUid } (observed)
+        inferred_edges: {},                             # this run: reverse-of-observed guesses (observed wins)
+        nav_pending: nil,                               # last movement awaiting a room-change link
+        last_uid: nil, left_event_at: nil,              # run-boundary tracking
+        rare_queue: Queue.new,                          # rare-arrival room names (DownstreamHook -> main loop)
+        seeking_rare: nil,                              # { room:, name:, since: } while you hunt an unmapped rare room
+        golded_room_noted: nil,                         # uid where we last said "only golded creatures here" (no spam)
+        target_fails: {},                               # obj id => consecutive failed capture/foil attempts
+        skip_until: {},                                 # obj id => Time to ignore that target until (after giving up)
+        room_exits: {},                                 # this run: "uid" => [canonical exit directions]
+        explore_tried: {},                              # this run: "uid" => [exits that didn't lead anywhere]
+        explore_tries: {},                              # this run: "uid|dir" => failed-attempt count (retry SMR/blocked exits)
+        exploring: false, explore_announced: false,     # auto-mapping the run before capturing
+        marsh: nil,                                     # this run's printed map: { sig:, grid:, you:, seq:, titles: { cell => room key } }
+        marsh_reader: Marsh::Reader.new,                # reassembles the map from the stream (DownstreamHook)
+        legendary: (LEGENDARY_DEFAULT | plain_array(CharSettings['legendary']) { |x| x.to_s }), # names worked first in the marsh
+        ordinary: (ORDINARY_DEFAULT | plain_array(CharSettings['ordinary']) { |x| x.to_s }), # marsh creatures known NOT legendary
+        last_link_name: nil,                            # creature of the capture/foil in flight (to learn legendaries from points)
         paused_reason: nil                              # last auto-pause reason announced (edge-triggered, no spam)
       }
     end
@@ -934,13 +1399,15 @@ if defined?(Script)
 
     # Why grinsawl should hold this tick (nil = clear to act). Edge-triggered
     # announce/clear keeps it from spamming while paused.
-    def self.pause_reason
+    def self.pause_reason(ignore_mobs: false)
       return 'not standing (combat?)' if state[:pause_not_standing] && !upright?
       return 'another hunter is here (room claimed)' if state[:respect_claims] && room_contested?
 
-      cap = state[:max_mobs].to_i
-      n = mob_count
-      return "too many monsters here (#{n} > #{cap})" if cap.positive? && n > cap
+      unless ignore_mobs # event mode grabs everything regardless of how crowded the room is
+        cap = state[:max_mobs].to_i
+        n = mob_count
+        return "too many monsters here (#{n} > #{cap})" if cap.positive? && n > cap
+      end
 
       nil
     end
@@ -972,8 +1439,6 @@ if defined?(Script)
         info = state[k]
         if info.nil?
           respond "[grinsawl] WARNING: couldn't read a Collector vissi in your #{k} arcarium."
-        elsif info[:active] == false
-          respond "[grinsawl] WARNING: your #{k} arcarium reads INERT -- prod it active before running."
         else
           respond "[grinsawl] #{k}: verb=#{info[:verb]} tier=#{info[:tier]} cooldown=#{info[:cooldown] || '?'}s"
         end
@@ -984,6 +1449,8 @@ if defined?(Script)
 
     def self.setup
       analyze_arcaria
+      # Start ON when a Collector arcarium is worn (it read at startup), OFF when not.
+      state[:active] = !(state[:aversaris].nil? && state[:vangaris].nil?) # acting still needs a card container
       respond "[grinsawl] you are dead -- I'll read your arcaria when you're back among the living." if dead?
       # Open ready (status panel) if a card holder was set in a prior session -- even if
       # it hasn't re-resolved live yet -- and only fall into Setup for a first-time user.
@@ -1007,7 +1474,8 @@ if defined?(Script)
 
     def self.start_cd(which)
       cooldowns[which] = Time.now.to_f
-      (state[:cd_marks] ||= {})[which] = [] # fresh cooldown, re-arm the milestone announcements
+      (state[:cd_marks] ||= {})[which] = []   # fresh cooldown, re-arm the milestone announcements
+      (state[:cd_first] ||= {})[which] = false # next alert gives the exact time remaining
     end
 
     def self.ready?(which)
@@ -1023,27 +1491,67 @@ if defined?(Script)
     # m:ss with leading zeroes: 90->"1:30", 60->"1:00", 30->"0:30", 10->"0:10", 3->"0:03".
     def self.fmt_cd(s) = format('%d:%02d', s.to_i / 60, s.to_i % 60)
 
-    # Quiet cooldown feedback: instead of echoing a per-tick countdown, announce a
-    # capture/foil cooldown ONLY as it passes each milestone (1:30, 1:00, :30, :10, :3).
+    # Quiet cooldown feedback. The FIRST alert for a cooldown (e.g. when a target first
+    # appears) gives the EXACT time remaining; after that it announces only as the cooldown
+    # passes each fixed checkpoint (1:30, 1:00, :30, :10, :3) below where the first alert landed.
     def self.announce_cooldowns(kinds = %i[aversaris vangaris])
       { aversaris: 'Capture', vangaris: 'Foil' }.each do |which, label|
         next unless kinds.include?(which)
         next if ready?(which)
 
         marks = (state[:cd_marks] ||= {})[which] ||= []
-        left = cd_left(which)
-        m = MILESTONES.find { |ms| left <= ms && !marks.include?(ms) }
-        next unless m
+        first = (state[:cd_first] ||= {})
+        left  = cd_left(which)
 
-        marks << m
-        respond "[grinsawl] #{label} ready in #{fmt_cd(m)}"
+        if !first[which]
+          first[which] = true
+          MILESTONES.each { |ms| marks << ms if ms >= left } # checkpoints at/above 'now' are passed
+          respond "[grinsawl] #{label} ready in #{fmt_cd(left)}" # exact remaining
+        elsif (m = Summary.cooldown_milestone(MILESTONES, left, marks))
+          marks << m
+          respond "[grinsawl] #{label} ready in #{fmt_cd(m)}"
+        end
       end
     end
 
     # Pause the configured scripts (e.g. energywings) around an activation so they
     # can't act mid-capture, then ALWAYS unpause -- on success, failure, or error.
+    # The marsh blocks spells, so energywings only spams "does not respond" there. Hold it
+    # paused for the whole run (only if it's running and not already paused by you), and
+    # let it go again when you leave.
+    EVENT_PAUSE = %w[energywings].freeze
+    def self.event_pause_hold
+      state[:event_paused] = EVENT_PAUSE.select do |n|
+        (Script.running?(n) rescue false) && !(Script.running.find { |sc| sc.name == n }&.paused? rescue false)
+      end
+      state[:event_paused].each { |n| pause_script(n) rescue nil }
+    end
+
+    def self.event_pause_release
+      Array(state[:event_paused]).each { |n| unpause_script(n) rescue nil }
+      state[:event_paused] = []
+    end
+
+    # Room descriptions are just scroll in the marsh: hide them for the run. Only if they
+    # were ON when you came in, and only grinsawl's own change is undone on the way out.
+    def self.hide_descriptions
+      flags = strip(tome_io('flag', /You may also access these settings|Flag\s+Status/i))
+      return unless flags.any? { |l| l =~ /^\s*Description\s+ON\b/i }
+
+      put 'flag description off'
+      state[:desc_hidden] = true
+    end
+
+    def self.restore_descriptions
+      return unless state[:desc_hidden]
+
+      state[:desc_hidden] = false
+      put 'flag description on'
+    end
+
     def self.with_pause
-      paused = state[:pause_list].select { |n| (Script.running?(n) rescue false) }
+      held = Array(state[:event_paused]) # event mode holds these paused for the whole run
+      paused = state[:pause_list].select { |n| (Script.running?(n) rescue false) && !held.include?(n) }
       paused.each { |n| pause_script(n) rescue nil }
       begin
         yield
@@ -1062,10 +1570,12 @@ if defined?(Script)
       grins = (sack_contents + held).select { |o| o.name.to_s =~ /grinsawl/i }.uniq(&:id)
       here_ids = grins.map { |o| o.id.to_s }
       ledger.keys.each { |id| ledger.delete(id) unless here_ids.include?(id) } # drop cards no longer loose
+      # Re-read EVERY loose card, even ids we already know: GemStone reuses object ids, so a
+      # cached entry can belong to a different card now. Prefer the loose name (no game
+      # round-trip); fall back to LOOK only when the name isn't descriptive.
       grins.each do |o|
-        next if ledger.key?(o.id.to_s)
-
-        info = look_card(o.id)
+        info = Parse.loose_card_name(o.name)
+        info = look_card(o.id) unless info && info[:creature]
         ledger[o.id.to_s] = info if info && info[:creature]
       end
       # a card now in the sack is NOT in the tome -- drop any stale tome copy
@@ -1081,33 +1591,41 @@ if defined?(Script)
       Parse.card(strip(lines))
     end
 
-    # unfoiled cards matching the goal (partial name) still in sack or hand (LOOSE).
-    def self.unfoiled_goal_ids
-      return [] unless goal
+    # How many UNFOILED copies of a creature you hold anywhere (loose + filed, qty-expanded).
+    # Feeds the planner's per-creature spares buffer so we don't over-capture one target.
+    def self.unfoiled_count(creature)
+      inventory_entries.count { |e| e[:foil].nil? && Match.goal_match?(creature, e[:creature]) }
+    end
 
+    # { target-base-name => unfoiled count held } for the checked targets (spares-buffer gate).
+    def self.unfoiled_counts_for(targets)
+      unf = inventory_entries.select { |e| e[:foil].nil? }
+      Array(targets).each_with_object({}) do |t, h|
+        h[t] = unf.count { |e| Match.goal_match?(t, e[:creature]) }
+      end
+    end
+
+    # Total unfoiled cards you hold (any creature) -- for the scan summary line.
+    def self.unfoiled_total = inventory_entries.count { |e| e[:foil].nil? }
+
+    # ---- event mode (creature-agnostic; ignores the single goal) ----
+    # Every loose (sack/hand) unfoiled card id, regardless of creature -- the event
+    # foiler needs any unfoiled copy, not just the goal's.
+    def self.loose_unfoiled_ids
       here = (sack_contents + held).map { |o| o.id.to_s }
-      ledger.select do |id, info|
-        here.include?(id) && info[:foil].nil? && Match.goal_match?(goal[:creature], info[:creature])
-      end.keys
+      ledger.select { |id, info| here.include?(id) && info[:foil].nil? }.keys
     end
 
-    # Unfoiled goal cards FILED IN THE TOME (the foiler can pull one out if no loose copy).
-    def self.tome_unfoiled_goal
-      return [] unless goal
-
-      tome_cards.select { |c| c[:foil].nil? && Match.goal_match?(goal[:creature], c[:creature]) }
+    # Creatures you already own a GOLD of (skip these in event mode).
+    def self.gold_creatures
+      inventory_entries.select { |e| e[:foil].to_s == 'gold' }.map { |e| e[:creature] }.compact.uniq
     end
 
-    # Creatures we can foil toward the goal -- loose OR filed -- so the planner picks foil
-    # even when the only unfoiled copy lives in the tome.
-    def self.unfoiled_goal_creatures
-      (unfoiled_goal_ids.map { |id| ledger[id][:creature] } +
-       tome_unfoiled_goal.map { |c| c[:creature] }).compact.uniq
+    # Creatures you hold an UNFOILED card of anywhere (loose or filed) -- event foil fodder.
+    def self.unfoiled_creatures_all
+      inventory_entries.select { |e| e[:foil].nil? }.map { |e| e[:creature] }.compact.uniq
     end
 
-    # Backlog = unfoiled goal cards anywhere (loose + filed, qty-expanded), so we do not
-    # over-capture when unfoiled copies are already filed.
-    def self.stock = unfoiled_goal_ids.size + tome_unfoiled_goal.sum { |c| [c[:qty].to_i, 1].max }
 
     # ---- tome snapshot (persisted, trusted, rescan-on-demand) ----
     def self.tome_cards = state[:tome_cards] || []
@@ -1126,8 +1644,9 @@ if defined?(Script)
       CharSettings['tome_id']        = state[:tome_id]
       CharSettings['tome_name']      = state[:tome_name]
       CharSettings['pause_list']     = state[:pause_list]
-      CharSettings['default_min']    = state[:default_min].to_s
-      CharSettings['goal']           = self.goal
+      CharSettings['keep_list']      = state[:keep_list]
+      CharSettings['targets']        = state[:targets]
+      CharSettings['priority']       = state[:priority].to_s
       CharSettings['tome_cap']       = state[:tome_cap]
       CharSettings['disable_spell']   = state[:disable_spell].to_s
       CharSettings['disable_enabled'] = state[:disable_enabled] ? true : false
@@ -1136,6 +1655,9 @@ if defined?(Script)
       CharSettings['fold_collection'] = state[:fold_collection] ? true : false
       CharSettings['fold_retrieve']   = state[:fold_retrieve] ? true : false
       CharSettings['pause_not_standing'] = state[:pause_not_standing] ? true : false
+      CharSettings['event_enabled']      = state[:event_enabled] ? true : false
+      CharSettings['legendary']          = (state[:legendary] - LEGENDARY_DEFAULT - Array(state[:guesses])) # unconfirmed guesses stay unsaved
+      CharSettings['ordinary']           = (state[:ordinary] - ORDINARY_DEFAULT)
       state[:config_dirty] = false
     rescue StandardError => e
       respond "[grinsawl] config save error: #{e.message}"
@@ -1382,7 +1904,7 @@ if defined?(Script)
       unfoiled = %w[card white unfoiled none plain].include?(first)
       creature = ((tier || unfoiled) ? parts[1..] : parts).to_a.join(' ').strip.downcase
       if creature.empty?
-        return respond('[grinsawl] usage: grinsawl retrieve [bronze|silver|gold|card] <creature>')
+        return respond('[grinsawl] usage: GRINSAWL RETRIEVE [bronze|silver|gold|card] <creature>')
       end
 
       card = Summary.pick_card(tome_cards, creature, tier: tier, unfoiled: unfoiled)
@@ -1445,54 +1967,92 @@ if defined?(Script)
       hit ? (ledger.delete(hit.first); true) : false
     end
 
-    # `grinsawl clean`: pull bronze/silver cards to your hand ONE at a time so you can THROW
+    # "white Swamp hag (you own its gold)": a white only comes out because that creature is
+    # golded, so say so -- otherwise a white in hand looks like a mistake.
+    def self.clean_card_label(pick)
+      return "#{pick[:foil]} #{cap(pick[:creature])}" if pick[:foil]
+
+      "white #{cap(pick[:creature])} (you own its gold, so the white is extra)"
+    end
+
+    # `GRINSAWL CLEAN`: pull bronze/silver cards to your hand ONE at a time so you can THROW
     # them to discard them. Command-only. Prefers a loose copy (just hands it over); falls
     # back to one filed in the tome. Re-run after each throw for the next.
     def self.run_clean
-      # already holding a bronze/silver? wait for the player to throw it before pulling more.
-      holding = held.find do |o|
-        next false unless o.name.to_s =~ /grinsawl/i
-
-        i = ledger[o.id.to_s] || look_card(o.id) || {}
-        %i[bronze silver].include?(i[:foil])
-      end
-      return respond('[grinsawl] THROW the card in your hand first, then ;grinsawl clean for the next.') if holding
-
       ensure_sack_loaded
+      golds = gold_creatures
 
-      # Scan the CARD PACK for loose bronze/silver -- LOOK at each card rather than
-      # trusting the ledger, since a relogin regenerates card ids and leaves the ledger
-      # stale (which used to make clean wrongly report "nothing to clean").
-      loose_bs = []
+      # Gather every NON-gold card as a clean candidate (white/bronze/silver): loose in the
+      # pack, filed in the tome, and any already in hand. cleanable_cards decides which to
+      # throw (whites only go for creatures you own a gold of). Hand cards go LAST so the
+      # "keep one" never preserves a card that's already out for throwing.
+      sack_cards = []
       sack_contents.select { |o| o.name.to_s =~ /grinsawl/i }.each do |o|
-        info = ledger[o.id.to_s] || look_card(o.id) || {}
-        ledger[o.id.to_s] = info if info[:creature]
-        loose_bs << { id: o.id.to_s, creature: info[:creature], foil: info[:foil] } if %i[bronze silver].include?(info[:foil])
+        # Trust the CACHE for identity (no per-card LOOK -- that made clean slow). The ledger
+        # is filled by scan; fall back to the free live-name parse. The pull below verifies
+        # the ONE card we actually grab, so a stale cache is caught there, not by 36 LOOKs.
+        info = ledger[o.id.to_s] || Parse.loose_card_name(o.name) || {}
+        ledger[o.id.to_s] = info if info[:creature] && !ledger.key?(o.id.to_s)
+        sack_cards << { src: :loose, id: o.id.to_s, creature: info[:creature], foil: info[:foil] } if info[:creature] && info[:foil] != :gold
       end
 
-      t = tome
-      tome_bs = Array(tome_cards).select { |c| %i[bronze silver].include?(c[:foil]) }
-      remaining = loose_bs.size + tome_bs.sum { |c| [c[:qty].to_i, 1].max }
-      return respond('[grinsawl] no bronze or silver cards to clean (checked your pack and tome).') if remaining.zero?
+      filed_cards = []
+      Array(tome_cards).each do |c|
+        next unless c[:creature] && c[:foil] != :gold
+
+        [c[:qty].to_i, 1].max.times { filed_cards << { src: :tome, tcard: c, creature: c[:creature], foil: c[:foil] } }
+      end
+
+      hand_cards = []
+      held.select { |o| o.name.to_s =~ /grinsawl/i }.each do |o|
+        info = Parse.loose_card_name(o.name) || ledger[o.id.to_s] || {}
+        hand_cards << { src: :held, creature: info[:creature], foil: info[:foil] } if info[:creature] && info[:foil] != :gold
+      end
+
+      cleanable = Match.cleanable_cards(sack_cards + filed_cards + hand_cards, golds, state[:keep_list])
+
+      # Already holding a card clean wants gone? wait for the throw before pulling more.
+      return respond('[grinsawl] THROW the card in your hand first, then GRINSAWL CLEAN for the next.') if cleanable.any? { |c| c[:src] == :held }
+
+      loose_bs = cleanable.select { |c| c[:src] == :loose }
+      tome_bs  = cleanable.select { |c| c[:src] == :tome }
+      remaining = loose_bs.size + tome_bs.size
+      return respond('[grinsawl] nothing to clean -- kept: one of the highest tier per creature, your keep-list, and every ungolded creature\'s white fodder. (Own a gold of it? all its other copies get cleaned.)') if remaining.zero?
 
       # Prefer a loose one already in the pack (no tome handling needed).
-      if (loose = loose_bs.first)
-        return respond('[grinsawl] free a hand first (or throw what you are holding), then ;grinsawl clean.') unless a_hand_free?
+      if (pick = loose_bs.first)
+        return respond('[grinsawl] free a hand first (or throw what you are holding), then GRINSAWL CLEAN.') unless a_hand_free?
 
-        if get_from_sack(loose[:id])
-          respond "[grinsawl] #{loose[:foil]} #{cap(loose[:creature])} in your hand -- THROW it to discard, then ;grinsawl clean for the next (~#{remaining - 1} left)."
-        else
-          respond "[grinsawl] couldn't pull the #{loose[:foil]} #{loose[:creature]} from your #{sack_label}."
+        s = sack
+        line = s ? dothistimeout("get ##{pick[:id]} from ##{s.id}", 5, /bearing the image of|You (?:get|pick up|remove)|already|What were you/i) : nil
+        unless held.any? { |o| o.id.to_s == pick[:id].to_s }
+          respond "[grinsawl] couldn't pull the #{pick[:foil] || 'white'} #{pick[:creature]} from your #{sack_label}."
+          return
         end
+        # Failsafe: verify the ONE card we grabbed against the game's removal line (always the
+        # full name -- no LOOK, no timing race). If it's a gold, the wrong tier, or a different
+        # creature, the cache was stale: put it back and ask for a rescan. NEVER throw a gold.
+        pulled = Parse.removed_card(line) || Parse.loose_card_name(held_grinsawl&.name)
+        wrong = pulled && pulled[:creature] &&
+                (pulled[:foil] == :gold ||
+                 pulled[:foil] != pick[:foil] ||
+                 (pick[:creature] && !Match.identical?(pulled[:creature], pick[:creature])))
+        if wrong
+          stow_held_grinsawl
+          respond "[grinsawl] safeguard: that grabbed a #{pulled[:foil] || 'white'} #{cap(pulled[:creature] || '?')}, not the #{pick[:foil] || 'white'} #{cap(pick[:creature])} I expected -- the card cache is stale. Put it back; run GRINSAWL SCAN, then GRINSAWL CLEAN again."
+          return
+        end
+        respond "[grinsawl] #{clean_card_label(pick)} in your hand -- THROW it to discard, then GRINSAWL CLEAN for the next (~#{remaining - 1} left)."
         return
       end
 
       # else pull one filed in the tome (retrieve_one handles hands/the tome)
-      if (tcard = tome_bs.first)
-        retrieve_one(t, tcard)
-        respond "[grinsawl] THROW it to discard, then ;grinsawl clean for the next (~#{remaining - 1} left)."
+      t = tome
+      if t && (pick = tome_bs.first)
+        retrieve_one(t, pick[:tcard])
+        respond "[grinsawl] #{clean_card_label(pick)} in your hand -- THROW it to discard, then GRINSAWL CLEAN for the next (~#{remaining - 1} left)."
       else
-        respond '[grinsawl] no loose bronze/silver to clean -- the rest may be filed (scan your tome first).'
+        respond '[grinsawl] nothing loose to clean -- the rest may be filed (scan your tome first).'
       end
     end
 
@@ -1513,7 +2073,660 @@ if defined?(Script)
     # We do NOT add GameObj.npcs, which would drag those non-hostiles back in.
     def self.present_objs
       GameObj.targets.to_a.compact.uniq(&:id)
-        .select { |o| !o.name.to_s.empty? && !corpse?(o) && Match.wanted?(o.name, state[:want], state[:avoid]) }
+        .select { |o| !o.name.to_s.empty? && !corpse?(o) && !target_skipped?(o.id) && Match.wanted?(o.name, state[:want], state[:avoid]) }
+    end
+
+    # Event mode wants EVERY hostile (ignore the want filter), minus the avoid list.
+    def self.present_objs_all
+      GameObj.targets.to_a.compact.uniq(&:id)
+        .select { |o| !o.name.to_s.empty? && !corpse?(o) && !target_skipped?(o.id) && Match.wanted?(o.name, [], state[:avoid]) }
+    end
+
+    # ---- event mode gating ----
+    def self.in_event_room?
+      XMLData.room_title.to_s =~ EVENT_ROOM_RX ? true : false
+    rescue StandardError
+      false
+    end
+
+    def self.event_active? = state[:event_enabled] && in_event_room?
+
+    def self.valid_uid?(n) = (i = n.to_i).positive? && i < 100_000_000 # a real GS uid, not the MD5 fallback
+
+    def self.room_key(title = nil)
+      (title || XMLData.room_title).to_s.gsub(/[\[\]]/, '').sub(/\s*-\s*$/, '').strip
+    rescue StandardError
+      ''
+    end
+
+    def self.in_room_title?(key) = room_key.downcase == key.to_s
+
+    # The marsh re-rolls its exits every run, so the learned map is per-run; wipe it.
+    def self.reset_run(why = nil, marsh: true)
+      state[:marsh][:titles] = {} if marsh && state[:marsh] # the layout itself is re-read from the next map
+      state[:event_rooms] = {}
+      state[:event_edges] = {}
+      state[:inferred_edges] = {}
+      state[:room_exits] = {}
+      state[:explore_tried] = {}
+      state[:explore_tries] = {}
+      state[:nav_pending] = nil
+      state[:last_uid] = nil
+      state[:seeking_rare] = nil
+      respond "[grinsawl] new run -- cleared this run's marsh map#{why ? " (#{why})" : ''}."
+    end
+
+    LONG_DIR = { 'n' => 'north', 's' => 'south', 'e' => 'east', 'w' => 'west', 'ne' => 'northeast',
+                 'nw' => 'northwest', 'se' => 'southeast', 'sw' => 'southwest', 'u' => 'up',
+                 'd' => 'down', 'o' => 'out' }.freeze
+
+    # Canonical movement command: abbreviations -> long words (the game accepts both), so
+    # edges keyed by the user's "n" and the compass's "north" don't double up. "go X" etc.
+    # pass through unchanged.
+    def self.canon_dir(c) = (s = c.to_s.strip.downcase).empty? ? s : (LONG_DIR[s] || s)
+
+    # Record an OBSERVED edge (from --cmd--> to) and INFER its reverse (to --opposite--> from)
+    # into a separate map, so manual walking pathfinds both ways at once. Observed always wins:
+    # an observed edge supersedes any inferred guess, and we never infer over an observed edge.
+    # Auto-explore reads only observed edges, so it still verifies every exit for real.
+    def self.record_edge(from, cmd, to)
+      return unless valid_uid?(from) && valid_uid?(to)
+
+      (state[:event_edges][from.to_s] ||= {})[cmd] = to
+      (state[:inferred_edges][from.to_s] || {}).delete(cmd) # observed supersedes a prior guess
+      opp = Nav.opposite_dir(cmd)
+      return unless opp && !(state[:event_edges][to.to_s] || {}).key?(opp)
+
+      (state[:inferred_edges][to.to_s] ||= {})[opp] = from
+    end
+
+    # Observed edges with inferred reverses merged in (observed winning) -- for routing AND
+    # for explore coverage, so explore trusts an inferred reverse instead of re-walking it.
+    def self.routing_edges
+      merged = {}
+      state[:inferred_edges].each { |f, m| merged[f] = m.dup }
+      state[:event_edges].each { |f, m| (merged[f] ||= {}).merge!(m) }
+      merged
+    end
+
+    # Known exits (observed + inferred) leaving one room.
+    def self.edges_at(uid) = (state[:inferred_edges][uid.to_s] || {}).merge(state[:event_edges][uid.to_s] || {})
+
+    DIR_RX = /\A(?:n|s|e|w|ne|nw|se|sw|u|d|up|down|in|out|o|north|south|east|west|northeast|northwest|southeast|southwest)\z/i.freeze
+    GO_RX  = /\A(?:go|climb|swim|wade|crawl|enter|squeeze|jump|leap|slip|slide|duck)\s+\S+/i.freeze
+
+    # Called for every client command: if it's a move and we're in the marsh, remember it
+    # so the next room-change can be linked as an edge (from_uid --command--> to_uid).
+    def self.note_move(cmd)
+      c = cmd.to_s.strip.downcase
+      return unless in_event_room? && (c =~ DIR_RX || c =~ GO_RX)
+
+      state[:nav_pending] = { from: XMLData.room_id.to_i, cmd: canon_dir(c), at: Time.now }
+    rescue StandardError
+      nil
+    end
+
+    # Learn the current room (title => uid) and the edge that led here. In-memory, per-run.
+    def self.record_event_room
+      rid = XMLData.room_id.to_i
+      return unless valid_uid?(rid)
+
+      title = room_key
+      unless title.empty?
+        key = title.downcase
+        if !state[:event_rooms].key?(key)
+          state[:event_rooms][key] = rid
+          respond "[grinsawl] learned: #{title}  [#{state[:event_rooms].size} rooms this run]"
+        else
+          state[:event_rooms][key] = rid
+        end
+      end
+
+      np = state[:nav_pending]
+      if np && valid_uid?(np[:from]) && np[:from] != rid && (Time.now - np[:at]) < 8
+        record_edge(np[:from], np[:cmd], rid)
+      end
+      state[:nav_pending] = nil
+      state[:last_uid] = rid
+    rescue StandardError
+      nil
+    end
+
+    # A rare arrived in `rname`. If we've already been to that room THIS run, backtrack to
+    # it via the learned path; otherwise pause the blitz and let the player go find it (we
+    # learn rooms as they walk, then resume + grab it on arrival).
+    def self.handle_rare(rname, goto: false)
+      return marsh_hunt(rname, goto: goto) if marsh_ready? # the printed map: exact routes, every same-named room
+
+      state[:exploring] = false # a rare PREEMPTS mapping -- otherwise explore would walk us
+                                # back out of the room before the blitz could grab it
+      key = room_key(rname).downcase
+      if in_room_title?(key)
+        state[:seeking_rare] = nil
+        return respond(">>> [grinsawl] RARE is HERE: #{rname}! <<<")
+      end
+
+      to   = state[:event_rooms][key]
+      cmds = to ? Nav.path(routing_edges, XMLData.room_id.to_i, to) : nil
+      if cmds && !cmds.empty?
+        respond ">>> [grinsawl] RARE in #{rname} -- backtracking #{cmds.size} room(s)... <<<"
+        state[:seeking_rare] = nil
+        walk_path(cmds, to)
+        if in_room_title?(key)
+          respond ">>> [grinsawl] reached #{rname} -- grabbing the rare! <<<"
+        else
+          respond "[grinsawl] couldn't auto-walk all the way to #{rname}; finish on foot."
+          state[:seeking_rare] = { room: key, name: rname, since: Time.now }
+        end
+      else
+        state[:seeking_rare] = { room: key, name: rname, since: Time.now }
+        why = to ? 'mapped but no path from here' : "not in this run's map (#{state[:event_rooms].size} rooms known)"
+        respond ">>> [grinsawl] RARE in #{rname} -- #{why}. Capturing PAUSED; go find it and I'll grab it on arrival. (key: '#{key}') <<<"
+      end
+    end
+
+    # Stand back up if knocked down (a trap can floor you mid-walk), waiting out the stand's
+    # roundtime so the next move doesn't just bounce.
+    def self.stand_if_down
+      return if upright?
+
+      waitrt? rescue nil
+      fput 'stand'
+      16.times do
+        break if upright?
+
+        sleep 0.3
+      end
+    end
+
+    # Walk a learned path. Each step waits out roundtime, stands if floored, and RETRIES a
+    # few times before giving up -- a trap can root you in several seconds of RT mid-walk.
+    # Stops only if a step truly won't move us (an inferred reverse may not be real); the
+    # caller then falls back to seek.
+    def self.walk_path(cmds, to)
+      Array(cmds).each do |cmd|
+        cur = XMLData.room_id.to_i
+        break if cur == to.to_i
+
+        moved = false
+        WALK_STEP_TRIES.times do
+          waitrt? rescue nil
+          waitcastrt? rescue nil
+          stand_if_down
+          break if (moved = XMLData.room_id.to_i != cur) # a wait may have let us arrive already
+
+          fput cmd
+          60.times do # ~9s -- generous, since roundtime was already waited out above
+            if XMLData.room_id.to_i != cur
+              moved = true
+              break
+            end
+            sleep 0.15
+          end
+          break if moved
+        end
+        break unless moved
+      end
+    end
+
+    # ---- auto-explore: map the whole run before capturing ----
+    def self.room_exits_now
+      Array(XMLData.room_exits).map { |d| canon_dir(d) }.uniq.reject(&:empty?)
+    rescue StandardError
+      []
+    end
+
+    def self.edge_count = state[:event_edges].values.sum { |m| m.size }
+
+    # One mapping action: walk an unexplored exit here, else path to a room that has one.
+    # => :more (keep going), :done (fully mapped), :stuck (nothing reachable left).
+    def self.explore_step
+      rid = XMLData.room_id.to_i
+      return :stuck unless valid_uid?(rid)
+
+      record_event_room
+      exits = room_exits_now
+      state[:room_exits][rid.to_s] = exits
+      known  = edges_at(rid).keys # trust inferred reverses too -- don't re-walk to prove them
+      failed = state[:explore_tried][rid.to_s] || []
+
+      if (dir = (exits - known - failed).first)
+        waitrt? rescue nil # don't issue the move while still in RT (it would just bounce)
+        fput dir
+        # Watch room_id directly and break the instant it changes -- the room flips even when
+        # a move-trap (SMR attack) fires or the move applies brief RT, so DON'T pad with a
+        # fixed sleep or wait roundtime out first (that was the gap after an SMR trap). Wide
+        # window so a slow SMR/maneuver move still registers before we count it a failure.
+        moved = false
+        60.times do
+          if XMLData.room_id.to_i != rid
+            moved = true
+            break
+          end
+          sleep 0.1
+        end
+        k = "#{rid}|#{dir}"
+        if moved
+          nid = XMLData.room_id.to_i
+          record_edge(rid, dir, nid) if valid_uid?(nid) # records observed + infers the reverse
+          state[:explore_tries].delete(k)
+          record_event_room
+        else
+          tries = (state[:explore_tries][k] = state[:explore_tries][k].to_i + 1)
+          if tries >= EXPLORE_RETRIES
+            (state[:explore_tried][rid.to_s] ||= []) << dir # blocked / failed-maneuver / dead exit
+            respond "[grinsawl] explore: '#{dir}' from here won't open after #{tries} tries (blocker or a maneuver check) -- skipping."
+          end
+        end
+        return :more
+      end
+
+      re = routing_edges # frontier + the route to it both use observed + inferred edges
+      target = Nav.frontier(re, state[:room_exits], state[:explore_tried], rid)
+      return :done unless target
+
+      cmds = Nav.path(re, rid, target)
+      return :stuck unless cmds && !cmds.empty?
+
+      walk_path(cmds, target)
+      :more
+    end
+
+    # Drive exploration on the main loop. Yields (breaks) for rare alerts and stops on
+    # leaving the marsh, death, completion, or GRINSAWL EXPLORE STOP.
+    def self.run_explore
+      return unless state[:exploring]
+
+      unless in_event_room?
+        respond '[grinsawl] explore: not in the marsh; stopping.'
+        state[:exploring] = false
+        return
+      end
+      unless state[:explore_announced]
+        respond(marsh_ready? ? '>>> [grinsawl] SWEEPING -- visiting every room, capturing as I go. (GRINSAWL EXPLORE STOP to halt) <<<' :
+                               '>>> [grinsawl] EXPLORING -- mapping the marsh before capturing. (GRINSAWL EXPLORE STOP to halt) <<<')
+        state[:explore_announced] = true
+      end
+
+      guard = 0
+      state[:explore_fails] = 0
+      while state[:exploring] && in_event_room? && !dead? && state[:seeking_rare].nil?
+        break if state[:rare_queue] && !state[:rare_queue].empty? # a rare preempts mapping
+
+        if (guard += 1) > 400
+          respond '[grinsawl] explore: hit the move cap; stopping.'
+          state[:exploring] = false
+          break
+        end
+
+        mapped = marsh_ready?
+        case (mapped ? marsh_explore_step : explore_step)
+        when :done
+          respond(mapped ? "[grinsawl] sweep complete: #{marsh_summary}." :
+                           "[grinsawl] mapping complete: #{state[:event_rooms].size} rooms, #{edge_count} paths. Back to capturing.")
+          state[:exploring] = false
+        when :stuck
+          respond(mapped ? "[grinsawl] explore: a step keeps failing here (#{marsh_summary}). Move a room and re-run GRINSAWL EXPLORE." :
+                           "[grinsawl] explore: can't reach the remaining exits from here (mapped #{state[:event_rooms].size} rooms). Walk a bit and re-run GRINSAWL EXPLORE.")
+          state[:exploring] = false
+        end
+        render_window # the sweep holds the main loop for the whole run; keep the panel live
+        sleep 0.2
+      end
+      state[:explore_announced] = false unless state[:exploring]
+    end
+
+    # ---- marsh map (the game prints it after every move; see Marsh) ----
+    # Called from the DownstreamHook for every server line. Only touches in-memory state.
+    def self.marsh_feed(line)
+      line.to_s.split("\n").each do |raw|
+        text = raw.gsub(/<[^>]*>/, '').gsub('&gt;', '>').gsub('&lt;', '<').gsub('&amp;', '&')
+        if (g = state[:marsh_reader].feed(text))
+          m = state[:marsh]
+          if m.nil? || m[:sig] != g[:sig] # first map seen, or a new run re-rolled the paths
+            m = state[:marsh] = { sig: g[:sig], titles: {}, seq: 0, fresh: true, lap: [] }
+          end
+          m[:grid] = g
+          m[:prev] = m[:you] if m[:you] && m[:you] != g[:you]
+          m[:you] = g[:you]
+          m[:await_title] = g[:you]
+          m[:at] = Time.now
+          m[:seq] += 1
+        end
+        m = state[:marsh]
+        if m && m[:prev] && text =~ /\AMoving too quickly, you/ # a trap fired leaving m[:prev] (the map is already redrawn)
+          (m[:hazards] ||= []) << m[:prev] unless Array(m[:hazards]).include?(m[:prev])
+        end
+        if m && m[:await_title] && (t = Marsh.title_of(text)) # the room name follows its map
+          m[:titles][m[:await_title]] = room_key(t).downcase
+          m[:await_title] = nil
+        end
+      end
+    end
+
+    def self.marsh = state[:marsh]
+
+    HAZARD_RX = /slippery moss|formation of large mushrooms|field of blossoming flowers/i
+    def self.marsh_hazards = marsh ? (marsh[:hazards] ||= []) : []
+
+    # Remember this run's trap rooms (seen on arrival) so routes avoid walking out of them.
+    def self.note_hazard_here
+      return unless marsh_ready?
+
+      seen = (GameObj.loot.to_a + GameObj.room_desc.to_a).any? { |o| o.name.to_s =~ HAZARD_RX }
+      marsh_hazards << marsh_here if seen && !marsh_hazards.include?(marsh_here)
+    rescue StandardError
+      nil
+    end
+    def self.marsh_ready? = in_event_room? && marsh && marsh[:grid] && marsh[:you] ? true : false
+    def self.marsh_here = marsh && marsh[:you]
+    def self.marsh_titles = (marsh && marsh[:titles]) || {}
+
+    # Make sure the room we're standing in has its name recorded (the name line normally
+    # does it via the hook; this covers a missed one once the room has settled).
+    def self.marsh_settle
+      return unless marsh_ready?
+
+      15.times do
+        break if marsh_titles[marsh_here]
+
+        sleep 0.1
+      end
+      key = room_key.downcase
+      marsh_titles[marsh_here] ||= key if !key.empty? && (Time.now.to_f - marsh[:at].to_f) > 0.5
+      note_hazard_here
+    end
+
+    # Rooms of this run we haven't been in yet, nearest-first candidates for mapping or
+    # for finding a rare whose room we don't know.
+    def self.marsh_unvisited
+      Marsh.reachable(marsh[:grid], marsh_here) - marsh_titles.keys - [marsh_here]
+    end
+
+    # One step. Waits out roundtime, stands if a trap floored us, retries if a trap
+    # stopped the move. Counts as moved only when the game prints the map with us in a
+    # new room, so every next step is planned from where we REALLY are.
+    def self.marsh_move(dir)
+      from = marsh_here
+      WALK_STEP_TRIES.times do
+        return false if dead? || !in_event_room?
+
+        waitrt? rescue nil
+        waitcastrt? rescue nil
+        stand_if_down
+        return true if marsh_here != from
+
+        seq = marsh[:seq]
+        fput dir
+        60.times do # ~9s
+          return true if marsh_here != from
+          break if marsh[:seq] != seq # map re-drawn in the same room: a trap stopped us
+
+          sleep 0.15
+        end
+      end
+      marsh_here != from
+    end
+
+    def self.legendary?(name) = state[:legendary].any? { |l| Match.identical?(l, name) }
+    def self.ordinary?(name)  = Array(state[:ordinary]).any? { |l| Match.identical?(l, name) }
+
+    # From the hook (memory only): a payout tells us a creature's tier. 500+ (600 with the
+    # Collector bonus) is a legendary; anything less is ordinary. Corrects a wrong guess.
+    def self.learn_tier(name, points)
+      n = Match.normalize(name.to_s)
+      return if n.empty?
+
+      if points >= 500
+        state[:ordinary].delete_if { |l| Match.identical?(l, n) }
+        if Array(state[:guesses]).delete(n) # a guess, now confirmed: save it
+          state[:config_dirty] = true
+          return respond("[grinsawl] confirmed: #{n} is a legendary (#{points} points).")
+        end
+        return if legendary?(n)
+
+        state[:legendary] << n
+        state[:config_dirty] = true
+        respond "[grinsawl] #{n} is a legendary (#{points} points); it goes first from now on."
+      else
+        if legendary?(n) && LEGENDARY_DEFAULT.none? { |l| Match.identical?(l, n) } # a wrong guess
+          state[:legendary].delete_if { |l| Match.identical?(l, n) }
+          Array(state[:guesses]).delete(n)
+          state[:config_dirty] = true
+        end
+        unless ordinary?(n)
+          state[:ordinary] << n
+          state[:config_dirty] = true
+        end
+      end
+    end
+
+    def self.legendary_here
+      GameObj.targets.to_a.find { |o| !corpse?(o) && legendary?(Match.normalize(o.name)) }
+    rescue StandardError
+      nil
+    end
+
+    # In the room a legendary was just announced in: a creature we've never seen pay out is
+    # most likely it. Promote it so the planner catches it first; the payout confirms.
+    def self.unknown_here
+      o = GameObj.targets.to_a.find do |t|
+        n = Match.normalize(t.name)
+        !corpse?(t) && !n.empty? && !legendary?(n) && !ordinary?(n)
+      end
+      return nil unless o
+
+      state[:legendary] << Match.normalize(o.name)
+      (state[:guesses] ||= []) << Match.normalize(o.name)
+      o
+    rescue StandardError
+      nil
+    end
+
+    # Chase a rare alert using the printed map. Every room sharing the alert's name is a
+    # candidate (there are several Bogs a run); check the nearest known ones first, then
+    # search rooms we haven't seen. Each step is re-planned, and any room we pass through
+    # gets its name learned. goto: just get to a room with that name, no rare needed.
+    def self.marsh_hunt(rname, goto: false)
+      key = room_key(rname).downcase
+      checked = []
+      deadline = Time.now + RARE_HUNT_SECS
+      respond(goto ? "[grinsawl] heading for #{rname}..." : ">>> [grinsawl] RARE in #{rname} -- on my way. <<<")
+      loop do
+        return if dead? || !in_event_room?
+        return respond("[grinsawl] gave up looking for #{rname} (#{RARE_HUNT_SECS / 60} min).") if Time.now > deadline
+        return unless state[:rare_queue].empty? # a newer alert wins
+
+        render_window # keep the panel live while chasing
+        marsh_settle
+        here = marsh_here
+        if marsh_titles[here] == key && !checked.include?(here)
+          checked << here
+          return respond("[grinsawl] reached #{rname}.") if goto
+
+          if (o = legendary_here)
+            state[:golded_room_noted] = nil
+            run_note(:rares, Match.normalize(o.name))
+            return respond(">>> [grinsawl] found the rare: #{cap(Match.normalize(o.name))}! <<<")
+          end
+          if (o = unknown_here) # never seen it pay out: probably a legendary I don't know yet
+            state[:golded_room_noted] = nil
+            return respond(">>> [grinsawl] #{cap(Match.normalize(o.name))} is new to me -- probably the legendary; catching it first. <<<")
+          end
+          seen = GameObj.targets.to_a.map { |x| Match.normalize(x.name) }.reject(&:empty?)
+          respond "[grinsawl] no legendary in this #{rname}#{seen.empty? ? '' : " (here: #{seen.join(', ')})"}; checking the next."
+        end
+        known = marsh_titles.select { |c, t| t == key && !checked.include?(c) }.keys
+        pick = Marsh.nearest(marsh[:grid], here, known.empty? ? marsh_unvisited : known, avoid: marsh_hazards)
+        unless pick
+          return respond("[grinsawl] checked every #{rname} I can reach; no legendary I recognize. " \
+                         "If it has a new name, it is in one of those rooms.")
+        end
+        dirs = pick[1]
+        next if dirs.empty?
+        return respond("[grinsawl] got stuck heading for #{rname}; finish on foot.") unless marsh_move(dirs.first)
+      end
+    end
+
+    # One sweep action: work what's here (capture/foil, cooldowns are zeroed in the
+    # marsh), else step toward the nearest room we haven't named yet.
+    # => :more, :done, :stuck
+    def self.marsh_explore_step
+      marsh_settle
+      return :more if state[:event_enabled] && configured? && event_tick(only_if_work: true)
+
+      lap = (marsh[:lap] ||= [])
+      lap << marsh_here unless lap.include?(marsh_here)
+      todo = Marsh.reachable(marsh[:grid], marsh_here) - lap
+      todo -= marsh_hazards if marsh[:laps].to_i.positive? # later laps skip trap rooms (already seen once)
+      if todo.empty? && state[:sweep_loop] # creatures keep wandering in: go round again
+        lap.replace([marsh_here])
+        marsh[:laps] = marsh[:laps].to_i + 1
+        run_note(:laps)
+        respond "[grinsawl] lap done (#{marsh_summary}); going round again."
+        todo = Marsh.reachable(marsh[:grid], marsh_here) - lap - marsh_hazards
+      end
+      pick = Marsh.nearest(marsh[:grid], marsh_here, todo, avoid: marsh_hazards)
+      return :done unless pick
+      return :more if pick[1].empty?
+
+      if marsh_move(pick[1].first)
+        state[:explore_fails] = 0
+        :more
+      else
+        (state[:explore_fails] = state[:explore_fails].to_i + 1) >= EXPLORE_RETRIES ? :stuck : :more
+      end
+    end
+
+    def self.marsh_summary
+      return 'no marsh map read yet' unless marsh && marsh[:grid]
+
+      total = marsh_here ? Marsh.reachable(marsh[:grid], marsh_here).size : marsh[:grid][:cells].size
+      "#{marsh_titles.size} of #{total} rooms named this run"
+    end
+
+    # ---- run summary ----
+    # Tallied while you're in the marsh (the hook feeds points/traps/damage; the
+    # executors feed captures/foils), printed once the prize box has been dealt with.
+    TRAP_RX = {
+      'moss'      => /Moving too quickly, you slip on some slippery moss/,
+      'mushrooms' => /Moving too quickly, you disturb a formation of large mushrooms/,
+      'flowers'   => /Moving too quickly, you upset a field of blossoming flowers/,
+      'tripwire'  => /your foot disturbs a thin tripwire/,
+      'spiked log' => /a spiked log comes flying/,
+      'insect nest' => /your foot disturbs a previously unseen nest/
+    }.freeze
+
+    def self.run_start
+      state[:run] = { started: Time.now, points: 0, damage: 0, laps: 0, alerts: 0,
+                      captures: [], foils: [], acted: [], rares: [], prizes: [], traps: Hash.new(0) }
+    end
+
+    def self.run_note(kind, val = nil)
+      r = state[:run] or return
+      val.nil? ? r[kind] += 1 : r[kind] << val
+    end
+
+    # Called from the DownstreamHook with tag-free text. Memory only.
+    def self.run_feed(plain)
+      r = state[:run] or return
+      if (m = plain.match(/(?:another|is) ([\d,]+) points/)) && plain =~ /Collector vissi|on the board|added it to your total/
+        r[:points] += m[1].delete(',').to_i
+      end
+      if plain =~ /\A\*\*\* A legendary Nyessem creature just arrived/ && plain != r[:last_alert] # the game prints each alert twice
+        r[:alerts] += 1
+        r[:last_alert] = plain
+      end
+      TRAP_RX.each { |k, rx| r[:traps][k] += 1 if plain =~ rx }
+      r[:damage] += $1.to_i if plain =~ /\A\s*\.\.\.\s+(\d+) points? of damage!/
+    end
+
+    def self.tally(list)
+      list.tally.map { |n, c| c > 1 ? "#{cap(n)} x#{c}" : cap(n) }.join(', ')
+    end
+
+    def self.run_summary
+      r = state[:run] or return
+      state[:run] = nil
+      mins = ((Time.now - r[:started]) / 60.0).round
+      foils = r[:foils].map { |f| f.split('|', 2) }
+      by_tier = ->(t) { foils.select { |_, ft| ft == t }.map(&:first) }
+      golds = by_tier.call('gold')
+      # Legendaries: count CREATURES (by game id), not actions -- capturing then foiling the
+      # same one is still one legendary. Tier is judged now, so ones learned mid-run count.
+      legends = r[:acted].map { |a| a.split('|', 2) }.uniq(&:first).map(&:last).select { |n| legendary?(n) }
+      rows = []
+      rows << ['Points', "#{r[:points].to_s.reverse.scan(/\d{1,3}/).join(',').reverse} in #{mins} min"]
+      rows << ['Captured', r[:captures].size.to_s]
+      rows << ['Bronze', by_tier.call('bronze').size.to_s]
+      rows << ['Silver', by_tier.call('silver').size.to_s]
+      rows << ['Gold', golds.empty? ? '0' : "#{golds.size} -- #{tally(golds)}"]
+      verdict = if r[:alerts].zero? then ''
+                elsif legends.size >= r[:alerts] then ' -- got them all'
+                else " -- #{r[:alerts] - legends.size} got away"
+                end
+      rows << ['Legendaries', "#{r[:alerts]} announced, #{legends.size} caught#{verdict}"]
+      rows << ['', tally(legends)] unless legends.empty?
+      rows << ['Rooms', "#{marsh_summary}#{r[:laps].positive? ? ", #{r[:laps]} full lap#{r[:laps] == 1 ? '' : 's'}" : ''}"]
+      w = rows.map { |k, _| k.size }.max
+      bar = '+' + ('-' * 60) + '+'
+      lines = [bar, '|' + ' Firmfoot Marsh -- run summary'.ljust(60) + '|', bar]
+      rows.each { |k, v| lines << (k.empty? ? " #{' ' * w}   #{v}" : " #{k.ljust(w)} : #{v}") }
+      lines << bar
+      respond lines.join("\n")
+    end
+
+    # ---- end of a marsh run ----
+    # Ejected from the arena: the reward box is in your hand or on the ground. Open it and
+    # put its vissi in your card container, then toss the empty box.
+    def self.collect_reward_box
+      return if dead?
+
+      box_rx = /aged ivory box/i
+      box = nil
+      20.times do # the reward lands a beat after the ejection text
+        box = held.find { |o| o.name.to_s =~ box_rx } || GameObj.loot.to_a.find { |o| o.name.to_s =~ box_rx }
+        break if box
+
+        sleep 0.25
+      end
+      return unless box
+
+      waitrt? rescue nil
+      unless held.any? { |o| o.id.to_s == box.id.to_s }
+        return respond('[grinsawl] reward box is on the ground; no free hand to pick it up.') unless free_hand!
+
+        dothistimeout("get ##{box.id}", 5, /You (?:pick up|get|remove)|can't|What were you/i)
+      end
+      tome_io("open ##{box.id}", /You open|already open|can't|don't/i)
+      tome_io("look in ##{box.id}", /In the|There (?:is|are)|nothing in|empty/i)
+      20.times { break if GameObj.containers[box.id].is_a?(Array); sleep 0.05 }
+      vissi = (GameObj.containers[box.id] || []).compact.select { |o| o.name.to_s =~ /vissi\b/i }
+      stored = []
+      vissi.each do |v|
+        break unless free_hand!
+
+        dothistimeout("get ##{v.id} from ##{box.id}", 5, /You (?:remove|get)|free hand|can't|What were you/i)
+        next unless held.any? { |o| o.id.to_s == v.id.to_s }
+
+        stow_to_sack(v.id)
+        stored << v.name.to_s.sub(/\A(?:an?|the)\s+/i, '')
+      end
+      respond "[grinsawl] reward box: put #{stored.join(', ')} in your #{sack_label}." unless stored.empty?
+      stored.each { |v| run_note(:prizes, v) }
+      toss_if_empty(box)
+    end
+
+    # Toss the reward box, but only once a fresh look shows nothing left inside. Some
+    # items ask you to TOSS again within 30 seconds to confirm; answer that once.
+    def self.toss_if_empty(box)
+      return unless held.any? { |o| o.id.to_s == box.id.to_s }
+
+      look = strip(tome_io("look in ##{box.id}", /In the|There (?:is|are)|nothing in|empty/i))
+      return unless look.any? { |l| l =~ /nothing in|is empty|There is nothing/i } # anything left -> keep it
+
+      res = strip(tome_io("toss ##{box.id}", /toss|throw|sure|again|can't|What were you/i))
+      tome_io("toss ##{box.id}", /toss|throw|can't|What were you/i) if res.any? { |l| l =~ /again within|are you sure/i }
     end
 
     # ---- executors ----
@@ -1522,12 +2735,14 @@ if defined?(Script)
     # and NO-TARGET phrasings so an interrupted attempt ends in ~1s instead of waiting the
     # full timeout. NO_FIRE means the activation never went off -- do NOT spend a cooldown.
     WARN_SECS = 2 # heads-up before grinsawl issues a capture/foil, so you can weave your own hunting
+    MAX_TRIES = 2           # attempts on one target before giving up (1 try + 1 retry)
+    TARGET_SKIP_SECONDS = 30 # after giving up, ignore that target instance this long (no retry loop)
     # The activation never actually went off (no target, can't act, or bounced off
     # roundtime) -- so do NOT spend a cooldown; the next tick can simply retry. (A nil
     # result, i.e. await_link saw no success/break at all, is handled the same way.)
-    NO_FIRE_RX = /need to specify a target|activate your Collector vissi|you can't|cannot|no longer (?:here|alive)|isn't here|not a valid|What were you|wait \d+ sec|still (?:recovering|stunned)|not (?:yet )?recovered/i
-    CAPTURE_END_RX = /solidifies into a radiant white grinsawl bearing the image of|failed card capture|the (?:magical )?link (?:fades|expires)|tether (?:becomes impossible|untwines)|too much distance between you|radiance fades into nothingness|need to specify a target|Collector vissi|you can't|cannot|no longer here|isn't here|What were you/i
-    FOIL_END_RX = /your card now bears a luxuriant (?:bronze|silver|gold) foil|identical creature|tether (?:becomes impossible|untwines)|too much distance between you|leaving your grinsawl unharmed|need to specify a target|Collector vissi|you can't|cannot|no longer here|isn't here|What were you/i
+    NO_FIRE_RX = /need to specify a target|activate your Collector vissi|you can't|cannot|no longer (?:here|alive)|isn't here|not a valid|What were you|wait \d+ sec|still (?:recovering|stunned)|not (?:yet )?recovered|already dead/i
+    CAPTURE_END_RX = /solidifies into a radiant white grinsawl bearing the image of|failed card capture|the (?:magical )?link (?:fades|expires)|tether (?:becomes impossible|untwines|dissolves)|too much distance between you|radiance fades into nothingness|anchor is lost|grasping empty air|need to specify a target|Collector vissi|you can't|cannot|no longer here|isn't here|already dead|What were you/i
+    FOIL_END_RX = /your card now bears a luxuriant (?:bronze|silver|gold) foil|identical creature|tether (?:becomes impossible|untwines|dissolves)|too much distance between you|leaving your grinsawl unharmed|anchor is lost|grasping empty air|need to specify a target|Collector vissi|you can't|cannot|no longer here|isn't here|already dead|What were you/i
 
     # A RESISTED capture/foil turns into a multi-round "battle of wills" that can
     # run well past one roundtime. These lines mean the contest is STILL GOING --
@@ -1567,6 +2782,7 @@ if defined?(Script)
     # the creature's id so single-target commands can aim (e.g. `cast 901 at {target}`).
     def self.disable_target(obj)
       return unless state[:disable_enabled]
+      return if in_event_room? # the marsh blocks spells ("no need for spells of war"); casting only costs time
 
       spell = state[:disable_spell].to_s.strip
       return if spell.empty? || obj.nil? || corpse?(obj)
@@ -1574,7 +2790,61 @@ if defined?(Script)
       cmd = spell =~ /\A\d+\z/ ? "incant #{spell}" : spell.gsub('{target}', "##{obj.id}")
       with_pause do
         dothistimeout(cmd,
-                      8, /Cast Roundtime|you gesture|you recite|Warding (?:failed|is)|fully resists|takes? root|is (?:rooted|held|ensnared|entangled)|cannot move|lack (?:the|sufficient)|don't have (?:enough|the)|insufficient|isn't here|no longer (?:here|alive)|not a valid|incant what|cast at what|What were you/i)
+                      8, /Cast Roundtime|you gesture|you recite|Warding (?:failed|is)|fully resists|takes? root|is (?:rooted|held|ensnared|entangled)|cannot move|lack (?:the|sufficient)|no need for spells of war|don't have (?:enough|the)|insufficient|isn't here|no longer (?:here|alive)|not a valid|incant what|cast at what|What were you/i)
+      end
+    end
+
+    # After a failed/abandoned attempt, return any grinsawl left in hand to the card pack
+    # so cards don't pile up in your hand across rapid blitz attempts.
+    def self.stow_held_grinsawl
+      g = held_grinsawl
+      stow_to_sack(g.id) if g
+    end
+
+    # Is this creature STILL a live target right now? (It may have died/fled during the
+    # heads-up, the disabling cast, or while we pulled a card.) Checked immediately before
+    # every activation so we never fire at a target that's already gone.
+    def self.target_valid?(obj)
+      return false if obj.nil? || corpse?(obj)
+
+      GameObj.targets.to_a.any? { |t| t.id.to_s == obj.id.to_s }
+    rescue StandardError
+      false
+    end
+
+    # Are we ignoring this target instance right now (we gave up on it recently)?
+    def self.target_skipped?(id)
+      t = state[:skip_until][id.to_s]
+      return false unless t
+      return true if Time.now < t
+
+      state[:skip_until].delete(id.to_s)
+      false
+    end
+
+    # Count a failed attempt on `obj`; after MAX_TRIES, stop retrying and skip it a while.
+    # => :retry (try once more soon) or :skip (giving up for now).
+    def self.note_target_fail(obj)
+      id = obj.id.to_s
+      n = (state[:target_fails][id] = state[:target_fails][id].to_i + 1)
+      return :retry if n < MAX_TRIES
+
+      state[:target_fails].delete(id)
+      state[:skip_until][id] = Time.now + TARGET_SKIP_SECONDS
+      :skip
+    end
+
+    def self.clear_target_fail(obj)
+      state[:target_fails].delete(obj.id.to_s) if obj
+    end
+
+    # Report a failed attempt with the bounded-retry decision baked in.
+    def self.fail_note(obj, what)
+      name = cap(Match.normalize(obj.name))
+      if note_target_fail(obj) == :skip
+        respond "[grinsawl] #{what}; giving up on #{name} for #{TARGET_SKIP_SECONDS}s."
+      else
+        respond "[grinsawl] #{what}; one more try shortly."
       end
     end
 
@@ -1587,31 +2857,42 @@ if defined?(Script)
         respond '[grinsawl] capture skipped: no free hand (keeping your held items).'
         return
       end
+      unless target_valid?(obj) # gone during the heads-up / disable / hand-free? don't fire at nothing
+        respond "[grinsawl] #{cap(Match.normalize(obj.name))} is no longer here; skipping capture."
+        return
+      end
+      state[:last_link_name] = Match.normalize(obj.name)
       result = with_pause do
         await_link("#{cap_verb} my aversaris arcarium at ##{obj.id}", CAPTURE_END_RX)
       end
       if result.nil? || result.to_s =~ NO_FIRE_RX
-        respond '[grinsawl] capture did not go off (roundtime or no target); will retry.'
-        return # activation never fired -- do not spend the cooldown, so the next tick retries
+        fail_note(obj, 'capture did not go off (roundtime or no target)')
+        return # activation never fired -- do not spend the cooldown
       end
       start_cd(:aversaris)
       res = Parse.capture_result(result)
       if res.is_a?(Hash)
+        clear_target_fail(obj)
         g = held_grinsawl
         if g
           ledger[g.id.to_s] = { creature: res[:creature], foil: nil }
           stow_to_sack(g.id)
         end
-        respond "[grinsawl] captured #{res[:creature]} (stock now #{stock})"
+        run_note(:captures, res[:creature])
+        run_note(:acted, "#{obj.id}|#{Match.normalize(obj.name)}") # one entry per creature, for counting legendaries
+        respond("[grinsawl] captured #{res[:creature]} (#{unfoiled_count(res[:creature])} unfoiled now)")
       else
-        respond "[grinsawl] capture of #{Match.normalize(obj.name)} did not take (link broke or resisted)."
+        fail_note(obj, "capture of #{Match.normalize(obj.name)} did not take (link broke or resisted)")
+        stow_held_grinsawl # never leave a stray card in hand
       end
     end
 
     # Put an unfoiled card of `cname` into hand to foil: prefer a LOOSE copy (sack/hand),
     # else pull one out of the TOME. Returns the held card's id, or nil if none anywhere.
+    # Searches ALL unfoiled cards (not just the goal's) so event mode can foil anything;
+    # in normal mode cname is the goal creature, so the result is unchanged.
     def self.bring_unfoiled_to_hand(cname)
-      loose = unfoiled_goal_ids.find { |cid| Match.identical?(ledger[cid][:creature], cname) }
+      loose = loose_unfoiled_ids.find { |cid| Match.identical?(ledger[cid][:creature], cname) }
       if loose
         return loose if held.any? { |o| o.id.to_s == loose } # already in hand
 
@@ -1620,9 +2901,11 @@ if defined?(Script)
       end
       # fall back to an unfoiled copy filed in the tome (retrieve_one frees a hand itself)
       t = tome
-      tcard = t && tome_unfoiled_goal.find { |c| Match.identical?(c[:creature], cname) }
-      if tcard && retrieve_one(t, tcard)
-        g = held_grinsawl
+      tcard = t && tome_cards.find { |c| c[:foil].nil? && Match.identical?(c[:creature], cname) }
+      if tcard
+        retrieve_one(t, tcard) # returns nothing useful; the card in hand is the proof
+        g = nil
+        15.times { g = held_grinsawl; break if g; sleep 0.1 } # GameObj hand updates async
         return g.id.to_s if g
       end
       nil
@@ -1639,53 +2922,146 @@ if defined?(Script)
         respond "[grinsawl] no unfoiled #{cname} card available to foil (loose or filed)."
         return
       end
+      # Object ids get reused, so a ledger entry can point to a different card now. Verify
+      # what we ACTUALLY pulled before tapping; if it's foiled or the wrong creature, correct
+      # the cache from its real name, put it back, and bail (next tick recaptures instead).
+      hc = held.find { |o| o.id.to_s == id.to_s }
+      if (ident = Parse.loose_card_name(hc&.name)) && ident[:creature] &&
+         (ident[:foil] || !Match.identical?(ident[:creature], cname))
+        ledger[id.to_s] = { creature: ident[:creature], foil: ident[:foil] }
+        respond "[grinsawl] stale card (pulled #{ident[:foil] || 'white'} #{cap(ident[:creature])}, wanted unfoiled #{cap(cname)}); fixed the cache, will recapture."
+        stow_held_grinsawl
+        return
+      end
+      unless target_valid?(obj) # gone during the heads-up / disable / card pull? put the card back
+        respond "[grinsawl] #{cap(cname)} is no longer here; putting the card away."
+        stow_held_grinsawl
+        return
+      end
+      state[:last_link_name] = Match.normalize(obj.name)
       result = with_pause do
         await_link("#{foil_verb} my vangaris arcarium at ##{obj.id}", FOIL_END_RX)
       end
       if result.nil? || result.to_s =~ NO_FIRE_RX
-        respond '[grinsawl] foil did not go off (roundtime or no target); will retry.'
-        return # activation never fired -- do not spend the cooldown, so the next tick retries
+        fail_note(obj, 'foil did not go off (roundtime or no target)')
+        stow_held_grinsawl # never leave the unfoiled card in hand
+        return # activation never fired -- do not spend the cooldown
       end
       start_cd(:vangaris)
       res = Parse.foil_result(result)
       if res.is_a?(Hash)
+        clear_target_fail(obj)
         tier = res[:tier]
         ledger[id] = { creature: cname, foil: tier }
-        if Grinsawl::Tier.meets?(tier, goal[:min])
-          respond ">>>> GRINSAWL GOAL: #{tier.to_s.upcase} #{cname} acquired! <<<<"
-          state[:active] = false
+        # Always aiming for gold: landing gold finishes THIS creature (it becomes DONE and is
+        # skipped), but grinsawl stays active and keeps working your other targets. Anything
+        # below gold is just progress up the ladder, not a stopping point.
+        run_note(:foils, "#{cname}|#{tier}")
+        run_note(:acted, "#{obj.id}|#{cname}")
+        if tier == :gold
+          respond ">>>> [grinsawl] GOLD #{cap(cname)} acquired! <<<<"
         else
-          state[:byproducts] += 1
-          respond "[grinsawl] foiled #{cname} -> #{tier} (byproduct; goal is #{goal[:min]}+)"
+          respond "[grinsawl] foiled #{cap(cname)} -> #{tier} (progress toward gold)"
         end
         g = held_grinsawl
         stow_to_sack(g.id) if g
       elsif res == :mismatch
-        respond '[grinsawl] foil rejected: that was not an identical creature.'
-      elsif res == :broke
-        respond '[grinsawl] foil link broke (target moved); cooldown spent.'
+        respond "[grinsawl] foil rejected: #{cap(cname)} was not an identical creature."
+        note_target_fail(obj) # don't keep re-trying a mismatch
+        stow_held_grinsawl
       else
-        respond "[grinsawl] foil inconclusive."
+        fail_note(obj, res == :broke ? 'foil link broke (target moved); cooldown spent' : 'foil inconclusive')
+        stow_held_grinsawl
       end
     end
 
     # ---- command interface ----
+    # Launch arg / `grinsawl <creature>` / `grinsawl goal <creature>`: check the creature,
+    # star it (make it your priority), and start. Additive -- any other checked creatures
+    # stay checked. Tolerates a leading tier word from the old syntax ("gold rat") since we
+    # always aim gold now.
     def self.set_goal(args)
-      parts = args.to_s.split
-      min = Grinsawl::Tier.normalize(parts[0])
-      creature = parts[1..].to_a.join(' ').strip.downcase
-      if min.nil? || creature.empty?
-        respond '[grinsawl] usage: grinsawl <bronze|silver|gold> <creature>'
+      creature = args.to_s.strip.downcase
+      parts = creature.split
+      creature = parts[1..].join(' ') if parts.length > 1 && Grinsawl::Tier.normalize(parts[0])
+      if creature.empty?
+        respond '[grinsawl] usage: grinsawl <creature>   (targets it, stars it, and starts)'
         return false
       end
-      self.goal = { creature: creature, min: min }
-      state[:default_min] = min
-      state[:config_dirty] = true
-      state[:byproducts] = 0
+      add_target(creature, star: true)
       state[:active] = configured?
-      respond(configured? ? "[grinsawl] goal: a #{min}+ #{creature} card. Working the current room." \
-                          : "[grinsawl] goal: a #{min}+ #{creature} card. Set a card sack (Setup) to start.")
+      respond(configured? ? "[grinsawl] targeting #{cap(creature)} (priority). Working the current room." \
+                          : "[grinsawl] targeting #{cap(creature)} (priority). Set a card container (Setup) to start.")
       true
+    end
+
+    # ---- target set + priority (X = target, * = priority; only one starred) ----
+    def self.add_target(creature, star: false)
+      c = creature.to_s.strip.downcase
+      return if c.empty?
+
+      state[:targets] = Array(state[:targets]) | [c] # union: de-dupe, keep order
+      state[:priority] = c if star
+      state[:config_dirty] = true
+    end
+
+    def self.remove_target(creature)
+      c = creature.to_s.strip.downcase
+      state[:targets] = Array(state[:targets]) - [c]
+      state[:priority] = nil if state[:priority] == c
+      state[:config_dirty] = true
+    end
+
+    def self.toggle_target(creature)
+      c = creature.to_s.strip.downcase
+      return respond('[grinsawl] usage: GRINSAWL TARGET <creature>') if c.empty?
+
+      if Array(state[:targets]).include?(c)
+        remove_target(c)
+        respond "[grinsawl] no longer targeting #{cap(c)}."
+      else
+        add_target(c)
+        state[:active] = true if configured?
+        respond "[grinsawl] targeting #{cap(c)}#{configured? ? '' : ' (set a card container in Setup to start)'}."
+      end
+    end
+
+    def self.set_priority(creature)
+      c = creature.to_s.strip.downcase
+      if c.empty? || %w[none clear off].include?(c)
+        state[:priority] = nil
+        state[:config_dirty] = true
+        return respond('[grinsawl] priority cleared (no starred creature).')
+      end
+      add_target(c, star: true) # starring also checks it
+      state[:active] = true if configured?
+      respond "[grinsawl] priority -> #{cap(c)} (starred; gets first dibs)."
+    end
+
+    def self.clear_targets
+      state[:targets]  = []
+      state[:priority] = nil
+      state[:active]   = false
+      state[:config_dirty] = true
+      respond '[grinsawl] targets cleared.'
+    end
+
+    def self.print_targets
+      t = Array(state[:targets])
+      return respond('[grinsawl] no targets checked. GRINSAWL TARGET <creature> to add one.') if t.empty?
+
+      respond "[grinsawl] targeting: #{t.map { |c| "#{cap(c)}#{c == state[:priority] ? '*' : ''}" }.join(', ')}   (* = priority)"
+    end
+
+    # Compact one-liner for the always-visible header: the priority (or, if none starred, the
+    # first) target followed by "+ N others". The full list is in `GRINSAWL TARGETS`.
+    def self.targeting_summary
+      tgts = Array(state[:targets])
+      return '(none)' if tgts.empty?
+
+      lead   = (state[:priority] && tgts.include?(state[:priority])) ? state[:priority] : tgts.first
+      others = tgts.size - 1
+      "#{cap(lead)}#{lead == state[:priority] ? '*' : ''}#{others.positive? ? " + #{others} other#{'s' unless others == 1}" : ''}"
     end
 
     def self.handle_command(sub)
@@ -1696,28 +3072,13 @@ if defined?(Script)
         state[:view] = (rest.to_s.strip.downcase == 'setup' ? :setup : :status)
         (state[:view] == :setup ? render_text_setup : render_text_status) if text_fe?
       when 'goal'  then set_goal(rest)
-      when 'target'
-        cre = rest.to_s.strip.downcase
-        if cre.empty?
-          respond '[grinsawl] usage: grinsawl target <creature>'
-        else
-          self.goal ||= { creature: cre, min: state[:default_min] }
-          goal[:creature] = cre
-          goal[:min] ||= state[:default_min]
-          state[:active] = true if configured?
-          state[:config_dirty] = true # remember the goal across sessions
-          respond "[grinsawl] target: #{goal[:min]} #{cre}#{configured? ? '' : ' (set a card sack in Setup to start)'}"
-        end
-      when 'min'
-        m = Grinsawl::Tier.normalize(rest)
-        if m
-          state[:default_min] = m
-          state[:config_dirty] = true
-          goal[:min] = m if goal
-          respond(m == :cap ? '[grinsawl] capture only (no foiling).' : "[grinsawl] foil goal -> #{m}")
-        else
-          respond '[grinsawl] usage: grinsawl min <cap|bronze|silver|gold>'
-        end
+      when 'target' then toggle_target(rest)
+      when 'untarget', 'drop'
+        rest.to_s.strip.empty? ? respond('[grinsawl] usage: GRINSAWL UNTARGET <creature>')
+                               : (remove_target(rest); respond("[grinsawl] no longer targeting #{cap(rest.to_s.strip.downcase)}."))
+      when 'priority', 'star', 'prio' then set_priority(rest)
+      when 'unstar' then set_priority('none')
+      when 'targets' then print_targets
       when 'tometier', 'tier'
         if rest.to_s.strip.empty?
           state[:detect_tier_request] = true # game I/O -> run on the main loop
@@ -1748,7 +3109,7 @@ if defined?(Script)
           state[:config_dirty] = true
           respond "[grinsawl] spares target -> #{state[:buffer]} (keep this many unfoiled spares before pausing captures)."
         else
-          respond "[grinsawl] spares: keep #{state[:buffer]} unfoiled in stock. Set with ;grinsawl spares <n>."
+          respond "[grinsawl] spares: keep #{state[:buffer]} unfoiled in stock. Set with grinsawl spares <n>."
         end
       when 'set', 'vars', 'config', 'settings'
         # One discoverable entry point for every setting. With no args it prints the
@@ -1760,30 +3121,32 @@ if defined?(Script)
 
         route = { 'container' => 'setsack', 'sack' => 'setsack', 'pack' => 'setsack',
                   'book' => 'settome', 'tome' => 'settome', 'ledger' => 'settome',
-                  'floor' => 'min', 'min' => 'min',
+                  'target' => 'target', 'priority' => 'priority', 'star' => 'priority',
                   'spares' => 'spares', 'buffer' => 'spares',
                   'spell' => 'spell', 'disable' => 'spell',
                   'maxmobs' => 'maxmobs', 'mobs' => 'maxmobs',
                   'stack' => 'tomecap', 'cap' => 'tomecap', 'tomecap' => 'tomecap',
                   'tier' => 'tometier', 'tometier' => 'tometier',
                   'standpause' => 'standpause', 'standing' => 'standpause',
-                  'claims' => 'claims', 'claim' => 'claims' }[key]
+                  'claims' => 'claims', 'claim' => 'claims',
+                  'event' => 'event', 'blitz' => 'event',
+                  'keep' => 'keep', 'unkeep' => 'unkeep' }[key]
         if route
           handle_command("#{route} #{val}".strip)
         else
-          respond "[grinsawl] unknown setting '#{key}'. Type ;grinsawl set for the list."
+          respond "[grinsawl] unknown setting '#{key}'. Type GRINSAWL SET for the list."
         end
       when 'maxmobs', 'maxmob', 'mobs'
         arg = rest.to_s.strip.downcase
         if arg.empty?
           m = state[:max_mobs].to_i
-          respond "[grinsawl] max monsters: #{m.positive? ? "pause when more than #{m} in the room" : 'off'}. Set with grinsawl maxmobs <n> (0 = off)."
+          respond "[grinsawl] max monsters: #{m.positive? ? "pause when more than #{m} in the room" : 'off'}. Set with GRINSAWL MAXMOBS <n> (0 = off)."
         elsif arg =~ /\A\d+\z/ || %w[off none].include?(arg)
           state[:max_mobs] = arg =~ /\A\d+\z/ ? arg.to_i : 0
           state[:config_dirty] = true
           respond state[:max_mobs].positive? ? "[grinsawl] will pause when more than #{state[:max_mobs]} monster(s) are in the room." : '[grinsawl] max-monsters pause OFF.'
         else
-          respond '[grinsawl] usage: grinsawl maxmobs <n>  (0 or off to disable)'
+          respond '[grinsawl] usage: GRINSAWL MAXMOBS <n>  (0 or off to disable)'
         end
       when 'claims', 'claim'
         case rest.to_s.strip.downcase
@@ -1812,7 +3175,58 @@ if defined?(Script)
                        end
           state[:config_dirty] = true
         else
-          respond '[grinsawl] usage: grinsawl fold collection|retrieve'
+          respond '[grinsawl] usage: GRINSAWL FOLD COLLECTION|retrieve'
+        end
+      when 'rooms', 'map'
+        if rest.to_s.strip.downcase == 'clear'
+          reset_run
+        elsif marsh && marsh[:grid]
+          counts = marsh_titles.values.tally.sort_by { |t, n| [-n, t] }
+          respond "[grinsawl] #{marsh_summary}#{counts.empty? ? '.' : ':'}"
+          counts.each { |t, n| respond "[grinsawl]   #{t}#{n > 1 ? " x#{n}" : ''}" }
+        elsif state[:event_rooms].empty?
+          respond '[grinsawl] no rooms learned yet this run. Walk the marsh (pause ~2s per room) and they record automatically.'
+        else
+          edges = state[:event_edges].values.sum { |m| m.size }
+          respond "[grinsawl] this run: #{state[:event_rooms].size} room(s), #{edges} path(s) learned#{state[:seeking_rare] ? " | seeking: #{state[:seeking_rare][:name]}" : ''}:"
+          state[:event_rooms].sort.each { |t, id| respond "[grinsawl]   #{t} -> #{id}" }
+        end
+      when 'newrun'
+        reset_run
+      when 'explore', 'scout'
+        case rest.to_s.strip.downcase
+        when 'stop', 'off', 'cancel'
+          state[:exploring] = state[:sweep_loop] = false
+          respond '[grinsawl] explore: stopping.'
+        else
+          if !in_event_room?
+            respond '[grinsawl] explore only works in the marsh (a firmfoot marsh room).'
+          else
+            state[:exploring] = true
+            respond '[grinsawl] explore: sweeping the marsh -- every room, capturing as I go.'
+          end
+        end
+      when 'goto'
+        r = rest.to_s.strip
+        if r.empty?
+          respond '[grinsawl] usage: GRINSAWL GOTO <room name>'
+        else
+          state[:rare_queue] << { room: r, goto: true } # navigate on the main loop (game I/O off the client thread)
+        end
+      when 'event', 'blitz'
+        case rest.to_s.strip.downcase
+        when 'on', 'yes', 'true'
+          state[:event_enabled] = true
+          state[:config_dirty] = true
+          respond "[grinsawl] event mode ON -- auto-engages in firmfoot marsh rooms#{event_active? ? ' (ACTIVE now)' : ''}."
+        when 'off', 'no', 'false'
+          state[:event_enabled] = false
+          state[:config_dirty] = true
+          respond '[grinsawl] event mode OFF.'
+        when ''
+          respond "[grinsawl] event mode: #{state[:event_enabled] ? 'ON' : 'OFF'} (auto-engages in firmfoot marsh)#{event_active? ? ', ACTIVE now' : ''}. Toggle: GRINSAWL EVENT ON|OFF."
+        else
+          respond '[grinsawl] usage: GRINSAWL EVENT ON|OFF'
         end
       when 'standpause'
         state[:pause_not_standing] = case rest.to_s.strip.downcase
@@ -1827,10 +3241,10 @@ if defined?(Script)
         case raw.downcase
         when ''
           have = state[:disable_spell].to_s.empty? ? '(unset)' : state[:disable_spell]
-          respond "[grinsawl] disabling spell: #{have}, currently #{state[:disable_enabled] ? 'ON' : 'OFF'}. Set with grinsawl spell <number>; toggle with grinsawl spell on|off."
+          respond "[grinsawl] disabling spell: #{have}, currently #{state[:disable_enabled] ? 'ON' : 'OFF'}. Set with GRINSAWL SPELL <number>; toggle with GRINSAWL SPELL ON|OFF."
         when 'on'
           if state[:disable_spell].to_s.empty?
-            respond '[grinsawl] set a spell first: grinsawl spell <number>'
+            respond '[grinsawl] set a spell first: GRINSAWL SPELL <number>'
           else
             state[:disable_enabled] = true
             state[:config_dirty] = true
@@ -1844,12 +3258,15 @@ if defined?(Script)
           state[:disable_spell] = raw # preserve case in case it's a command, not just a number
           state[:disable_enabled] = true
           state[:config_dirty] = true
-          respond "[grinsawl] disabling spell -> #{raw} (ON; cast at the target before capture/foil). grinsawl spell off to disable."
+          respond "[grinsawl] disabling spell -> #{raw} (ON; cast at the target before capture/foil). GRINSAWL SPELL OFF to disable."
         end
       when 'go', 'start', 'resume'
-        if !configured? then respond '[grinsawl] set a card container first (grinsawl view setup).'
-        elsif goal.nil?  then respond '[grinsawl] pick a target first.'
-        else state[:active] = true; respond "[grinsawl] Watching for #{cap(goal[:creature])}..." end
+        if !configured? then respond '[grinsawl] set a card container first (GRINSAWL VIEW SETUP).'
+        elsif Array(state[:targets]).empty? then respond '[grinsawl] check at least one target first (GRINSAWL TARGET <creature>).'
+        else
+          state[:active] = true
+          respond "[grinsawl] watching for #{Array(state[:targets]).map { |c| cap(c) }.join(', ')}..."
+        end
       when 'setsack', 'settome'
         role = cmd.downcase == 'setsack' ? 'card_sack' : 'tome'
         label = role == 'card_sack' ? 'card container' : 'card book'
@@ -1900,9 +3317,38 @@ if defined?(Script)
       when 'clean'
         state[:clean_request] = true
         respond '[grinsawl] clean queued...'
+      when 'keep', 'unkeep'
+        arg = rest.to_s.strip
+        n = Match.normalize(arg)
+        list = -> { state[:keep_list].empty? ? '(none)' : state[:keep_list].join(', ') }
+        if n.empty?
+          respond "[grinsawl] keep-list (never cleaned): #{list.call}"
+          respond '[grinsawl] (clean already keeps one of each creature\'s highest tier; the keep-list protects a creature entirely.) Remove: GRINSAWL UNKEEP <text> | GRINSAWL UNKEEP all'
+        elsif cmd.downcase == 'unkeep'
+          if %w[all * clear].include?(arg.downcase)
+            state[:keep_list] = []
+            state[:config_dirty] = true
+            respond '[grinsawl] keep-list cleared.'
+          else
+            # forgiving removal: exact, or any entry that overlaps what you typed (so a typo
+            # is easy to undo -- and GRINSAWL KEEP shows the exact entries to copy).
+            removed = state[:keep_list].select { |k| k == n || k.include?(n) || n.include?(k) }
+            if removed.empty?
+              respond "[grinsawl] nothing in the keep-list matches '#{n}'. Current: #{list.call}"
+            else
+              state[:keep_list] -= removed
+              state[:config_dirty] = true
+              respond "[grinsawl] removed #{removed.join(', ')}. Keep-list: #{list.call}"
+            end
+          end
+        else
+          state[:keep_list] << n unless state[:keep_list].include?(n)
+          state[:config_dirty] = true
+          respond "[grinsawl] keeping '#{n}' -- clean will never throw its cards. List: #{list.call}"
+        end
       when 'retrieve', 'get', 'pull'
         if rest.to_s.strip.empty?
-          respond '[grinsawl] usage: grinsawl retrieve [bronze|silver|gold|card] <creature>'
+          respond '[grinsawl] usage: GRINSAWL RETRIEVE [bronze|silver|gold|card] <creature>'
         else
           state[:retrieve_request] = rest.to_s.strip
           respond "[grinsawl] retrieve queued: #{rest.strip}"
@@ -1915,72 +3361,71 @@ if defined?(Script)
         sc = sack_contents
         respond "[grinsawl] sack LIVE contents: #{sc.size} item(s), #{sc.count { |o| o.name.to_s =~ /grinsawl/i }} grinsawl(s); GameObj.containers loaded? #{!card_sack.nil? && GameObj.containers[card_sack.id].is_a?(Array)}"
       when 'stop'  then state[:active] = false; respond '[grinsawl] stopped (idle).'
-      when 'clear' then self.goal = nil; state[:active] = false; state[:byproducts] = 0; state[:config_dirty] = true; respond '[grinsawl] goal cleared.'
-      else respond "[grinsawl] unknown sub-command '#{cmd}'. try: grinsawl status"
+      when 'clear' then clear_targets
+      else respond "[grinsawl] unknown sub-command '#{cmd}'. try: GRINSAWL STATUS"
       end
     end
 
     def self.print_status
-      if goal
-        odds = state[:vangaris] && state[:vangaris][:tier]
-        respond "[grinsawl] goal: #{goal[:min]}#{goal[:min] == :cap ? '' : '+'} #{goal[:creature]} | stock #{stock}/#{state[:buffer]} | bad foils #{state[:byproducts]} | vissi tier #{odds || '?'}"
+      t = Array(state[:targets])
+      odds = state[:vangaris] && state[:vangaris][:tier]
+      if t.empty?
+        respond '[grinsawl] no targets checked. GRINSAWL TARGET <creature> (aims for gold).'
       else
-        respond '[grinsawl] no goal set. ;grinsawl <bronze|silver|gold> <creature>'
+        respond "[grinsawl] targeting (-> gold): #{targeting_summary} | Vissi: tier #{odds || '?'}"
       end
       respond "[grinsawl] cooldowns: capture #{cd_left(:aversaris)}s, foil #{cd_left(:vangaris)}s | verbs cap=#{cap_verb} foil=#{foil_verb} | #{state[:active] ? 'ACTIVE' : 'idle'}"
       respond "[grinsawl] want: #{state[:want].join(', ')} | avoid: #{state[:avoid].join(', ')} | sack: #{state[:sack_name]}"
     end
 
     # ---- text panel for non-dialog front-ends (Wizard/Avalon) ----------------
-    # The same information the dialog panel shows, printed on demand. Each clickable
-    # becomes the command you type; ** marks the active foil floor. Reuses the panel's
-    # data sources so the two views can't drift apart.
+    # The same information the dialog panel shows, printed on demand. Each clickable becomes
+    # the command you type; [x] = targeted, (*) = priority. Reuses the panel's data sources
+    # so the two views can't drift apart.
     def self.render_text_status
       respond "[grinsawl] ===== Grinsawl #{VERSION} (text mode) ====="
-      if goal
-        g = goal[:min] == :cap ? 'CAP-ONLY' : goal[:min].to_s.upcase
-        respond "[grinsawl] Goal: #{g} #{cap(goal[:creature])}   [#{state[:active] ? 'ACTIVE' : 'paused'}]   (;grinsawl go | stop)"
+      t = Array(state[:targets])
+      if t.empty?
+        respond '[grinsawl] Targeting: (none) -- check a creature below (GRINSAWL TARGET <name>)'
       else
-        respond '[grinsawl] Goal: (none) -- pick a target below, or ;grinsawl <bronze|silver|gold> <creature>'
+        respond "[grinsawl] Targeting (-> gold): #{targeting_summary}   [#{state[:active] ? 'ACTIVE' : 'paused'}]   (GRINSAWL GO | STOP)"
       end
-      respond "[grinsawl] Spares #{stock}/#{state[:buffer]} | Bad foils #{state[:byproducts]} | vissi Tier #{(state[:vangaris] || {})[:tier] || '?'}"
-      respond "[grinsawl] Capture: #{ready?(:aversaris) ? 'ready' : "#{cd_left(:aversaris)}s"} | Foil: #{ready?(:vangaris) ? 'ready' : "#{cd_left(:vangaris)}s"}"
-      sel   = (goal ? goal[:min] : state[:default_min])
-      floor = [[:cap, 'cap'], [:bronze, 'bronze'], [:silver, 'silver'], [:gold, 'gold']].map { |t, n| t == sel ? "**#{n}**" : n }.join(' ')
-      respond "[grinsawl] Foil floor: #{floor}   (;grinsawl min <cap|bronze|silver|gold>)"
-      respond '[grinsawl] Targets (;grinsawl target <name>):'
+      respond "[grinsawl] vissi Tier #{(state[:vangaris] || {})[:tier] || '?'}   Capture: #{ready?(:aversaris) ? 'ready' : "#{cd_left(:aversaris)}s"} | Foil: #{ready?(:vangaris) ? 'ready' : "#{cd_left(:vangaris)}s"}"
+      respond '[grinsawl] Targets  ([x]=target: GRINSAWL TARGET <name>   (*)=priority: GRINSAWL PRIORITY <name>):'
       cands = target_candidates
       if cands.empty?
         respond '[grinsawl]   (no creatures here or tracked)'
       else
         cands.each do |c|
+          box  = t.include?(c[:creature]) ? '[x]' : '[ ]'
+          star = state[:priority] == c[:creature] ? '(*)' : '( )'
           tag  = Summary.foil_tag(c[:counts])
           name = "#{cap(c[:creature])}#{tag.empty? ? '' : " #{tag}"}#{c[:done] ? ' DONE' : ''}"
-          respond "[grinsawl]   #{name.ljust(30)} ;grinsawl target #{c[:creature]}"
+          respond "[grinsawl]   #{box} #{star} #{name.ljust(24)} GRINSAWL TARGET #{c[:creature]}"
         end
       end
-      respond '[grinsawl] Actions: ;grinsawl go | stop | store | store all | organize | rescan'
+      respond '[grinsawl] Actions: GRINSAWL GO | STOP | STORE | STORE ALL | ORGANIZE | RESCAN'
       entries = inventory_entries
       totals  = Hash.new(0)
       entries.each { |e| totals[e[:foil] || :unfoiled] += 1 }
       ctag = Summary.foil_tag(totals)
-      respond "[grinsawl] Collection#{ctag.empty? ? '' : " #{ctag}"}:   (;grinsawl fold collection to hide)"
+      respond "[grinsawl] Collection#{ctag.empty? ? '' : " #{ctag}"}:   (GRINSAWL FOLD COLLECTION to hide)"
       unless state[:fold_collection]
         tr = Summary.by_creature(entries)
         if tr.empty?
-          respond '[grinsawl]   (nothing tracked -- capture some, or ;grinsawl rescan)'
+          respond '[grinsawl]   (nothing tracked -- capture some, or GRINSAWL RESCAN)'
         else
           tr.sort_by { |c, _| c }.each { |c, h| respond "[grinsawl]   #{cap(c)} #{Summary.foil_tag(h)}".rstrip }
         end
       end
       groups = Summary.group_tome(tome_cards)
       unless groups.empty?
-        respond '[grinsawl] Retrieve (;grinsawl retrieve <tier> <name>):'
+        respond '[grinsawl] Retrieve (GRINSAWL RETRIEVE <tier> <name>):'
         unless state[:fold_retrieve]
           groups.each do |gp|
             tierword = gp[:foil] ? gp[:foil].to_s : 'card'
             tag      = Summary.foil_tag((gp[:foil] || :unfoiled) => gp[:qty])
-            respond "[grinsawl]   #{"#{cap(gp[:creature])} #{tag}".ljust(28)} ;grinsawl retrieve #{tierword} #{gp[:creature]}"
+            respond "[grinsawl]   #{"#{cap(gp[:creature])} #{tag}".ljust(28)} GRINSAWL RETRIEVE #{tierword} #{gp[:creature]}"
           end
         end
       end
@@ -1989,62 +3434,74 @@ if defined?(Script)
 
     def self.render_text_setup
       respond "[grinsawl] ===== Grinsawl Setup #{VERSION} (text mode) ====="
-      respond "[grinsawl] Card container: #{state[:card_sack_name] || '(unset)'}   (;grinsawl set container <noun|hand|none>)"
-      respond "[grinsawl] Card book: #{state[:tome_name] || '(unset)'}   (;grinsawl set book <noun|hand|none>)"
-      respond "[grinsawl] #{state[:tome_scanned_at] ? "Scanned: #{tome_cards.size} card(s) on file." : 'Not scanned yet (filed cards uncounted).'}   (;grinsawl rescan)"
-      respond "[grinsawl] Tome stack per slot: #{state[:tome_cap]}   (;grinsawl tometier to auto-detect)"
+      respond "[grinsawl] Card container: #{state[:card_sack_name] || '(unset)'}   (GRINSAWL SET CONTAINER <noun|hand|none>)"
+      respond "[grinsawl] Card book: #{state[:tome_name] || '(unset)'}   (GRINSAWL SET BOOK <noun|hand|none>)"
+      respond "[grinsawl] #{state[:tome_scanned_at] ? "Scanned: #{tome_cards.size} card(s) on file." : 'Not scanned yet (filed cards uncounted).'}   (GRINSAWL RESCAN)"
+      respond "[grinsawl] Tome stack per slot: #{state[:tome_cap]}   (grinsawl tometier to auto-detect)"
       sp = state[:disable_spell].to_s.empty? ? '(unset)' : state[:disable_spell]
-      respond "[grinsawl] Disabling spell: #{sp} [#{state[:disable_enabled] ? 'ON' : 'OFF'}]   (;grinsawl spell <number> | ;grinsawl spell on|off)"
+      respond "[grinsawl] Disabling spell: #{sp} [#{state[:disable_enabled] ? 'ON' : 'OFF'}]   (GRINSAWL SPELL <number> | GRINSAWL SPELL ON|OFF)"
       mm = state[:max_mobs].to_i
-      respond "[grinsawl] Pause when monsters exceed: #{mm.zero? ? 'off' : mm}   (;grinsawl maxmobs <n>, 0 = off)"
-      respond "[grinsawl] Auto-pause when not standing: #{state[:pause_not_standing] ? 'ON' : 'OFF'}   (;grinsawl standpause)"
+      respond "[grinsawl] Pause when monsters exceed: #{mm.zero? ? 'off' : mm}   (GRINSAWL MAXMOBS <n>, 0 = off)"
+      respond "[grinsawl] Auto-pause when not standing: #{state[:pause_not_standing] ? 'ON' : 'OFF'}   (GRINSAWL STANDPAUSE)"
       pl = state[:pause_list].empty? ? '(none)' : state[:pause_list].join(', ')
-      respond "[grinsawl] Scripts paused during capture/foil: #{pl}   (;grinsawl pause <name> | ;grinsawl unpause <name>)"
-      respond '[grinsawl] Full settings list: ;grinsawl set   |   Back to status: ;grinsawl status'
+      respond "[grinsawl] Scripts paused during capture/foil: #{pl}   (GRINSAWL PAUSE <name> | GRINSAWL UNPAUSE <name>)"
+      respond '[grinsawl] Full settings list: GRINSAWL SET   |   Back to status: GRINSAWL STATUS'
       nil
     end
 
     # A compact, front-end-agnostic list of every setting + how to change it (driven by
-    # ;grinsawl set / settings with no args). The ;grinsawl set <key> <value> setter
+    # GRINSAWL SET / settings with no args). The GRINSAWL SET <key> <value> setter
     # routes to the existing handlers, so this list and the real commands stay in sync.
     def self.print_settings
-      respond '[grinsawl] Settings -- change with: ;grinsawl set <key> <value>'
+      respond '[grinsawl] Settings -- change with: GRINSAWL SET <key> <value>'
       respond "[grinsawl]   container  = #{state[:card_sack_name] || '(unset)'}   ( <noun> | hand | none )"
       respond "[grinsawl]   book       = #{state[:tome_name] || '(unset)'}   ( <noun> | hand | none )"
-      respond "[grinsawl]   floor      = #{goal ? goal[:min] : state[:default_min]}   ( cap | bronze | silver | gold )"
-      respond "[grinsawl]   spares     = #{state[:buffer]}   ( <n> unfoiled to keep in stock )"
+      tg = Array(state[:targets])
+      respond "[grinsawl]   targets    = #{tg.empty? ? '(none)' : tg.map { |c| "#{cap(c)}#{c == state[:priority] ? '*' : ''}" }.join(', ')}   ( GRINSAWL TARGET <c> | GRINSAWL PRIORITY <c>; * = priority, aims for gold )"
+      respond "[grinsawl]   spares     = #{state[:buffer]}   ( <n> unfoiled to keep per targeted creature )"
       sp = state[:disable_spell].to_s.empty? ? '(unset)' : state[:disable_spell]
       respond "[grinsawl]   spell      = #{sp} [#{state[:disable_enabled] ? 'ON' : 'OFF'}]   ( <number> | on | off )"
       respond "[grinsawl]   maxmobs    = #{state[:max_mobs].to_i.zero? ? 'off' : state[:max_mobs]}   ( <n>, 0 = off )"
       respond "[grinsawl]   stack      = #{state[:tome_cap]}   ( <n> cards per slot )"
       respond "[grinsawl]   standpause = #{state[:pause_not_standing] ? 'ON' : 'OFF'}   ( on | off )"
       respond "[grinsawl]   claims     = #{state[:respect_claims] ? 'ON' : 'OFF'}   ( on | off )"
-      respond '[grinsawl]   Also: ;grinsawl pause <name> / unpause <name> for scripts to hold during capture.'
+      respond "[grinsawl]   event      = #{state[:event_enabled] ? 'ON' : 'OFF'}#{event_active? ? ' (ACTIVE)' : ''}   ( on | off; auto-blitz in firmfoot marsh )"
+      respond "[grinsawl]   keep       = #{state[:keep_list].empty? ? '(none)' : state[:keep_list].join(', ')}   ( GRINSAWL KEEP <creature> -- clean never throws these )"
+      respond '[grinsawl]   Also: GRINSAWL PAUSE <name> / GRINSAWL UNPAUSE <name> for scripts to hold during capture.'
       nil
     end
 
     # ---- in-game status window (dynamic dialog, like esslevel -- no GTK) ----
     def self.window_id = 'Grinsawl'
 
-    # True on front-ends without dialog support (Wizard, Avalon): they get on-demand
-    # text instead of the panel, and the dialog XML is suppressed so it can't garble.
-    def self.text_fe? = TEXT_FES.include?($frontend.to_s.strip.downcase)
+    # True on front-ends without dialog support (Wizard, Avalon, Genie, Profanity): they get
+    # on-demand text instead of the panel, and the dialog XML is suppressed so it can't garble.
+    def self.text_fe?
+      return !Frontend.supports_room_window? if defined?(Frontend) && Frontend.respond_to?(:supports_room_window?)
+
+      TEXT_FES.include?($frontend.to_s.strip.downcase)
+    end
+
+    # Panel XML goes out with _respond, never puts: _respond reaches the attached front-end
+    # AND every detachable client (Saga, Profanity), while a bare puts is plain Kernel#puts
+    # into Lich's own stdout, which no front-end ever reads.
+    def self.push_xml(xml) = _respond(xml)
 
     def self.open_window
       if text_fe?
         respond "[grinsawl] #{$frontend} front-end: no dialog panel here -- it runs as text."
-        respond '[grinsawl] Type ;grinsawl for status, ;grinsawl view setup for setup.'
+        respond '[grinsawl] Type GRINSAWL for status, GRINSAWL VIEW SETUP for setup.'
         return
       end
-      puts("<closeDialog id='#{window_id}'/><openDialog type='dynamic' id='#{window_id}' " \
-           "title='Grinsawl' target='#{window_id}' scroll='manual' location='main' justify='3' " \
-           "height='340' resident='true'><dialogData id='#{window_id}'></dialogData></openDialog>")
+      push_xml("<closeDialog id='#{window_id}'/><openDialog type='dynamic' id='#{window_id}' " \
+               "title='Grinsawl' target='#{window_id}' scroll='manual' location='main' justify='3' " \
+               "height='340' resident='true'><dialogData id='#{window_id}'></dialogData></openDialog>")
     end
 
     def self.close_window
       return if text_fe?
 
-      puts("<closeDialog id='#{window_id}'/>")
+      push_xml("<closeDialog id='#{window_id}'/>")
     end
 
     def self.sanitize(v)
@@ -2067,48 +3524,48 @@ if defined?(Script)
       lbl = ->(t, l = 0) { els << { kind: :label, text: t, left: l, top: row * 18 } }
       lnk = ->(t, c, l)  { els << { kind: :link,  text: t, cmd: c, left: l, top: row * 18 } }
 
-      lbl.call("Grinsawl #{VERSION}"); lnk.call('[Setup]', 'grinsawl view setup', 250); row += 1
-      gtxt = goal ? "Goal: #{goal[:min] == :cap ? 'CAP-ONLY' : goal[:min].to_s.upcase} #{cap(goal[:creature])}" : 'Goal: (pick a target below)'
-      lbl.call(gtxt); row += 1 # goal on its own line so long names never push the button off-screen
-      btn = state[:active] ? '[Stop]' : '[Start]' # Stop just pauses (keeps the goal); centered below the goal
-      lnk.call(btn, state[:active] ? 'grinsawl stop' : 'grinsawl go', [(300 - (btn.length * 6)) / 2, 0].max); row += 1
-      lbl.call("Spares #{stock}/#{state[:buffer]}    Bad foils #{state[:byproducts]}    vissi Tier #{(state[:vangaris] || {})[:tier] || '?'}"); row += 1
-      lbl.call("Capture: #{ready?(:aversaris) ? 'ready' : "#{cd_left(:aversaris)}s"}     Foil: #{ready?(:vangaris) ? 'ready' : "#{cd_left(:vangaris)}s"}"); row += 1
-      lbl.call('Foil:') # foil floor; "Cap only" = capture, never foil. ** marks the selection.
-      sel = (goal ? goal[:min] : state[:default_min])
-      fx = 36
-      [[:cap, 'Cap only'], [:bronze, 'Bronze'], [:silver, 'Silver'], [:gold, 'Gold']].each do |t, name|
-        txt = (t == sel ? "**#{name}**" : name)
-        lnk.call(txt, "grinsawl min #{t}", fx)
-        fx += (txt.length * 6) + 8 # chain tightly so all four fit on one line
-      end
-      row += 1
-      lbl.call('Target (click to set):'); row += 1
+      lbl.call("Grinsawl #{VERSION}"); lnk.call('[Setup]', 'GRINSAWL VIEW SETUP', 250); row += 1
+      tgts = Array(state[:targets])
+      gtxt = tgts.empty? ? 'Targeting: (check creatures below)' : "Targeting: #{targeting_summary}"
+      lbl.call(gtxt); row += 1 # priority + "N others" so long lists never push the button off-screen
+      btn = state[:active] ? '[Stop]' : '[Start]' # Stop just pauses (keeps your targets); centered below
+      lnk.call(btn, state[:active] ? 'GRINSAWL STOP' : 'GRINSAWL GO', [(300 - (btn.length * 6)) / 2, 0].max); row += 1
+      lbl.call("Capture: #{ready?(:aversaris) ? 'ready' : "#{cd_left(:aversaris)}s"}  Foil: #{ready?(:vangaris) ? 'ready' : "#{cd_left(:vangaris)}s"}  vissi T#{(state[:vangaris] || {})[:tier] || '?'}"); row += 1
+      lbl.call('[x] = target (*) = priority'); row += 1
       cands = target_candidates.first(8)
       if cands.empty?
-        lbl.call(' (no creatures here or tracked)'); row += 1
+        lbl.call('(no creatures here or tracked)'); row += 1
       else
+        # Boxes are the left margin now (flush-left, no name indent). The panel font renders
+        # [ ] / ( ) wider than a naive 6 px/char guess, so these column widths (28 for the
+        # box, 28 for the star) are the tightest that don't clip or overlap the links.
         cands.each do |c|
-          # "DONE" = you already own a gold of this one, so no need to capture it.
-          label = " #{cap(c[:creature])} #{Summary.foil_tag(c[:counts])}#{c[:done] ? '  DONE' : ''}".rstrip
-          lnk.call(label, "grinsawl target #{c[:creature]}", 12); row += 1
+          cre  = c[:creature]
+          box  = tgts.include?(cre) ? '[x]' : '[ ]'      # click toggles targeting
+          star = state[:priority] == cre ? '(*)' : '( )' # click stars (priority; only one)
+          # "DONE" = you already own a gold of this one, so it's skipped even while checked.
+          name = "#{cap(cre)} #{Summary.foil_tag(c[:counts])}#{c[:done] ? ' DONE' : ''}".rstrip
+          lnk.call(box,  "GRINSAWL TARGET #{cre}",   0)
+          lnk.call(star, "GRINSAWL PRIORITY #{cre}", 28)
+          lbl.call(name, 56)
+          row += 1
         end
       end
       # Store foiled / Store all / Organize tome share one tightly-spaced row
       # (monospace: ~6 px/char + a 10 px gap); Rescan gets its own line below.
       bx = 0
-      [['[Store foiled]', 'grinsawl store'], ['[Store all]', 'grinsawl store all'],
-       ['[Organize tome]', 'grinsawl organize']].each do |label, cmd|
+      [['[Store foiled]', 'GRINSAWL STORE'], ['[Store all]', 'GRINSAWL STORE ALL'],
+       ['[Organize tome]', 'GRINSAWL ORGANIZE']].each do |label, cmd|
         lnk.call(label, cmd, bx)
         bx += (label.length * 6) + 10
       end
       row += 1
-      lnk.call('[Rescan for cards]', 'grinsawl rescan', 0); row += 1
+      lnk.call('[Rescan for cards]', 'GRINSAWL RESCAN', 0); row += 1
       entries = inventory_entries
       totals = Hash.new(0)
       entries.each { |e| totals[e[:foil] || :unfoiled] += 1 }
       ctag = Summary.foil_tag(totals) # whole-collection total, e.g. (2G|3S|1B|4W)
-      lnk.call(state[:fold_collection] ? '[+]' : '[-]', 'grinsawl fold collection', 0)
+      lnk.call(state[:fold_collection] ? '[+]' : '[-]', 'GRINSAWL FOLD COLLECTION', 0)
       lbl.call("Collection#{ctag.empty? ? '' : " #{ctag}"}:", 32); row += 1
       unless state[:fold_collection]
         tr = Summary.by_creature(entries)
@@ -2122,13 +3579,13 @@ if defined?(Script)
       end
       groups = Summary.group_tome(tome_cards)
       unless groups.empty?
-        lnk.call(state[:fold_retrieve] ? '[+]' : '[-]', 'grinsawl fold retrieve', 0)
+        lnk.call(state[:fold_retrieve] ? '[+]' : '[-]', 'GRINSAWL FOLD RETRIEVE', 0)
         lbl.call('Retrieve cards:', 32); row += 1
         unless state[:fold_retrieve]
           groups.each do |g| # list every retrievable group (collapse to hide)
             tierword = g[:foil] ? g[:foil].to_s : 'card'
             tag = Summary.foil_tag((g[:foil] || :unfoiled) => g[:qty]) # e.g. (3G) or (2X)
-            lnk.call(" #{cap(g[:creature])} #{tag}".rstrip, "grinsawl retrieve #{tierword} #{g[:creature]}", 12); row += 1
+            lnk.call(" #{cap(g[:creature])} #{tag}".rstrip, "GRINSAWL RETRIEVE #{tierword} #{g[:creature]}", 12); row += 1
           end
         end
       end
@@ -2147,32 +3604,32 @@ if defined?(Script)
       cw = 6
       after = ->(t, base = 0) { base + ((t.length + 1) * cw) }
 
-      lbl.call("Grinsawl Setup  v#{VERSION}"); lnk.call('[Done]', 'grinsawl view status', 250); row += 1 # [Done] stays right-aligned
+      lbl.call("Grinsawl Setup  v#{VERSION}"); lnk.call('[Done]', 'GRINSAWL VIEW STATUS', 250); row += 1 # [Done] stays right-aligned
       # Card container + card book: name + [remove] right after it when set, else a
       # click-to-set link (hold the item in a hand first).
       if state[:card_sack_name]
         t = "Card container: #{state[:card_sack_name]}"
-        lbl.call(t); lnk.call('[remove]', 'grinsawl setsack none', after.call(t)); row += 1
+        lbl.call(t); lnk.call('[remove]', 'GRINSAWL SETSACK NONE', after.call(t)); row += 1
       else
-        lbl.call('Card container:'); lnk.call('[hold an item and click to set]', 'grinsawl setsack hand', after.call('Card container:')); row += 1
+        lbl.call('Card container:'); lnk.call('[hold an item and click to set]', 'GRINSAWL SETSACK HAND', after.call('Card container:')); row += 1
       end
       if state[:tome_name]
         t = "Card book: #{state[:tome_name]}"
-        lbl.call(t); lnk.call('[remove]', 'grinsawl settome none', after.call(t)); row += 1
+        lbl.call(t); lnk.call('[remove]', 'GRINSAWL SETTOME NONE', after.call(t)); row += 1
       else
-        lbl.call('Card book:'); lnk.call('[hold an item and click to set]', 'grinsawl settome hand', after.call('Card book:')); row += 1
+        lbl.call('Card book:'); lnk.call('[hold an item and click to set]', 'GRINSAWL SETTOME HAND', after.call('Card book:')); row += 1
       end
       row += 1
       lbl.call(state[:tome_scanned_at] ? "Scanned: #{tome_cards.size} card(s) on file." : 'Not scanned yet (filed cards uncounted).'); row += 1
-      lnk.call('[rescan tome + pack]', 'grinsawl rescan', 12); row += 1
+      lnk.call('[rescan tome + pack]', 'GRINSAWL RESCAN', 12); row += 1
       row += 1
       lbl.call("Tome stack per slot: #{state[:tome_cap]}"); row += 1
-      lnk.call('[auto-detect from tome]', 'grinsawl tometier', 12); row += 1
+      lnk.call('[auto-detect from tome]', 'GRINSAWL TOMETIER', 12); row += 1
       row += 1
       st = "Disabling spell: #{state[:disable_spell].to_s.empty? ? '(unset)' : state[:disable_spell]}"
       lbl.call(st)
-      lnk.call(state[:disable_enabled] ? '[Turn Off]' : '[Turn On]', state[:disable_enabled] ? 'grinsawl spell off' : 'grinsawl spell on', after.call(st)); row += 1
-      lbl.call('  set with  ;grinsawl spell <number>'); row += 1
+      lnk.call(state[:disable_enabled] ? '[Turn Off]' : '[Turn On]', state[:disable_enabled] ? 'GRINSAWL SPELL OFF' : 'GRINSAWL SPELL ON', after.call(st)); row += 1
+      lbl.call('  set with  GRINSAWL SPELL <number>'); row += 1
       row += 1
       mm = state[:max_mobs].to_i
       mlabel = 'Pause when monsters exceed:'
@@ -2180,12 +3637,12 @@ if defined?(Script)
       mx = after.call(mlabel)    # [-]
       vx = after.call('[-]', mx) # value, one char after [-]
       lbl.call(mlabel)
-      lnk.call('[-]', "grinsawl maxmobs #{[mm - 1, 0].max}", mx)
+      lnk.call('[-]', "GRINSAWL MAXMOBS #{[mm - 1, 0].max}", mx)
       lbl.call(val, vx)
-      lnk.call('[+]', "grinsawl maxmobs #{mm + 1}", after.call(val, vx)); row += 1
+      lnk.call('[+]', "GRINSAWL MAXMOBS #{mm + 1}", after.call(val, vx)); row += 1
       apt = 'Auto-pause when not standing:'
       lbl.call(apt)
-      lnk.call(state[:pause_not_standing] ? '[Turn Off]' : '[Turn On]', 'grinsawl standpause', after.call(apt)); row += 1
+      lnk.call(state[:pause_not_standing] ? '[Turn Off]' : '[Turn On]', 'GRINSAWL STANDPAUSE', after.call(apt)); row += 1
       row += 1
       lbl.call('Scripts paused during capture/foil:'); row += 1
       if state[:pause_list].empty?
@@ -2193,15 +3650,15 @@ if defined?(Script)
       else
         state[:pause_list].each do |n|
           lbl.call(n, 12)
-          lnk.call('[remove]', "grinsawl unpause #{n}", after.call(n, 12)); row += 1
+          lnk.call('[remove]', "GRINSAWL UNPAUSE #{n}", after.call(n, 12)); row += 1
         end
       end
-      lbl.call('  add with  ;grinsawl pause <name>'); row += 1
+      lbl.call('  add with  GRINSAWL PAUSE <name>'); row += 1
       els
     end
 
     def self.render_window
-      return if text_fe? # text FEs refresh on demand (;grinsawl), never per-tick
+      return if text_fe? # text FEs refresh on demand (grinsawl), never per-tick
 
       els = state[:view] == :setup ? setup_elements : status_elements
       out = +"<dialogData id='#{window_id}' clear='t' >"
@@ -2213,7 +3670,7 @@ if defined?(Script)
                end
       end
       out << '</dialogData>'
-      puts(out)
+      push_xml(out)
     rescue StandardError => e
       respond "[grinsawl] window error: #{e.message}" if state[:debug]
     end
@@ -2700,12 +4157,60 @@ if defined?(Script)
 
     def self.tick
       return if dead?
-      return unless state[:active] && goal && configured?
+
+      # Per-run map upkeep. Re-entering the marsh after a break (>60s) is a new run -> wipe
+      # the map (exits re-roll each run, so old edges would mislead). Learn rooms while in.
+      if in_event_room? && marsh && marsh[:fresh]
+        marsh[:fresh] = false
+        n = marsh_here ? Marsh.reachable(marsh[:grid], marsh_here).size : marsh[:grid][:cells].size
+        respond "[grinsawl] read this run's marsh map: #{n} rooms, every path known. (GRINSAWL EXPLORE to sweep them all)"
+      end
+      if in_event_room?
+        reset_run('re-entered the marsh', marsh: false) if state[:left_event_at] && (Time.now - state[:left_event_at]) > 60
+        state[:left_event_at] = nil
+        record_event_room
+      elsif state[:left_event_at].nil?
+        state[:left_event_at] = Time.now
+      end
+
+      # Resolve or time out a rare hunt: did the player reach the room? (3 min cap.)
+      if (sk = state[:seeking_rare])
+        if in_room_title?(sk[:room])
+          respond ">>> [grinsawl] found #{sk[:name]} -- resuming capture! <<<"
+          state[:seeking_rare] = nil
+        elsif (Time.now - sk[:since]) > 180
+          respond "[grinsawl] gave up seeking #{sk[:name]} (timeout); back to normal."
+          state[:seeking_rare] = nil
+        end
+      end
+
+      # Event mode: auto-engage in firmfoot marsh, announce the transition once.
+      ev = event_active?
+      if ev != state[:event_engaged]
+        state[:event_engaged] = ev
+        ev ? event_pause_hold : event_pause_release
+        ev ? hide_descriptions : restore_descriptions
+        run_start if ev
+        state[:exploring] = state[:sweep_loop] = false unless ev # run over: stop walking
+        if ev
+          respond ">>> [grinsawl] EVENT MODE engaged (firmfoot marsh) -- capturing/foiling everything you lack a gold of.#{configured? ? '' : ' Set a card container first: GRINSAWL SET CONTAINER <noun>.'} (GRINSAWL EVENT OFF to stop) <<<"
+        else
+          respond '[grinsawl] event mode off (left firmfoot marsh).'
+        end
+      end
+      if ev
+        # blitz pauses while you hunt a rare or while auto-mapping the run
+        event_tick if configured? && state[:seeking_rare].nil? && !state[:exploring]
+        return
+      end
+
+      return unless state[:active] && !Array(state[:targets]).empty? && configured?
 
       objs  = present_objs
       names = objs.map { |o| Match.normalize(o.name) }.reject(&:empty?).uniq
-      base  = { goal: goal, present: names, unfoiled_creatures: unfoiled_goal_creatures,
-                stock: stock, buffer: state[:buffer] }
+      base  = { present: names, targets: state[:targets], priority: state[:priority],
+                gold: gold_creatures, have_unfoiled: unfoiled_creatures_all,
+                unfoiled_counts: unfoiled_counts_for(state[:targets]), buffer: state[:buffer] }
 
       # Would grinsawl act on anything here if nothing were in the way? (cooldowns
       # forced ready). If not, stay SILENT -- no pause / cooldown / heads-up chatter
@@ -2743,6 +4248,51 @@ if defined?(Script)
       sleep WARN_SECS
       kind == :foil ? do_foil(obj) : do_capture(obj)
     end
+
+    # Event blitz tick: target everything present you lack a gold of, cooldowns forced
+    # ready (the event zeroes them). Foil if you hold an unfoiled copy, else capture.
+    # only_if_work: the sweep's call -- do nothing (and say nothing) unless there is
+    # something to act on right now. => true if a capture/foil was attempted.
+    def self.event_tick(only_if_work: false)
+      objs = present_objs_all
+      names = objs.map { |o| Match.normalize(o.name) }.reject(&:empty?).uniq
+      est  = { present: names, gold: gold_creatures, have_unfoiled: unfoiled_creatures_all,
+               legendary: state[:legendary],
+               aversaris_ready: true, vangaris_ready: true } # cooldowns zeroed during the event
+
+      action = Planner.event_action(est)
+      return false if only_if_work && (!action.is_a?(Array) || pause_reason(ignore_mobs: true))
+
+      unless action.is_a?(Array)
+        # In event mode the only reason nothing's actionable while creatures are here is
+        # that they're all already golded -- say so once per room so you know to move on.
+        rid = XMLData.room_id.to_i
+        if !names.empty? && state[:golded_room_noted] != rid
+          respond "[grinsawl] only already-golded creatures here (#{names.map { |n| cap(n) }.join(', ')}) -- nothing to do, move on."
+          state[:golded_room_noted] = rid
+        end
+        state[:paused_reason] = nil
+        return false
+      end
+      state[:golded_room_noted] = nil # there's something to do here -> re-arm the notice
+      if (reason = pause_reason(ignore_mobs: true)) # blitz everything; crowding is fine
+        note_paused(reason)
+        return false
+      end
+      note_resumed
+
+      kind, name = action
+      obj = objs.find { |o| Match.normalize(o.name) == name }
+      return false unless obj
+
+      verb = kind == :foil ? 'FOILING' : 'CAPTURING'
+      # No heads-up delay in the marsh: there's no hunting to weave around, and the
+      # critters flee after one attempt, so every second counts.
+      respond(legendary?(name) ? ">>> [grinsawl] LEGENDARY -- #{verb} #{cap(name)} now <<<" :
+                                 "[grinsawl] event: #{verb.downcase} #{cap(name)}")
+      kind == :foil ? do_foil(obj) : do_capture(obj)
+      true
+    end
   end
 
   $VERBOSE = $grinsawl_prior_verbose # finished defining constants; restore normal warnings
@@ -2754,7 +4304,7 @@ if defined?(Script)
   if (args = Script.current.vars[1..].to_a.join(' ').strip) && !args.empty?
     Grinsawl.set_goal(args)
   else
-    respond "[grinsawl v#{Grinsawl.version}] ready. Set a goal: ;grinsawl <bronze|silver|gold> <creature>"
+    respond "[grinsawl v#{Grinsawl.version}] ready. Target creatures: GRINSAWL TARGET <creature> (star one with GRINSAWL PRIORITY <creature>); all aim for gold."
   end
 
   UpstreamHook.add('grinsawl', proc do |cmd|
@@ -2763,6 +4313,7 @@ if defined?(Script)
         Grinsawl.handle_command(m[1])
         next nil
       end
+      Grinsawl.note_move(cmd) # learn the per-run room graph as you walk the marsh
     rescue StandardError => e
       respond "[grinsawl] command error: #{e.message}"
     end
@@ -2776,6 +4327,22 @@ if defined?(Script)
       if (d = Grinsawl::Parse.discard(line)) && Grinsawl.state && Grinsawl.state[:discarded]
         Grinsawl.state[:discarded] << d
       end
+      Grinsawl.marsh_feed(line) if Grinsawl.state && Grinsawl.state[:marsh_reader] # the printed marsh map
+      # The warden's tutorial: SHOUT skips it and starts the clock (sent from the main loop).
+      plain = line.to_s.gsub(/<[^>]*>/, '') # SHOUT arrives as a command link (<d cmd='shout'>), so match tag-free text
+      Grinsawl.state[:shout_pending] = true if Grinsawl.state && plain =~ /do not want to hear my explanation,\s+just SHOUT/i
+      Grinsawl.state[:reward_box_pending] = true if Grinsawl.state && plain =~ /As you are ejected from the arena/i
+      Grinsawl.run_feed(plain) if Grinsawl.state
+      Grinsawl.state[:auto_sweep_pending] = true if Grinsawl.state && plain =~ /The warden says,.*\bstart (?:collecting|tracking)!/i
+      # Payouts say what tier a creature is: 500+ base is a legendary. The first catch of a
+      # run names the creature ("Woohoo, a X is N points"); later ones say "another N".
+      if Grinsawl.state && (pm = plain.match(/Woohoo, (?:an? |the )?(.+?) is ([\d,]+) points|another ([\d,]+) points/))
+        Grinsawl.learn_tier(pm[1] || Grinsawl.state[:last_link_name], (pm[2] || pm[3]).delete(',').to_i)
+      end
+      # Rare-creature broadcast -> queue the room name for the main loop to navigate to.
+      if (rm = Grinsawl::Parse.rare_arrival(line)) && Grinsawl.state && Grinsawl.state[:rare_queue]
+        Grinsawl.state[:rare_queue] << rm
+      end
     rescue StandardError
       nil
     end
@@ -2785,6 +4352,8 @@ if defined?(Script)
   before_dying do
     UpstreamHook.remove('grinsawl')
     DownstreamHook.remove('grinsawl')
+    Grinsawl.event_pause_release if Grinsawl.state
+    Grinsawl.restore_descriptions if Grinsawl.state
     Grinsawl.persist_config if Grinsawl.state # flush config (before_dying runs on the script thread)
     if Grinsawl.state && Grinsawl.state[:organizer] && Grinsawl.gtk_ready?
       Gtk.queue { Grinsawl.state[:organizer]&.destroy rescue nil } rescue nil
@@ -2805,6 +4374,32 @@ if defined?(Script)
             respond "[grinsawl] tossed a #{d[:foil] || 'white'} #{Grinsawl.cap(d[:creature])}; removed from your collection." if Grinsawl.remove_loose(d[:creature], d[:foil])
           end
         end
+        if (rq = Grinsawl.state[:rare_queue]) && !rq.empty? # rare arrival -> navigate to (or seek) its room
+          rname = nil
+          rname = (rq.pop(true) rescue nil) until rq.empty? # take the most recent alert
+          if rname.is_a?(Hash)
+            Grinsawl.handle_rare(rname[:room], goto: true)
+          elsif rname
+            Grinsawl.handle_rare(rname)
+          end
+        end
+        if Grinsawl.state[:shout_pending] # skip the warden's tutorial
+          Grinsawl.state[:shout_pending] = false
+          fput 'shout'
+        end
+        if Grinsawl.state[:auto_sweep_pending] # the clock started: walk the marsh until time's up
+          Grinsawl.state[:auto_sweep_pending] = false
+          if Grinsawl.state[:event_enabled] && Grinsawl.in_event_room? && !Grinsawl.state[:exploring]
+            Grinsawl.state[:exploring] = true
+            Grinsawl.state[:sweep_loop] = true
+          end
+        end
+        if Grinsawl.state[:reward_box_pending] # run over: empty the reward box
+          Grinsawl.state[:reward_box_pending] = false
+          Grinsawl.collect_reward_box if Grinsawl.configured?
+          Grinsawl.run_summary
+        end
+        Grinsawl.run_explore if Grinsawl.state[:exploring] # auto-map the run before capturing
         if Grinsawl.state[:scan_tome_request]
           Grinsawl.state[:scan_tome_request] = false
           Grinsawl.scan_tome
@@ -2812,7 +4407,7 @@ if defined?(Script)
         if Grinsawl.state[:scan_sack_request]
           Grinsawl.state[:scan_sack_request] = false
           Grinsawl.scan_sack
-          respond "[grinsawl] #{Grinsawl.sack_label} scan: #{Grinsawl.ledger.size} card(s) tracked (#{Grinsawl.stock} unfoiled goal)."
+          respond "[grinsawl] #{Grinsawl.sack_label} scan: #{Grinsawl.ledger.size} card(s) tracked (#{Grinsawl.unfoiled_total} unfoiled)."
         end
         if (req = Grinsawl.state[:store_request])
           Grinsawl.state[:store_request] = nil
