@@ -6,14 +6,6 @@ require "tmpdir"
 require_relative "../lib/community/manifest"
 
 class TestManifest < Minitest::Test
-  # last_commit with fixed answers, for which-came-first tests
-  def with_commits(fn)
-    orig = Community::Manifest.method(:last_commit)
-    Community::Manifest.define_singleton_method(:last_commit) { |path| fn.call(path) }
-    yield
-  ensure
-    Community::Manifest.define_singleton_method(:last_commit, orig)
-  end
 
   def test_index_records_the_tree_commit_not_a_script_time
     Dir.mktmpdir do |root|
@@ -47,41 +39,96 @@ class TestManifest < Minitest::Test
     end
   end
 
-  # Two PRs that each passed validate can merge into a clash. The one that
-  # was there first stays; the newcomer is left out everywhere and reported.
-  def test_a_name_clash_keeps_the_older_script_and_reports_the_newer
+  # A git repository to build from, committing one change at a time at
+  # increasing times: commit.("scripts/dr/x.lic" => "text") or => nil to delete
+  def with_repo
     Dir.mktmpdir do |root|
-      %w[dr any].each { |g| FileUtils.mkdir_p(File.join(root, "scripts", g)) }
-      File.write(File.join(root, "scripts", "dr", "drag.lic"), "# a\n")
-      File.write(File.join(root, "scripts", "any", "Drag.lic"), "# b\n")
-      File.write(File.join(root, "scripts", "any", "queen.lic"), "# q\n")
-      older = { "scripts/dr/drag.lic" => 100, "scripts/any/Drag.lic" => 200 }
-      held = []
-      with_commits(->(path) { older[path.sub("#{root}/", "")] || 50 }) do
-        Community::Manifest.build(root: root, out: File.join(root, "dist"), now: 5, tree_commit: "c" * 40, held: held)
+      git = ->(*args, env: {}) { system(env, "git", "-C", root, *args, out: File::NULL, err: File::NULL) or raise "git #{args.first} failed" }
+      git.("init", "-q")
+      t = 1_800_000_000
+      commit = lambda do |files|
+        files.each do |path, text|
+          full = File.join(root, path)
+          if text.nil?
+            git.("rm", "-q", path)
+          else
+            FileUtils.mkdir_p(File.dirname(full))
+            File.write(full, text)
+            git.("add", path)
+          end
+        end
+        t += 100
+        date = "@#{t} +0000"
+        git.("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c", env: { "GIT_AUTHOR_DATE" => date, "GIT_COMMITTER_DATE" => date })
       end
-      assert_equal [{ path: "scripts/any/Drag.lic", kept: "scripts/dr/drag.lic", game: "dr" }], held
-      index = JSON.parse(File.read(File.join(root, "dist", "index.json")))["scripts"].map { |e| e["path"] }
-      assert_equal %w[scripts/dr/drag.lic scripts/any/queen.lic].sort, index.sort, "left out of the index for both games"
-      %w[gs dr].each do |g|
-        files = JSON.parse(File.read(File.join(root, "dist", g, "manifest.json")))["available"].map { |a| a["file"] }
-        refute_includes files, "/any-assets/Drag.lic", g
-        assert_includes files, "/any-assets/queen.lic", "#{g}: everything else still ships"
-      end
+      yield root, commit
     end
   end
 
-  def test_a_case_only_twin_in_one_folder_keeps_the_older
-    Dir.mktmpdir do |root|
-      FileUtils.mkdir_p(File.join(root, "scripts", "gs"))
-      # a case-sensitive checkout can hold both
-      File.write(File.join(root, "scripts", "gs", "AscCalc.lic"), "# a\n")
-      File.write(File.join(root, "scripts", "gs", "asccalc.lic"), "# b\n") unless File.exist?(File.join(root, "scripts", "gs", "asccalc.lic"))
+  def build_in(root)
+    held = []
+    Community::Manifest.build(root: root, out: File.join(root, "dist"), now: 5, tree_commit: "c" * 40, held: held)
+    listed = %w[gs dr].to_h do |g|
+      f = File.join(root, "dist", g, "manifest.json")
+      [g, File.exist?(f) ? JSON.parse(File.read(f))["available"].map { |a| a["file"] } : []]
+    end
+    [held, listed, JSON.parse(File.read(File.join(root, "dist", "index.json")))["scripts"].map { |e| e["path"] }]
+  end
+
+  # Two PRs that each passed validate can merge into a clash. The one added
+  # first stays; the newcomer is left out everywhere and reported.
+  def test_a_name_clash_keeps_the_script_added_first_and_reports_the_other
+    with_repo do |root, commit|
+      commit.("scripts/dr/zz.lic" => "# dr 1.0\n", "scripts/any/queen.lic" => "# q\n")
+      commit.("scripts/any/zz.lic" => "# any\n")
+      held, listed, index = build_in(root)
+      assert_equal [{ path: "scripts/any/zz.lic", kept: "scripts/dr/zz.lic", game: "dr" }], held
+      assert_equal %w[scripts/any/queen.lic scripts/dr/zz.lic], index.sort
+      assert_includes listed["dr"], "/assets/zz.lic"
+      %w[gs dr].each { |g| assert_includes listed[g], "/any-assets/queen.lic", "#{g}: everything else ships" }
+      refute(listed.values.flatten.any? { |f| f.include?("any-assets/zz") })
+
+      # the kept script's owner ships an update: it must stay the one listed
+      commit.("scripts/dr/zz.lic" => "# dr 1.1\n")
+      held, listed, = build_in(root)
+      assert_equal [{ path: "scripts/any/zz.lic", kept: "scripts/dr/zz.lic", game: "dr" }], held
+      assert_includes listed["dr"], "/assets/zz.lic"
+      assert_equal "# dr 1.1\n", File.read(File.join(root, "scripts/dr/zz.lic"))
+    end
+  end
+
+  # gs/yy newest, any/yy in between, dr/yy oldest: any/yy goes (dr/yy is
+  # older), and gs/yy, then alone in GS, stays listed
+  def test_two_clashes_on_one_name_leave_each_game_its_script
+    with_repo do |root, commit|
+      commit.("scripts/dr/yy.lic" => "# dr\n")
+      commit.("scripts/any/yy.lic" => "# any\n")
+      commit.("scripts/gs/yy.lic" => "# gs\n")
+      held, listed, index = build_in(root)
+      assert_equal [{ path: "scripts/any/yy.lic", kept: "scripts/dr/yy.lic", game: "dr" }], held
+      assert_equal %w[scripts/dr/yy.lic scripts/gs/yy.lic], index.sort
+      assert_equal ["/assets/yy.lic"], listed["gs"]
+      assert_equal ["/assets/yy.lic"], listed["dr"]
+    end
+  end
+
+  def test_an_older_any_script_keeps_both_games
+    with_repo do |root, commit|
+      commit.("scripts/any/ww.lic" => "# any\n")
+      commit.("scripts/gs/ww.lic" => "# gs\n", "scripts/dr/ww.lic" => "# dr\n")
+      held, listed, = build_in(root)
+      assert_equal [["scripts/dr/ww.lic", "dr"], ["scripts/gs/ww.lic", "gs"]], held.map { |h| [h[:path], h[:game]] }.sort
+      %w[gs dr].each { |g| assert_equal ["/any-assets/ww.lic"], listed[g] }
+    end
+  end
+
+  def test_a_case_only_twin_in_one_folder_keeps_the_one_added_first
+    with_repo do |root, commit|
+      commit.("scripts/gs/AscCalc.lic" => "# a\n")
+      commit.("scripts/gs/asccalc.lic" => "# b\n")
       skip "case-insensitive filesystem" if Dir.children(File.join(root, "scripts", "gs")).size < 2
-      held = []
-      with_commits(->(path) { path.end_with?("AscCalc.lic") ? 100 : 200 }) do
-        Community::Manifest.build(root: root, out: File.join(root, "dist"), now: 5, tree_commit: "c" * 40, held: held)
-      end
+      commit.("scripts/gs/AscCalc.lic" => "# a, updated\n")
+      held, = build_in(root)
       assert_equal [{ path: "scripts/gs/asccalc.lic", kept: "scripts/gs/AscCalc.lic", game: "gs" }], held
     end
   end

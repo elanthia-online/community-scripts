@@ -38,21 +38,34 @@ module Community
       # One name per game. validate refuses a name a game would see twice
       # (any/ beside gs/ or dr/, or a case-only twin), but two PRs that each
       # passed can still merge into one. The site never lists two scripts
-      # under one name (they'd share a header file too): the one that was
-      # there first stays, the newcomer is left out everywhere, and the
-      # caller reports it so a maintainer archives one.
+      # under one name (they'd share a header file too): the one added first
+      # stays, the newcomer is left out everywhere, and the caller reports it
+      # so a maintainer archives one. "Added first" is the commit that added
+      # the path, not its latest edit, so updating the kept script later
+      # doesn't swap them.
       dropped = {}
+      added = Hash.new { |h, s| h[s] = [first_added(File.join(root, s[:path])) || s[:commit], s[:path]] }
+      drop = lambda do |s, kept, game|
+        next if dropped.key?(s[:path])
+
+        dropped[s[:path]] = true
+        held << { path: s[:path], kept: kept[:path], game: game }
+      end
+      # any/ first: an any/ script newer than a same-name script in either
+      # game is left out, so neither game is left with no script of the name
+      found["any"].each do |a|
+        older = %w[gs dr].flat_map { |g| found[g].select { |s| s[:name].casecmp?(a[:name]) }.map { |s| [s, g] } }
+                         .select { |s, _| (added[s] <=> added[a]).negative? }.min_by { |s, _| added[s] }
+        drop.(a, *older) if older
+      end
+      # then each game against the any/ scripts that are left, and case-only
+      # twins in one folder
       %w[gs dr].each do |game|
-        (found[game] + found["any"]).group_by { |s| s[:name].downcase }.each_value do |same|
+        (found[game] + found["any"]).reject { |s| dropped.key?(s[:path]) }.group_by { |s| s[:name].downcase }.each_value do |same|
           next if same.size < 2
 
-          kept, *rest = same.sort_by { |s| [s[:commit], s[:path]] }
-          rest.each do |s|
-            next if dropped.key?(s[:path])
-
-            dropped[s[:path]] = true
-            held << { path: s[:path], kept: kept[:path], game: game }
-          end
+          kept, *rest = same.sort_by { |s| added[s] }
+          rest.each { |s| drop.(s, kept, game) }
         end
       end
       found.transform_values! { |list| list.reject { |s| dropped.key?(s[:path]) } }
@@ -118,6 +131,16 @@ module Community
 
     def blob_sha(source)
       Digest::SHA1.hexdigest("blob #{source.bytesize}\0#{source}")
+    end
+
+    # When the path was first added (the oldest commit adding it), for
+    # ordering scripts in a name clash
+    def first_added(path)
+      out, status = Open3.capture2("git", "log", "--diff-filter=A", "--date=unix", "--format=%ad", "--", File.basename(path),
+                                   chdir: File.dirname(path), err: File::NULL)
+      status.success? && !out.strip.empty? ? Integer(out.lines.last.strip) : nil
+    rescue SystemCallError
+      nil
     end
 
     def last_commit(path)
