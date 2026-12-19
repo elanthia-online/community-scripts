@@ -43,6 +43,29 @@ module Community
 
     module_function
 
+    # A server sync (lich-5#1678): eo-review-bot copying what authors uploaded
+    # to the old repository server, for scripts nobody has claimed. Those files
+    # were already live for players, and most predate the header rules, so only
+    # where they go and whose they are is checked, not their contents.
+    # @return [Array<Finding>]
+    def run_sync(changed, base_owners: {})
+      claimed = (base_owners || {}).fetch("scripts", {}).select { |_, e| Array(e && e["owners"]).any? }.keys.to_set
+      changed.flat_map do |c|
+        path = c[:path]
+        m = path.match(%r{\A(?:scripts|archive)/(gs|dr)/([^/]+\.lic)\z}) || path.match(DATA_RE)
+        unless m
+          next [Finding.new(path, :path, :block, "a server sync may only change scripts/, archive/ and data/")]
+        end
+
+        key = path.start_with?("data/") ? "#{m[1]}/#{m[2]}.lic" : "#{m[1]}/#{m[2]}"
+        if claimed.include?(key)
+          [Finding.new(path, :claimed, :block, "#{key} has an owner; a server sync only touches unclaimed scripts")]
+        else
+          []
+        end
+      end
+    end
+
     # @param changed [Array<Hash>] {path:, status: "A"|"M"|"D"|"R", head: String|nil, base: String|nil}
     #   head/base are file contents (nil when the file is absent on that side)
     # @param base_owners [Hash] owners.yaml from the base branch (never the PR's copy)

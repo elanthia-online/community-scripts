@@ -116,6 +116,25 @@ async function reviewDecision ({ github, owner, repo, pr }) {
   return r?.repository?.pullRequest?.reviewDecision ?? null
 }
 
+// A server sync (lich-5#1678): eo-review-bot copying uploads from the old
+// repository server for unclaimed scripts, on its own sync/ branch. The bot
+// can't approve its own PR, so it merges these through the ruleset bypass it
+// holds, once validate (in --sync mode) has passed.
+// @returns {{sync: boolean, eligible: boolean, reasons: string[]}}
+function decideSync ({ pr, me, owner, repo, files, owners, validateConclusion }) {
+  const sync = pr.user?.login === me && me.endsWith('[bot]') && me !== 'github-actions[bot]' &&
+    String(pr.head?.ref).startsWith('sync/') && pr.head?.repo?.full_name === `${owner}/${repo}`
+  if (!sync) return { sync: false, eligible: false, reasons: [] }
+  const reasons = []
+  if (validateConclusion !== 'success') reasons.push(`validate ${validateConclusion || 'did not finish'}`)
+  for (const f of files) {
+    const key = scriptKey(f)
+    if (key === null) reasons.push(`${clean(f)} is outside scripts/, data/ and archive/`)
+    else if ((owners?.scripts?.[key]?.owners || []).length) reasons.push(`${key} has an owner`)
+  }
+  return { sync: true, eligible: reasons.length === 0, reasons }
+}
+
 module.exports = async function automerge ({ github, context, core, run, dir, phase2, appSlug, sleep }) {
   // Who this run acts as: the App's bot account in phase 2, github-actions
   // otherwise. Only this account's own auto-merge and comment are touched.
@@ -131,6 +150,19 @@ module.exports = async function automerge ({ github, context, core, run, dir, ph
   const owners = yaml.parse(fs.readFileSync('owners.yaml', 'utf8')) // main's copy, from the sparse checkout
   let findings = []
   try { findings = JSON.parse(read(dir, 'results.json') || '{}').findings || [] } catch (e) { core.warning(`results.json: ${e.message}`) }
+  const sync = phase2 ? decideSync({ pr, me, owner, repo, files, owners, validateConclusion: run.conclusion }) : { sync: false }
+  if (sync.sync) {
+    core.info(JSON.stringify(sync))
+    if (!sync.eligible) {
+      await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: `${MARKER}\n## Server sync\n\nNot merged:\n\n${sync.reasons.map(r => `- ${clean(r)}`).join('\n')}` })
+      return
+    }
+    const landed = await land({ github, core, owner, repo, pr, ...(sleep ? { sleep } : {}) })
+    core.info(`server sync: ${landed}`)
+    if (landed !== 'merged') core.setFailed(`server sync PR #${pr.number} was not merged (${landed})`)
+    return
+  }
+
   const decision = decide({ author: pr.user.login, files, owners, findings, validateConclusion: run.conclusion })
   core.info(JSON.stringify(decision))
 
@@ -195,6 +227,7 @@ function runPageUrl (context) {
   return context.runId ? `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}` : null
 }
 module.exports.decide = decide
+module.exports.decideSync = decideSync
 module.exports.land = land
 module.exports.body = body
 module.exports.scriptKey = scriptKey

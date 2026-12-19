@@ -88,6 +88,23 @@ class TestChecks < Minitest::Test
     assert_empty f
   end
 
+  def test_sync_skips_content_rules_for_unclaimed_scripts
+    old = "# no header\necho '\u2713'\n"
+    owners = { "scripts" => { "gs/mine.lic" => { "owners" => ["alice"] }, "gs/free.lic" => { "owners" => [] } } }
+    f = C.run_sync([{ path: "scripts/gs/free.lic", status: "M", head: old, base: "x" },
+                    { path: "archive/gs/new.lic", status: "A", head: old, base: nil },
+                    { path: "scripts/gs/Gone.lic", status: "D", head: nil, base: old }], base_owners: owners)
+    assert_empty f
+  end
+
+  def test_sync_blocks_claimed_scripts_and_other_paths
+    owners = { "scripts" => { "gs/mine.lic" => { "owners" => ["alice"] } } }
+    f = C.run_sync([{ path: "scripts/gs/mine.lic", status: "M", head: "x", base: "y" },
+                    { path: "owners.yaml", status: "M", head: "x", base: "y" },
+                    { path: "data/gs/mine/notes.txt", status: "A", head: "x", base: nil }], base_owners: owners)
+    assert_equal %i[claimed path claimed], f.map(&:kind)
+  end
+
   def test_archive_requires_exact_copy
     f = run_checks({ path: "archive/gs/thing.lic", status: "A", head: GOOD, base: nil })
     assert_includes blocking(f), :archive

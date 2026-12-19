@@ -69,6 +69,41 @@ async function run ({ files = ['scripts/gs/foo.lic'], author = 'alice', phase2 =
   return { calls, err }
 }
 const err = (status, message) => Object.assign(new Error(message), { status })
+
+// A sync PR: opened by the bot from its own sync/ branch
+async function runSync ({ files = ['scripts/gs/other.lic', 'archive/gs/gone.lic'], conclusion = 'success' }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-'))
+  fs.writeFileSync(path.join(dir, 'pr-number'), '8')
+  const cwd = process.cwd()
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'automerge-main-'))
+  fs.writeFileSync(path.join(work, 'owners.yaml'), OWNERS)
+  process.chdir(work)
+  const calls = []
+  const github = {
+    rest: {
+      pulls: {
+        get: async () => ({ data: { number: 8, node_id: 'N', title: 'sync: server uploads', head: { sha: 's', ref: 'sync/2026-12-19', repo: { full_name: 'o/r' } }, user: { login: 'eo-review-bot[bot]' } } }),
+        listFiles: 'listFiles',
+        createReview: async () => { calls.push('approve'); return { data: { id: 1 } } },
+        merge: async () => { calls.push('merge') }
+      },
+      issues: {
+        addLabels: async () => {},
+        removeLabel: async () => {},
+        listComments: 'listComments',
+        createComment: async (a) => calls.push(['create', a.body]),
+        updateComment: async (a) => calls.push(['update', a.comment_id, a.body])
+      }
+    },
+    paginate: async (fn) => fn === 'listFiles' ? files.map(f => ({ filename: f })) : [],
+    graphql: async () => {}
+  }
+  const core = { info () {}, warning () {}, setFailed (m) { calls.push(`setFailed:${m}`) } }
+  try {
+    await automerge({ github, context: { repo: { owner: 'o', repo: 'r' } }, core, run: { head_sha: 's', conclusion }, dir, phase2: true, appSlug: 'eo-review-bot', sleep: async () => {} })
+  } finally { process.chdir(cwd) }
+  return { calls }
+}
 const comment = calls => calls.find(c => Array.isArray(c))
 
 test('an eligible PR is approved and merged straight away when GitHub allows it', async () => {
@@ -161,4 +196,26 @@ test('an unmoved head keeps the approval', async () => {
   const pending = await run({ merge: [no(), no(), no(), no()], enable: [clean(), clean(), clean(), clean()] })
   const armed = await run({ merge: [err(405, 'no')] })
   for (const { calls } of [pending, armed]) assert.ok(!calls.some(c => String(c).startsWith('dismiss')) && !calls.includes('disable'))
+})
+
+test('a server sync from the bot merges without an approval once validate passes', async () => {
+  const { calls } = await runSync({})
+  assert.ok(calls.includes('merge') && !calls.includes('approve'))
+})
+
+test('a server sync that touches a claimed script, or failed validate, is not merged', async () => {
+  const claimed = await runSync({ files: ['scripts/gs/foo.lic'] })
+  assert.ok(!claimed.calls.includes('merge'))
+  assert.match(comment(claimed.calls)[1], /gs\/foo\.lic has an owner/)
+  const failed = await runSync({ conclusion: 'failure' })
+  assert.ok(!failed.calls.includes('merge'))
+})
+
+test("a sync/ branch opened by anyone but the bot, or from a fork, is an ordinary PR", () => {
+  const base = { me: 'eo-review-bot[bot]', owner: 'o', repo: 'r', files: [], owners: {}, validateConclusion: 'success' }
+  const pr = (login, full) => ({ user: { login }, head: { ref: 'sync/x', repo: { full_name: full } } })
+  assert.strictEqual(automerge.decideSync({ ...base, pr: pr('alice', 'o/r') }).sync, false)
+  assert.strictEqual(automerge.decideSync({ ...base, pr: pr('eo-review-bot[bot]', 'alice/r') }).sync, false)
+  assert.strictEqual(automerge.decideSync({ ...base, me: 'github-actions[bot]', pr: pr('github-actions[bot]', 'o/r') }).sync, false)
+  assert.strictEqual(automerge.decideSync({ ...base, pr: pr('eo-review-bot[bot]', 'o/r') }).eligible, true)
 })
