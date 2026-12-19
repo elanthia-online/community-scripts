@@ -11,6 +11,21 @@ require_relative "../lib/community/manifest"
 root = File.expand_path("..", __dir__)
 out  = File.expand_path(ARGV[0] || "dist", Dir.pwd)
 owners = Community::Owners.load_file(File.join(root, "owners.yaml"))
-index = Community::Manifest.build(root: root, out: out, owners: owners)
+held = []
+index = Community::Manifest.build(root: root, out: out, owners: owners, held: held)
 abort "no scripts found" if index.empty?
 puts "built #{index.size} scripts into #{out} (#{%w[gs dr any].map { |g| "#{index.count { |e| e['game'] == g }} #{g}" }.join(', ')})"
+
+# Two scripts one game would see under one name (two PRs that each passed
+# validate merged into a clash). The site is still built without the newer
+# one; publish.yml deploys it, then fails the run on held=N so it's seen.
+held.each do |h|
+  puts "::error file=#{h[:path]}::#{h[:path]} left out of the site: #{h[:game]} already lists #{h[:kept]} under that name. Archive one of them."
+end
+if ENV["GITHUB_STEP_SUMMARY"] && held.any?
+  File.open(ENV["GITHUB_STEP_SUMMARY"], "a") do |f|
+    f.puts "## Scripts left out of the site", "", "Each name below is listed for its game once, as the script that was there first. Archive one of each pair.", ""
+    held.each { |h| f.puts "- `#{h[:path]}` (kept: `#{h[:kept]}`, for #{h[:game]})" }
+  end
+end
+File.write(ENV["GITHUB_OUTPUT"], "held=#{held.size}\n", mode: "a") if ENV["GITHUB_OUTPUT"]

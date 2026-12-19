@@ -23,40 +23,55 @@ module Community
   module Manifest
     module_function
 
-    def build(root:, out:, owners: {}, now: Time.now.to_i, tree_commit: head_commit(root))
-      index = []
+    # @param held [Array] filled with what was left out: [{path:, kept:, game:}]
+    def build(root:, out:, owners: {}, now: Time.now.to_i, tree_commit: head_commit(root), held: [])
       found = %w[gs dr any].to_h do |game|
         dir = File.join(root, "scripts", game)
         names = File.directory?(dir) ? Dir.children(dir).sort.select { |n| n.end_with?(".lic") && File.file?(File.join(dir, n)) } : []
         [game, names.map do |name|
           path = File.join(dir, name)
           source = File.binread(path)
-          meta = Header.parse(source)
-          commit = last_commit(path) || now
-          index << {
-            "name" => name.delete_suffix(".lic"), "file" => name, "game" => game, "path" => "scripts/#{game}/#{name}",
-            "version" => meta.version, "author" => meta.author, "tags" => meta.tags || [],
-            "description" => description(meta.block), "size" => source.bytesize,
-            "sha256" => Digest::SHA256.hexdigest(source), "blob" => blob_sha(source),
-            "last_commit" => commit, "owners" => owners.dig("scripts", "#{game}/#{name}", "owners") || []
-          }.compact
-          { name: name, source: source, meta: meta, commit: commit, game: game }
+          { name: name, source: source, meta: Header.parse(source), commit: last_commit(path) || now, game: game,
+            path: "scripts/#{game}/#{name}" }
         end]
+      end
+      # One name per game. validate refuses a name a game would see twice
+      # (any/ beside gs/ or dr/, or a case-only twin), but two PRs that each
+      # passed can still merge into one. The site never lists two scripts
+      # under one name (they'd share a header file too): the one that was
+      # there first stays, the newcomer is left out everywhere, and the
+      # caller reports it so a maintainer archives one.
+      dropped = {}
+      %w[gs dr].each do |game|
+        (found[game] + found["any"]).group_by { |s| s[:name].downcase }.each_value do |same|
+          next if same.size < 2
+
+          kept, *rest = same.sort_by { |s| [s[:commit], s[:path]] }
+          rest.each do |s|
+            next if dropped.key?(s[:path])
+
+            dropped[s[:path]] = true
+            held << { path: s[:path], kept: kept[:path], game: game }
+          end
+        end
+      end
+      found.transform_values! { |list| list.reject { |s| dropped.key?(s[:path]) } }
+
+      index = found.values.flatten.map do |s|
+        name, meta, game = s[:name], s[:meta], s[:game]
+        {
+          "name" => name.delete_suffix(".lic"), "file" => name, "game" => game, "path" => s[:path],
+          "version" => meta.version, "author" => meta.author, "tags" => meta.tags || [],
+          "description" => description(meta.block), "size" => s[:source].bytesize,
+          "sha256" => Digest::SHA256.hexdigest(s[:source]), "blob" => blob_sha(s[:source]),
+          "last_commit" => s[:commit], "owners" => owners.dig("scripts", "#{game}/#{name}", "owners") || []
+        }.compact
       end
       # One jinx repository per game. any/ scripts are in both, served from
       # dist/<game>/any-assets (a symlink to scripts/any, like assets is to
       # scripts/<game>); jinx fetches <repo url> + "file".
       %w[gs dr].each do |game|
         next unless File.directory?(File.join(root, "scripts", game)) || found["any"].any?
-
-        # One name per game: validate refuses a name in any/ and gs/ or dr/,
-        # but a site must never list two scripts under one name (they would
-        # also share one header file), so stop the build instead
-        dupes = (found[game] + found["any"]).group_by { |s| s[:name].downcase }.select { |_, v| v.size > 1 }
-        unless dupes.empty?
-          paths = dupes.values.flatten.map { |d| "scripts/#{d[:game]}/#{d[:name]}" }.sort
-          raise "#{game}: more than one script of one name: #{paths.join(', ')}"
-        end
 
         headers_dir = File.join(out, game, "headers")
         FileUtils.mkdir_p(headers_dir)
