@@ -88,6 +88,85 @@ class TestChecks < Minitest::Test
     assert_empty f
   end
 
+  def test_sync_skips_content_rules_for_unclaimed_scripts
+    old = "# no header\necho '\u2713'\n"
+    owners = { "scripts" => { "gs/mine.lic" => { "owners" => ["alice"] }, "gs/free.lic" => { "owners" => [] } } }
+    f = C.run_sync([{ path: "scripts/gs/free.lic", status: "M", head: old, base: "x" },
+                    { path: "archive/gs/new.lic", status: "A", head: old, base: nil },
+                    { path: "scripts/gs/Gone.lic", status: "D", head: nil, base: old }], base_owners: owners)
+    assert_empty f
+  end
+
+  def test_sync_blocks_claimed_scripts_and_other_paths
+    owners = { "scripts" => { "gs/mine.lic" => { "owners" => ["alice"] } } }
+    f = C.run_sync([{ path: "scripts/gs/mine.lic", status: "M", head: "x", base: "y" },
+                    { path: "owners.yaml", status: "M", head: "x", base: "y" },
+                    { path: "data/gs/mine/notes.txt", status: "A", head: "x", base: nil }], base_owners: owners)
+    assert_equal %i[claimed path claimed], f.map(&:kind)
+  end
+
+  def test_owners_yaml_accepts_a_claim_dated_like_its_example
+    text = "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    claimed: 2026-11-02\n  gs/bar.lic:\n    owners: []\n"
+    owners = Community::Owners.parse(text)
+    f = C.run_sync([{ path: "scripts/gs/foo.lic", status: "M", head: "x", base: "y" },
+                    { path: "scripts/gs/bar.lic", status: "M", head: "x", base: "y" }], base_owners: owners)
+    assert_equal [[:claimed, "scripts/gs/foo.lic"]], f.map { |x| [x.kind, x.file] }
+    assert_empty run_checks({ path: "owners.yaml", status: "M", head: text, base: "scripts: {}\n" })
+  end
+
+  def test_an_unreadable_owners_yaml_is_blocked_before_it_reaches_main
+    f = run_checks({ path: "owners.yaml", status: "M", head: "scripts:\n  gs/foo.lic: [\n", base: "scripts: {}\n" })
+    assert_equal [:owners], blocking(f)
+    f = run_checks({ path: "owners.yaml", status: "M", head: "scripts:\n  - not a mapping\n", base: "scripts: {}\n" })
+    assert_equal [:owners], blocking(f)
+  end
+
+  # Shapes that parse as YAML but that a downstream reader (automerge,
+  # CODEOWNERS, the manifest, the mirror's sync) would trip on
+  def test_owners_yaml_entries_are_checked_and_the_message_names_the_entry
+    base = "scripts:\n  gs/foo.lic:\n    owners: []\n"
+    bad = {
+      "scripts:\n  gs/foo.lic:\n    owners: alice\n" => /\(gs\/foo\.lic\): owners must be \[a, b\]/,
+      "scripts:\n  gs/foo.lic:\n    owners: [alice]\n  claimed: 2026-11-02\n" => /line 4 \(gs\/foo\.lic\): unexpected line "claimed: 2026-11-02"/,
+      "scripts:\n  gs/foo.lic:\n    owner: [alice]\n" => /\(gs\/foo\.lic\): unknown field "owner"/,
+      "scripts:\n  gs/foo.lic:\n    owners: [\"not a login\"]\n" => /owners must be a list of GitHub logins/,
+      "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    claimed: soon\n" => /claimed must be a date/,
+      "scripts:\n  gs/foo.lic: alice\n" => /line 2: unexpected line "gs\/foo\.lic: alice"/,
+      "scripts:\n  foo.lic:\n    owners: []\n" => /"foo\.lic" is not a game\/name\.lic key/,
+      "script:\n  gs/foo.lic:\n    owners: []\n" => /unknown top-level key "script"/,
+      "imported_from: {}\n" => /scripts: section is missing/
+    }
+    bad.each do |text, message|
+      f = run_checks({ path: "owners.yaml", status: "M", head: text, base: base })
+      assert_equal [:owners], blocking(f), text
+      assert_match message, f.first.message, text
+    end
+    ok = "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n    - bob-2\n    claimed: 2026-11-02\n    legacy_author: x\n    header_author: y\n  dr/bar.lic:\n    owners: []\n"
+    assert_empty run_checks({ path: "owners.yaml", status: "M", head: ok, base: base })
+  end
+
+  # Shared with automerge.test.cjs: automerge's reader must agree with
+  # validation on every layout validation accepts
+  def test_owners_yaml_layouts_validation_accepts_are_the_ones_automerge_reads
+    require "json"
+    JSON.parse(File.read(File.join(__dir__, "fixtures", "owners-forms.json")))["forms"].each do |form|
+      if form["valid"]
+        entry = Community::Owners.parse(form["text"])["scripts"]["gs/foo.lic"]
+        assert_equal form["owned"], Array(entry["owners"]).any?, form["name"]
+      else
+        assert_raises(Community::Owners::Invalid, form["name"]) { Community::Owners.parse(form["text"]) }
+      end
+    end
+  end
+
+  def test_owners_yaml_cannot_be_deleted_or_emptied
+    base = "scripts:\n  gs/foo.lic:\n    owners: [alice]\n"
+    assert_equal [:owners], blocking(run_checks({ path: "owners.yaml", status: "D", head: nil, base: base }))
+    assert_equal [:owners], blocking(run_checks({ path: "owners.yaml", status: "M", head: "", base: base }))
+    assert_equal [:owners], blocking(run_checks({ path: "owners.yaml", status: "M", head: "scripts: {}\n", base: base })), "every entry removed"
+    assert_empty run_checks({ path: "owners.yaml", status: "M", head: "scripts: {}\n", base: "scripts: {}\n" })
+  end
+
   def test_archive_requires_exact_copy
     f = run_checks({ path: "archive/gs/thing.lic", status: "A", head: GOOD, base: nil })
     assert_includes blocking(f), :archive

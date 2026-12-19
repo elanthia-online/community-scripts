@@ -17,6 +17,10 @@ function parse (text) {
     if (rest === '') {
       parent[key] = {}
       stack.push({ indent, node: parent[key] })
+    } else if (rest.startsWith('[') && !rest.endsWith(']')) {
+      // A list over several lines isn't read; kept as text, which counts as
+      // owned (fail closed). validate refuses this layout anyway.
+      parent[key] = rest
     } else if (rest.startsWith('[')) {
       parent[key] = rest.replace(/^\[|\]$/g, '').split(',').map(s => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean)
     } else {

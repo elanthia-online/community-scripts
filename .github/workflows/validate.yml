@@ -39,6 +39,9 @@ jobs:
         id: checks
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          # A server sync: eo-review-bot's own branch in this repository. The
+          # event says who opened the PR, which a PR can't change.
+          SYNC: ${{ github.event.pull_request.user.login == 'eo-review-bot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'sync/') }}
         run: |
           set -uo pipefail
           mkdir -p "$RUNNER_TEMP/out"
@@ -47,7 +50,9 @@ jobs:
           tool="$RUNNER_TEMP/base/bin/validate"
           [ -f "$tool" ] || tool=bin/validate
           # bash -e is on; capture the status instead of stopping here.
-          ruby "$tool" --base HEAD^1 --head HEAD --json "$RUNNER_TEMP/out/results.json" --flags "$RUNNER_TEMP/out/flags" || echo "status=$?" >> "$GITHUB_OUTPUT"
+          sync=()
+          [ "$SYNC" = "true" ] && sync=(--sync)
+          ruby "$tool" --base HEAD^1 --head HEAD --json "$RUNNER_TEMP/out/results.json" --flags "$RUNNER_TEMP/out/flags" "${sync[@]}" || echo "status=$?" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

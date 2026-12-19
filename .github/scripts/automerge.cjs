@@ -85,9 +85,13 @@ function body ({ eligible, reasons, author, outcome, runUrl }) {
 // that was checked) and arm auto-merge only when the merge isn't allowed yet.
 // Mergeability is recomputed asynchronously after the approval, so retry a
 // few times before giving up.
-// @returns {Promise<'merged'|'auto-merge'|'unapproved'|'moved'|'pending'>}
-async function land ({ github, core, owner, repo, pr, attempts = 4, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+// `recheck`, if given, runs before every merge attempt and stops the merge
+// ('stale') when it returns true: a sync re-reads main's owners.yaml there,
+// so a claim that lands while it waits still keeps it off the script.
+// @returns {Promise<'merged'|'auto-merge'|'unapproved'|'moved'|'pending'|'stale'>}
+async function land ({ github, core, owner, repo, pr, directOnly = false, attempts = 4, recheck = null, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   for (let i = 1; i <= attempts; i++) {
+    if (recheck && await recheck()) return 'stale'
     try {
       await github.rest.pulls.merge({ owner, repo, pull_number: pr.number, sha: pr.head.sha, merge_method: 'squash', commit_title: `${pr.title} (#${pr.number})` })
       return 'merged'
@@ -95,6 +99,12 @@ async function land ({ github, core, owner, repo, pr, attempts = 4, sleep = ms =
       // 409: the head is no longer the commit that was checked.
       if (e.status === 409) return 'moved'
       core.info(`merge, attempt ${i}: ${e.message}`)
+    }
+    // A server sync only ever merges directly: arming auto-merge would leave a
+    // pending merge behind a run that reports failure
+    if (directOnly) {
+      if (i < attempts) await sleep(5000 * i)
+      continue
     }
     try {
       // expectedHeadOid: refuse to arm if the head is no longer the checked commit.
@@ -116,6 +126,47 @@ async function reviewDecision ({ github, owner, repo, pr }) {
   return r?.repository?.pullRequest?.reviewDecision ?? null
 }
 
+// Whether an owners.yaml entry is claimed. Fails closed: anything but a
+// missing entry, a missing `owners` or an empty list counts as owned, so an
+// `owners:` this parser can't read (yaml.cjs reads inline lists only; Ruby's
+// to_yaml writes block lists) still keeps a sync away from the script.
+function owned (entry) {
+  if (entry === undefined || entry === null) return false
+  // An entry the reader got as text (a {flow} mapping, say) is unreadable
+  if (typeof entry !== 'object' || Array.isArray(entry)) return true
+  if (entry.owners === undefined) return false
+  return !(Array.isArray(entry.owners) && entry.owners.length === 0)
+}
+
+// A server sync (lich-5#1678): eo-review-bot copying uploads from the old
+// repository server for unclaimed scripts, on its own sync/ branch. The bot
+// can't approve its own PR, so it merges these through the ruleset bypass it
+// holds, once validate (in --sync mode) has passed.
+// @returns {{sync: boolean, eligible: boolean, reasons: string[]}}
+// `commits` are the PR's commits: every one must be the bot's own (author
+// and committer), since the exception is for what the mirror wrote, not for
+// anything else pushed to its branch. A ruleset also keeps everyone but the
+// App from pushing to sync/ branches; this is the second guard.
+function decideSync ({ pr, me, owner, repo, files, owners, validateConclusion, commits = [] }) {
+  const sync = pr.user?.login === me && me.endsWith('[bot]') && me !== 'github-actions[bot]' &&
+    String(pr.head?.ref).startsWith('sync/') && pr.head?.repo?.full_name === `${owner}/${repo}`
+  if (!sync) return { sync: false, eligible: false, reasons: [] }
+  const reasons = []
+  if (validateConclusion !== 'success') reasons.push(`validate ${validateConclusion || 'did not finish'}`)
+  if (commits.length === 0) reasons.push('no commits to check')
+  for (const c of commits) {
+    if (c.author?.login !== me || c.committer?.login !== me) {
+      reasons.push(`commit ${String(c.sha).slice(0, 7)} is not ${me}'s own (author ${clean(c.author?.login || 'unknown')}, committer ${clean(c.committer?.login || 'unknown')}); a sync gets a normal review`)
+    }
+  }
+  for (const f of files) {
+    const key = scriptKey(f)
+    if (key === null) reasons.push(`${clean(f)} is outside scripts/, data/ and archive/`)
+    else if (owned(owners?.scripts?.[key])) reasons.push(`${key} has an owner`)
+  }
+  return { sync: true, eligible: reasons.length === 0, reasons }
+}
+
 module.exports = async function automerge ({ github, context, core, run, dir, phase2, appSlug, sleep }) {
   // Who this run acts as: the App's bot account in phase 2, github-actions
   // otherwise. Only this account's own auto-merge and comment are touched.
@@ -127,10 +178,57 @@ module.exports = async function automerge ({ github, context, core, run, dir, ph
   const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: Number(number) })
   if (pr.head.sha !== run.head_sha) { core.info(`PR #${number} moved on (${pr.head.sha} vs ${run.head_sha}); not deciding.`); return }
 
-  const files = (await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 })).map(f => f.filename)
+  // A rename lists the new name only; its old name is checked too, so moving
+  // a claimed script to an unclaimed name doesn't hide the claim
+  const files = [...new Set((await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 }))
+    .flatMap(f => [f.filename, f.previous_filename].filter(Boolean)))]
   const owners = yaml.parse(fs.readFileSync('owners.yaml', 'utf8')) // main's copy, from the sparse checkout
   let findings = []
   try { findings = JSON.parse(read(dir, 'results.json') || '{}').findings || [] } catch (e) { core.warning(`results.json: ${e.message}`) }
+  const commits = phase2 && String(pr.head?.ref).startsWith('sync/')
+    ? await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: pr.number, per_page: 100 })
+    : []
+  const sync = phase2 ? decideSync({ pr, me, owner, repo, files, owners, commits, validateConclusion: run.conclusion }) : { sync: false }
+  if (sync.sync) {
+    core.info(JSON.stringify(sync))
+    let landed = null
+    // owners.yaml as main has it right now, not as it was when this run
+    // checked out: a claim can land while the sync waits to merge
+    let fresh = []
+    const recheck = async () => {
+      const { data } = await github.rest.repos.getContent({ owner, repo, path: 'owners.yaml', ref: pr.base.ref })
+      const now = yaml.parse(Buffer.from(data.content, data.encoding || 'base64').toString('utf8'))
+      fresh = decideSync({ pr, me, owner, repo, files, owners: now, commits, validateConclusion: 'success' }).reasons
+      return fresh.length > 0
+    }
+    if (sync.eligible) {
+      landed = await land({ github, core, owner, repo, pr, directOnly: true, recheck, ...(sleep ? { sleep } : {}) })
+      core.info(`server sync: ${landed}`)
+    }
+    const runUrl = runPageUrl(context)
+    let text
+    if (landed === 'merged') {
+      text = `${MARKER}\n## Server sync\n\nMerged by ${me}.`
+    } else {
+      const reasons = !sync.eligible ? sync.reasons
+        : landed === 'stale' ? fresh.map(r => `${r} (claimed on main after this sync was checked)`)
+          : [`GitHub would not merge it (${landed})${runUrl ? `; see the [workflow run](${runUrl})` : ''}`]
+      text = `${MARKER}\n## Server sync\n\nNot merged:\n\n${reasons.map(r => `- ${sync.eligible && landed !== 'stale' ? r : clean(r)}`).join('\n')}\n\n` +
+        'The mirror opens no new sync while this PR is open: fix and merge it, or close it.'
+      // A red run, not only a comment: until this PR is merged or closed,
+      // every later upload waits behind it
+      core.setFailed(`server sync PR #${pr.number} was not merged: ${sync.eligible && landed !== 'stale' ? landed : reasons.map(clean).join('; ')}`)
+    }
+    // One status comment, updated in place, as on the ordinary path. A merge
+    // after an earlier refusal updates it too, so it never says "Not merged"
+    // on a merged PR. Nothing is posted for a first-try merge.
+    const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pr.number, per_page: 100 })
+    const mine = comments.find(c => c.user?.login === me && c.body?.startsWith(MARKER))
+    if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body: text })
+    else if (landed !== 'merged') await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body: text })
+    return
+  }
+
   const decision = decide({ author: pr.user.login, files, owners, findings, validateConclusion: run.conclusion })
   core.info(JSON.stringify(decision))
 
@@ -195,6 +293,8 @@ function runPageUrl (context) {
   return context.runId ? `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}` : null
 }
 module.exports.decide = decide
+module.exports.decideSync = decideSync
+module.exports.owned = owned
 module.exports.land = land
 module.exports.body = body
 module.exports.scriptKey = scriptKey
