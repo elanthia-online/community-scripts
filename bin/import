@@ -57,7 +57,9 @@ File.write("owners.yaml", <<~Y + owners.to_yaml.sub(/\A---\n/, ""))
   #   scripts:
   #     gs/bigshot.lic:
   #       owners: [github-login]        # may update this file; their PRs auto-merge
-  #       legacy_author: SomeName        # author name on the old repository, if any
+  #       legacy_author: SomeName        # the account that uploaded it to the old repository server;
+  #                                      # "nobody" when the server no longer lists it
+  #       header_author: Some Name       # the script header's author line, when it says something else
   #       claimed: 2026-11-02            # when the team verified the claim
   #
   # Imported scripts start with no owners. Claim one with the "Claim a script"

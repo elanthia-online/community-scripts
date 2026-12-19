@@ -3,7 +3,9 @@
 #   scripts:
 #     gs/bigshot.lic:
 #       owners: [github-login]        # may update this file; their PRs auto-merge
-#       legacy_author: SomeName        # author name on the old repository, if any
+#       legacy_author: SomeName        # the account that uploaded it to the old repository server;
+#                                      # "nobody" when the server no longer lists it
+#       header_author: Some Name       # the script header's author line, when it says something else
 #       claimed: 2026-11-02            # when the team verified the claim
 #
 # Imported scripts start with no owners. Claim one with the "Claim a script"
@@ -11,22 +13,29 @@
 scripts:
   gs/1030_loop.lic:
     owners: []
+    legacy_author: Kalros
   gs/10deeds.lic:
     owners: []
+    legacy_author: Oweodry
   gs/1140solace.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/116locate.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/1202check.lic:
     owners: []
     legacy_author: Hazado
   gs/125.lic:
     owners: []
-    legacy_author: Dantax
+    legacy_author: Kaldonis
+    header_author: Dantax
   gs/15lnet.lic:
     owners: []
+    legacy_author: Bojmir
   gs/1601room.lic:
     owners: []
+    legacy_author: Nairdin
   gs/1604.lic:
     owners: []
     legacy_author: Demandred
@@ -35,6 +44,7 @@ scripts:
     legacy_author: Glaves
   gs/1615isdope.lic:
     owners: []
+    legacy_author: Nairdin
   gs/1625.lic:
     owners: []
     legacy_author: Hailye
@@ -46,13 +56,16 @@ scripts:
     legacy_author: Glaves
   gs/1708.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/1b2b3b.lic:
     owners: []
+    legacy_author: Ryaden
   gs/203.lic:
     owners: []
     legacy_author: Alastir
   gs/203_info.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/203_rest.lic:
     owners: []
     legacy_author: Dantax
@@ -64,6 +77,7 @@ scripts:
     legacy_author: Tsalinx
   gs/225ClericFogger.lic:
     owners: []
+    legacy_author: Santa
   gs/2lumnis1cup.lic:
     owners: []
     legacy_author: Nugt
@@ -72,58 +86,80 @@ scripts:
     legacy_author: Kaldonis
   gs/320.lic:
     owners: []
+    legacy_author: vantho
   gs/3rested.lic:
     owners: []
+    legacy_author: Venzo
   gs/410noprone.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/502.lic:
     owners: []
+    legacy_author: Rumbletum
   gs/502slow.lic:
     owners: []
+    legacy_author: Rumbletum
   gs/506.lic:
     owners: []
     legacy_author: Rumbletum
   gs/506celerity.lic:
     owners: []
-    legacy_author: Gwrawr (stayrange)
+    legacy_author: nobody
+    header_author: Gwrawr (stayrange)
   gs/515.lic:
     owners: []
+    legacy_author: Zachriel
   gs/5hours.lic:
     owners: []
+    legacy_author: Zegres
   gs/650boost.lic:
     owners: []
+    legacy_author: Hazado
   gs/702deolinda.lic:
     owners: []
+    legacy_author: Nylis
   gs/703.lic:
     owners: []
+    legacy_author: Selema
   gs/704monitor.lic:
     owners: []
+    legacy_author: Dalzashel
   gs/735.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/735_w_energy.lic:
     owners: []
+    legacy_author: Dantax
   gs/9009.lic:
     owners: []
+    legacy_author: Venzo
   gs/902.lic:
     owners: []
     legacy_author: Kaldonis
   gs/918wands.lic:
     owners: []
-    legacy_author: Claude Code, RuseOfFools
+    legacy_author: Ruseoffools
+    header_author: Claude Code, RuseOfFools
   gs/925.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/Anchor_1020.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/AscCalc.lic:
     owners: []
+    legacy_author: Kaetel
   gs/Ashborne.lic:
     owners: []
+    legacy_author: nobody
   gs/Autobundle.lic:
     owners: []
+    legacy_author: Mindl
   gs/BlackRose.lic:
     owners: []
+    legacy_author: Azerik
   gs/Bountywhitelist.lic:
     owners: []
     legacy_author: Renian
@@ -132,15 +168,19 @@ scripts:
     legacy_author: Durakar
   gs/CI_GHOUL.lic:
     owners: []
+    legacy_author: nobody
   gs/COLnobleed.lic:
     owners: []
+    legacy_author: nobody
   gs/COVID-19.lic:
     owners: []
+    legacy_author: nobody
   gs/Calipers.lic:
     owners: []
     legacy_author: Deathravin
   gs/CatchemInTheAct.lic:
     owners: []
+    legacy_author: Kaetel
   gs/CombatWindow.lic:
     owners: []
     legacy_author: Dreaven
@@ -155,31 +195,41 @@ scripts:
     legacy_author: Dreaven
   gs/DRDIG.lic:
     owners: []
+    legacy_author: nobody
   gs/DRselling.lic:
     owners: []
+    legacy_author: Taleph
   gs/DSD.lic:
     owners: []
+    legacy_author: Taleph
   gs/DeadMansSwitch.lic:
     owners: []
     legacy_author: Dreaven
   gs/DontForget.lic:
     owners: []
+    legacy_author: Kaetel
   gs/EgDigForOldLich.lic:
     owners: []
+    legacy_author: Taleph
   gs/GameObjAdd.lic:
     owners: []
+    legacy_author: Hazado
   gs/GameObjAddMore.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/GlavesAI.lic:
     owners: []
     legacy_author: Glaves
   gs/GoOutOfMelgorehn.lic:
     owners: []
+    legacy_author: Bitsk
   gs/HealBot.lic:
     owners: []
+    legacy_author: nobody
   gs/Healbot2020.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/Herbhigh.lic:
     owners: []
     legacy_author: Docktoer
@@ -197,38 +247,49 @@ scripts:
     legacy_author: Bramard
   gs/Intel_Ashborne.lic:
     owners: []
-    legacy_author: NecroDeus
+    legacy_author: Necrodeus
+    header_author: NecroDeus
   gs/Live_Market.lic:
     owners: []
     legacy_author: Spifal
   gs/MAcomm.lic:
     owners: []
+    legacy_author: Nairdin
   gs/MIUduration.lic:
     owners: []
+    legacy_author: Mara
   gs/MMDisp.lic:
     owners: []
+    legacy_author: Maze
   gs/MapEnemyShip.lic:
     owners: []
+    legacy_author: Ensayn
   gs/Melgorehn.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/MoonshardBundle.lic:
     owners: []
     legacy_author: Hazado
   gs/Phelnotes.lic:
     owners: []
+    legacy_author: Ensayn
   gs/Pick.lic:
     owners: []
+    legacy_author: nobody
   gs/PoolParty-OG.lic:
     owners: []
     legacy_author: Glaves
   gs/PremSong.lic:
     owners: []
+    legacy_author: nobody
   gs/PurifyL.lic:
     owners: []
-    legacy_author: Leafiara; previous versions by Aethor, Gibreficul, Shaelun
+    legacy_author: Leafiara
+    header_author: Leafiara; previous versions by Aethor, Gibreficul, Shaelun
   gs/RPA.lic:
     owners: []
+    legacy_author: Alastir
   gs/RYSKue.lic:
     owners: []
     legacy_author: Snowhulbe
@@ -237,14 +298,19 @@ scripts:
     legacy_author: Licel
   gs/SaveBountyGems.lic:
     owners: []
+    legacy_author: nobody
   gs/SitNPick.lic:
     owners: []
+    legacy_author: nobody
   gs/SitNSing.lic:
     owners: []
+    legacy_author: Deathravin
   gs/Society.lic:
     owners: []
+    legacy_author: nobody
   gs/Sounds.lic:
     owners: []
+    legacy_author: Alastir
   gs/SpiritBeast.lic:
     owners: []
     legacy_author: Deathravin
@@ -253,31 +319,39 @@ scripts:
     legacy_author: Deathravin
   gs/StartVaalor.lic:
     owners: []
+    legacy_author: Deathravin
   gs/SymbolsMonitor.lic:
     owners: []
     legacy_author: Bramard
   gs/Temple_Drop.lic:
     owners: []
+    legacy_author: Taleph
   gs/ToT.lic:
     owners: []
     legacy_author: Alastir
   gs/Totemgemsort.lic:
     owners: []
-    legacy_author: Rehash of gemsort Zhairt/gemsort2 Naamit
+    legacy_author: Lobsterman
+    header_author: Rehash of gemsort Zhairt/gemsort2 Naamit
   gs/Tysong-duskattack.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC), original Nylis
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC), original Nylis
   gs/UBW-Theme-Dude.lic:
     owners: []
-    legacy_author: Deathravin
+    legacy_author: nobody
+    header_author: Deathravin
   gs/UBW-Theme-SF.lic:
     owners: []
+    legacy_author: nobody
   gs/UBW-Theme-Sexy.lic:
     owners: []
-    legacy_author: Deathravin
+    legacy_author: nobody
+    header_author: Deathravin
   gs/UBW-Theme-Wrayth.lic:
     owners: []
-    legacy_author: Deathravin
+    legacy_author: nobody
+    header_author: Deathravin
   gs/UberBarWiz.lic:
     owners: []
     legacy_author: Deathravin
@@ -286,11 +360,14 @@ scripts:
     legacy_author: Selfane
   gs/VolnStep24-RuneSolver.lic:
     owners: []
-    legacy_author: Brute
+    legacy_author: Ryjex
+    header_author: Brute
   gs/Wiz-Meteor.lic:
     owners: []
+    legacy_author: Proho
   gs/XPMonitor.lic:
     owners: []
+    legacy_author: DintarL
   gs/aa.lic:
     owners: []
     legacy_author: Jara
@@ -302,65 +379,89 @@ scripts:
     legacy_author: Hexbane
   gs/ac-wizard.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/accept.lic:
     owners: []
+    legacy_author: Selema
   gs/activespells.lic:
     owners: []
+    legacy_author: Drafix
   gs/add.lic:
     owners: []
+    legacy_author: nobody
   gs/adrenalin.lic:
     owners: []
+    legacy_author: Dirvy
   gs/adrop.lic:
     owners: []
+    legacy_author: Aethor
   gs/adventurer.lic:
     owners: []
+    legacy_author: Alastir
   gs/advexp.lic:
     owners: []
+    legacy_author: Greminty
   gs/aethorvars.lic:
     owners: []
+    legacy_author: Aethor
   gs/afkchecker.lic:
     owners: []
+    legacy_author: Venzo
   gs/agidex.lic:
     owners: []
+    legacy_author: Ryjex
   gs/ai-unstun.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/ai.lic:
     owners: []
+    legacy_author: Drafix
   gs/aim.lic:
     owners: []
     legacy_author: Drafix
   gs/alastirlib.lic:
     owners: []
+    legacy_author: Alastir
   gs/alch_buy.lic:
     owners: []
+    legacy_author: Eklectic
   gs/alchemy-recipes.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/alchemy_NewMeasure.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org) (modified by Thorndar)
+    legacy_author: Thorndar
+    header_author: Tillmen (tillmen@lichproject.org) (modified by Thorndar)
   gs/alchemy_noalchemy.lic:
     owners: []
+    legacy_author: Maze
   gs/alchemydistill.lic:
     owners: []
+    legacy_author: nobody
   gs/alfred-chrism.lic:
     owners: []
+    legacy_author: Tillmen
   gs/alfred-deserves-gems.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/allmine.lic:
     owners: []
     legacy_author: Triex
   gs/allnpcs.lic:
     owners: []
+    legacy_author: Rumbletum
   gs/alltimemugging.lic:
     owners: []
-    legacy_author: Demandred
+    legacy_author: nobody
+    header_author: Demandred
   gs/amunet.lic:
     owners: []
     legacy_author: Oweodry
   gs/analytics.lic:
     owners: []
+    legacy_author: Tysong
   gs/animate.lic:
     owners: []
     legacy_author: Dalazashel
@@ -369,6 +470,7 @@ scripts:
     legacy_author: Zedarius
   gs/animatekeeper.lic:
     owners: []
+    legacy_author: Gilderan
   gs/aniwand.lic:
     owners: []
     legacy_author: Zegres
@@ -377,47 +479,60 @@ scripts:
     legacy_author: Ycelacie
   gs/answeringmachine.lic:
     owners: []
+    legacy_author: Caithris
   gs/answers.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/anti-gemstone.lic:
     owners: []
-    legacy_author: Peggyanne
+    legacy_author: nobody
+    header_author: Peggyanne
   gs/anti-trollsblood.lic:
     owners: []
     legacy_author: Tysong
   gs/antivore.lic:
     owners: []
+    legacy_author: Flapjack
   gs/ao-combat.lic:
     owners: []
-    legacy_author: Daedeus
+    legacy_author: Daedeeus
+    header_author: Daedeus
   gs/app.lic:
     owners: []
     legacy_author: Selema
   gs/appgem.lic:
     owners: []
+    legacy_author: Rumbletum
   gs/appraise.lic:
     owners: []
+    legacy_author: Lord-Deatrys
   gs/appraiser.lic:
     owners: []
+    legacy_author: Aethor
   gs/appskin.lic:
     owners: []
     legacy_author: Dalz
   gs/arcanearcherfire.lic:
     owners: []
+    legacy_author: Ralkean
   gs/archa.lic:
     owners: []
+    legacy_author: Taleph
   gs/archaeologist.lic:
     owners: []
+    legacy_author: Taleph
   gs/archery.lic:
     owners: []
-    legacy_author: Nisugi
+    legacy_author: Sugi
+    header_author: Nisugi
   gs/arena-cleavet.lic:
     owners: []
     legacy_author: Nylis
   gs/arena-daiyon.lic:
     owners: []
-    legacy_author: Nylis
+    legacy_author: Daiyon
+    header_author: Nylis
   gs/arena-nylis.lic:
     owners: []
     legacy_author: Nylis
@@ -432,13 +547,17 @@ scripts:
     legacy_author: Nylis
   gs/arena-stats.lic:
     owners: []
-    legacy_author: Sulien (sulieneq@gmail.com)
+    legacy_author: Sulien
+    header_author: Sulien (sulieneq@gmail.com)
   gs/arenasquat.lic:
     owners: []
+    legacy_author: Nisugi
   gs/arenatimer_old.lic:
     owners: []
+    legacy_author: Eklectic
   gs/arenawatch.lic:
     owners: []
+    legacy_author: Ryenn
   gs/arenawizard.lic:
     owners: []
     legacy_author: Elvidor
@@ -450,133 +569,177 @@ scripts:
     legacy_author: Ponclast
   gs/armoires-are-stupid.lic:
     owners: []
-    legacy_author: Takoa
+    legacy_author: nobody
+    header_author: Takoa
   gs/armorreinforcement.lic:
     owners: []
-    legacy_author: Kitac bbwhited@icloud.com
+    legacy_author: Kitac
+    header_author: Kitac bbwhited@icloud.com
   gs/armortap.lic:
     owners: []
-    legacy_author: Genstealer w/ parts of code borrowed from Trysalis
+    legacy_author: Genstealer w
+    header_author: Genstealer w/ parts of code borrowed from Trysalis
   gs/arshreim.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Nairdin
+    header_author: Tysong (horibu on PC)
   gs/as_audit.lic:
     owners: []
-    legacy_author: RuseofFools, Codex, ClaudeCode
+    legacy_author: Ruseoffools
+    header_author: RuseofFools, Codex, ClaudeCode
   gs/ascinfo.lic:
     owners: []
     legacy_author: Morvik
   gs/asclearn.lic:
     owners: []
+    legacy_author: Tysong
   gs/ashlam.lic:
     owners: []
+    legacy_author: nobody
   gs/askgenie.lic:
     owners: []
+    legacy_author: Aethor
   gs/askhunt.lic:
     owners: []
+    legacy_author: Yasutoshi
   gs/askmaster.lic:
     owners: []
+    legacy_author: Yasutoshi
   gs/askwhirlin.lic:
     owners: []
+    legacy_author: LordWhirlin
   gs/aspect.lic:
     owners: []
+    legacy_author: nobody
   gs/astrolabe.lic:
     owners: []
     legacy_author: Azanoth
   gs/atlas.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: nobody
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/atoll.lic:
     owners: []
     legacy_author: Machtig
   gs/attack.lic:
     owners: []
+    legacy_author: Salasin
   gs/attack2.lic:
     owners: []
+    legacy_author: Tollwick
   gs/attendance.lic:
     owners: []
+    legacy_author: Faulkil
   gs/auction.lic:
     owners: []
+    legacy_author: Alastir
   gs/aura.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: Jymamon
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/auto-level.lic:
     owners: []
     legacy_author: Dreaven
   gs/auto_containers.lic:
     owners: []
+    legacy_author: Alastir
   gs/auto_follow.lic:
     owners: []
     legacy_author: Alastir
   gs/auto_look.lic:
     owners: []
+    legacy_author: nobody
   gs/auto_sort.lic:
     owners: []
+    legacy_author: Alastir
   gs/auto_spells.lic:
     owners: []
+    legacy_author: nobody
   gs/autoaccept.lic:
     owners: []
-    legacy_author: Ondreian
+    legacy_author: Jemiquist
+    header_author: Ondreian
   gs/autoacceptfromfriends.lic:
     owners: []
     legacy_author: Gidion
   gs/autobot.lic:
     owners: []
+    legacy_author: Aethor
   gs/autoforage.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/autoinvite.lic:
     owners: []
+    legacy_author: Gnurr
   gs/autoinvitefriends.lic:
     owners: []
+    legacy_author: nobody
   gs/autolockranges.lic:
     owners: []
+    legacy_author: Greminty
   gs/autolook.lic:
     owners: []
+    legacy_author: nobody
   gs/autolore.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/automassies.lic:
     owners: []
-    legacy_author: Vailan (Vailan#0875 on discord)
+    legacy_author: Vailan
+    header_author: Vailan (Vailan#0875 on discord)
   gs/autonet.lic:
     owners: []
-    legacy_author: Oweodry
+    legacy_author: Caithris
+    header_author: Oweodry
   gs/autonode.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC)
   gs/autosetup.lic:
     owners: []
+    legacy_author: Hazado
   gs/autosing.lic:
     owners: []
-    legacy_author: Timbalt
+    legacy_author: nobody
+    header_author: Timbalt
   gs/autosort.lic:
     owners: []
+    legacy_author: Alastir
   gs/autostand.lic:
     owners: []
     legacy_author: Sulien
   gs/autostay.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/autotone.lic:
     owners: []
+    legacy_author: Ryjex
   gs/autovote.lic:
     owners: []
+    legacy_author: Drafix
   gs/avalanche.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/avalon-speak.lic:
     owners: []
     legacy_author: Nisch
   gs/avalon_monsterbold_links.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/azbandit.lic:
     owners: []
-    legacy_author: Azanoth
+    legacy_author: nobody
+    header_author: Azanoth
   gs/azburst.lic:
     owners: []
+    legacy_author: Azanoth
   gs/babytime.lic:
     owners: []
+    legacy_author: Machtig
   gs/back-in-black.lic:
     owners: []
     legacy_author: Dreaven
@@ -588,17 +751,21 @@ scripts:
     legacy_author: Gibreficul
   gs/bacon.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/badge.lic:
     owners: []
+    legacy_author: Insodus
   gs/badge2.lic:
     owners: []
     legacy_author: Ponclast
   gs/badgex.lic:
     owners: []
-    legacy_author: Hexbane
+    legacy_author: nobody
+    header_author: Hexbane
   gs/badgezero.lic:
     owners: []
+    legacy_author: Ryjex
   gs/badjuju.lic:
     owners: []
     legacy_author: Glaves
@@ -607,28 +774,36 @@ scripts:
     legacy_author: Alastir
   gs/ball.lic:
     owners: []
+    legacy_author: Nylis
   gs/bandit.lic:
     owners: []
     legacy_author: Hazado
   gs/bandit_grouping_support.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/bandit_hunter_attack.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/bandit_hunter_follower.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/bandit_hunter_follower_support.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/bandit_hunter_grouping_support.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/bandit_hunter_support.lic:
     owners: []
+    legacy_author: nobody
   gs/banditcounter.lic:
     owners: []
+    legacy_author: nobody
   gs/banditdispel.lic:
     owners: []
     legacy_author: Zegres
@@ -643,25 +818,34 @@ scripts:
     legacy_author: Lieo
   gs/bankdrop.lic:
     owners: []
+    legacy_author: Levvia
   gs/bard_squelch.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/bardanchor.lic:
     owners: []
+    legacy_author: Tollwick
   gs/bardcombo.lic:
     owners: []
+    legacy_author: Anonymous
   gs/bardmana.lic:
     owners: []
+    legacy_author: nobody
   gs/barkskin.lic:
     owners: []
+    legacy_author: Greycrown
   gs/barkskin2.lic:
     owners: []
+    legacy_author: Ralkean
   gs/barkstun.lic:
     owners: []
     legacy_author: Saesyra
   gs/bbtest.lic:
     owners: []
+    legacy_author: Teror
   gs/beaker.lic:
     owners: []
+    legacy_author: Sissi
   gs/beast.lic:
     owners: []
     legacy_author: Rumbletum
@@ -670,11 +854,13 @@ scripts:
     legacy_author: Valtizec
   gs/beldig.lic:
     owners: []
+    legacy_author: Cidven
   gs/berserk.lic:
     owners: []
     legacy_author: Eklectic
   gs/beseech.lic:
     owners: []
+    legacy_author: nobody
   gs/bestbeast.lic:
     owners: []
     legacy_author: Ziled
@@ -683,21 +869,25 @@ scripts:
     legacy_author: Oweodry
   gs/betazzherb2.lic:
     owners: []
-    legacy_author: Zzentar
+    legacy_author: Tsalinx
+    header_author: Zzentar
   gs/better_pull.lic:
     owners: []
     legacy_author: Nihiladrem
   gs/bigbuddy.lic:
     owners: []
-    legacy_author: elanthia-online
+    legacy_author: Tysong
+    header_author: elanthia-online
   gs/biggus.lic:
     owners: []
     legacy_author: Ponclast
   gs/bigquick.lic:
     owners: []
-    legacy_author: Nixlsplixt
+    legacy_author: Scarswyrth
+    header_author: Nixlsplixt
   gs/bigshit.lic:
     owners: []
+    legacy_author: Bombast
   gs/bigshit2.lic:
     owners: []
     legacy_author: Rinkidinkicus
@@ -706,83 +896,108 @@ scripts:
     legacy_author: Veska
   gs/bigshot-child.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/bigtap.lic:
     owners: []
     legacy_author: nobody
   gs/bingo.lic:
     owners: []
+    legacy_author: Gnomad
   gs/binom.lic:
     owners: []
     legacy_author: Zennsunni
   gs/bird_fieldguide.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/birdwatching.lic:
     owners: []
+    legacy_author: nobody
   gs/birdwatchingwindow.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/blacklist.lic:
     owners: []
+    legacy_author: nobody
   gs/blank_man.lic:
     owners: []
+    legacy_author: Humac
   gs/bless.lic:
     owners: []
+    legacy_author: Dirvy
   gs/blessexample.lic:
     owners: []
+    legacy_author: Arrot
   gs/blessme.lic:
     owners: []
+    legacy_author: Frunk
   gs/blinding-lights.lic:
     owners: []
     legacy_author: Dreaven
   gs/blockyanne.lic:
     owners: []
+    legacy_author: Trollby
   gs/blockyplus.lic:
     owners: []
-    legacy_author: trollby
+    legacy_author: nobody
+    header_author: trollby
   gs/bloodrunes.lic:
     owners: []
+    legacy_author: Hazado
   gs/bloodscrip.lic:
     owners: []
     legacy_author: Oweodry
   gs/bloodstone.lic:
     owners: []
+    legacy_author: Fulmen
   gs/bloot.lic:
     owners: []
-    legacy_author: Akono (lordakono@gmail.com)
+    legacy_author: Akono
+    header_author: Akono (lordakono@gmail.com)
   gs/bluegreen.lic:
     owners: []
+    legacy_author: nobody
   gs/boatswain.lic:
     owners: []
     legacy_author: Licel
   gs/boatswainsmate.lic:
     owners: []
+    legacy_author: nobody
   gs/bodilyfunctions.lic:
     owners: []
     legacy_author: Zedarius
   gs/bogbuddy.lic:
     owners: []
+    legacy_author: Truthbeard
   gs/boh.lic:
     owners: []
     legacy_author: Ryjex
   gs/boon_appraise.lic:
     owners: []
+    legacy_author: Cinite
   gs/boondetector.lic:
     owners: []
+    legacy_author: Tysong
   gs/borg.lic:
     owners: []
+    legacy_author: Selema
   gs/bounty-bitch.lic:
     owners: []
-    legacy_author: nishima
+    legacy_author: Nishima
+    header_author: nishima
   gs/bounty.lic:
     owners: []
+    legacy_author: Ondreian
   gs/bounty_instant.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/bountyhunter-bandits.lic:
     owners: []
     legacy_author: Alastir
   gs/bountyhunter-explorer.lic:
     owners: []
-    legacy_author: spiffyjr
+    legacy_author: Alastir
+    header_author: spiffyjr
   gs/bountyhunter-support.lic:
     owners: []
     legacy_author: Alastir
@@ -794,109 +1009,144 @@ scripts:
     legacy_author: Gillien
   gs/bountytimer.lic:
     owners: []
+    legacy_author: Xainthrax
   gs/box-buddy.lic:
     owners: []
     legacy_author: Dreaven
   gs/box.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/boxbuster.lic:
     owners: []
-    legacy_author: nishima
+    legacy_author: nobody
+    header_author: nishima
   gs/boxempty.lic:
     owners: []
+    legacy_author: Drafix
   gs/boxemptysilvery.lic:
     owners: []
+    legacy_author: Xess
   gs/bq.lic:
     owners: []
+    legacy_author: nobody
   gs/brayquest.lic:
     owners: []
     legacy_author: Fizzleworth
   gs/brdsql.lic:
     owners: []
+    legacy_author: Ensayn
   gs/bread2.lic:
     owners: []
+    legacy_author: Dirvy
   gs/break-up.lic:
     owners: []
     legacy_author: Olemac
   gs/briar.lic:
     owners: []
+    legacy_author: Ralkean
   gs/brooch.lic:
     owners: []
     legacy_author: Dantax
   gs/broochboost.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/brooched.lic:
     owners: []
-    legacy_author: Archeth
+    legacy_author: Archethh
+    header_author: Archeth
   gs/bshead.lic:
     owners: []
+    legacy_author: Tysong
   gs/bsquick.lic:
     owners: []
+    legacy_author: Tysong
   gs/bstail.lic:
     owners: []
+    legacy_author: Tysong
   gs/bug-catcher.lic:
     owners: []
-    legacy_author: Timbalt
+    legacy_author: nobody
+    header_author: Timbalt
   gs/bundle.lic:
     owners: []
+    legacy_author: Aethor
   gs/bundleall.lic:
     owners: []
+    legacy_author: Kisame
   gs/bundlenotes.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/bundling.lic:
     owners: []
+    legacy_author: Taleph
   gs/buns.lic:
     owners: []
+    legacy_author: nobody
   gs/burge.lic:
     owners: []
+    legacy_author: Snook
   gs/burst.lic:
     owners: []
     legacy_author: Alastir
   gs/burst_calc.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/burst_calc_new.lic:
     owners: []
+    legacy_author: Lavastene
   gs/burst_calc_no_trust.lic:
     owners: []
+    legacy_author: Greminty
   gs/butterfly.lic:
     owners: []
+    legacy_author: Ecnew
   gs/buyallherbs.lic:
     owners: []
     legacy_author: Yasutoshi
   gs/buyarrows2.lic:
     owners: []
-    legacy_author: Daedeus
+    legacy_author: Daedeeus
+    header_author: Daedeus
   gs/cab.lic:
     owners: []
-    legacy_author: Nisugi
+    legacy_author: Sugi
+    header_author: Nisugi
   gs/calc-td-offset.lic:
     owners: []
+    legacy_author: Tillmen
   gs/calcbattlestandard.lic:
     owners: []
     legacy_author: Sethius
   gs/calcredux.lic:
     owners: []
+    legacy_author: Glaves
   gs/calcsanctify.lic:
     owners: []
     legacy_author: Liandru
   gs/calcsongofluck.lic:
     owners: []
+    legacy_author: Bardael
   gs/calendar_sagapanel.lic:
     owners: []
-    legacy_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
+    legacy_author: Ruseoffools
+    header_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
       Review), RuseofFools (Very Little)
   gs/camptown.lic:
     owners: []
+    legacy_author: Omiav
   gs/campy.lic:
     owners: []
+    legacy_author: Selema
   gs/candycomb.lic:
     owners: []
     legacy_author: Lucullan
   gs/cannibal.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/cannon.lic:
     owners: []
+    legacy_author: nobody
   gs/cannonfirehighlighter.lic:
     owners: []
     legacy_author: Licel
@@ -905,9 +1155,11 @@ scripts:
     legacy_author: Eklectic
   gs/cantrips.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: nobody
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/capacity.lic:
     owners: []
+    legacy_author: Kaldonis
   gs/capacityall.lic:
     owners: []
     legacy_author: Soliere
@@ -919,24 +1171,29 @@ scripts:
     legacy_author: Kaldonis
   gs/carousel2026.lic:
     owners: []
+    legacy_author: Tenaro
   gs/cartographer.lic:
     owners: []
     legacy_author: Ondreian
   gs/cashdeeds.lic:
     owners: []
-    legacy_author: Gwrawr (stayrange)
+    legacy_author: nobody
+    header_author: Gwrawr (stayrange)
   gs/cel.lic:
     owners: []
-    legacy_author: Gwrawr (stayrange)
+    legacy_author: nobody
+    header_author: Gwrawr (stayrange)
   gs/celerity.lic:
     owners: []
     legacy_author: Kaldonis
   gs/celeryme.lic:
     owners: []
-    legacy_author: Gnomad (PC)
+    legacy_author: Gnomad
+    header_author: Gnomad (PC)
   gs/censer.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC)
   gs/cfind.lic:
     owners: []
     legacy_author: Mertyn
@@ -948,10 +1205,12 @@ scripts:
     legacy_author: Kaldonis
   gs/champkill.lic:
     owners: []
-    legacy_author: Eklectic   stolen/modified from Nylis - modifed to aim for the
+    legacy_author: Eklectic   stolen
+    header_author: Eklectic   stolen/modified from Nylis - modifed to aim for the
       champions leg first to knock it down
   gs/chanterguide.lic:
     owners: []
+    legacy_author: Insodus
   gs/character-planner.lic:
     owners: []
     legacy_author: Dreaven
@@ -960,11 +1219,14 @@ scripts:
     legacy_author: Alastir
   gs/charge_enhanced.lic:
     owners: []
+    legacy_author: Malvash
   gs/chargeimbed.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/chargeitem.lic:
     owners: []
+    legacy_author: Salasin
   gs/charm.lic:
     owners: []
     legacy_author: Zedarius
@@ -973,52 +1235,65 @@ scripts:
     legacy_author: Mara
   gs/chatfail.lic:
     owners: []
+    legacy_author: Drafix
   gs/checkannounce.lic:
     owners: []
-    legacy_author: someone?
+    legacy_author: someone
+    header_author: someone?
   gs/checkbox.lic:
     owners: []
     legacy_author: Kaldonis
   gs/checkin.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/checksaturated.lic:
     owners: []
     legacy_author: Gillien
   gs/checkstaff.lic:
     owners: []
+    legacy_author: Godsatan
   gs/chia_pet.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: nobody
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/chiaglug.lic:
     owners: []
     legacy_author: Gillien
   gs/child-bigshot.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/child2.lic:
     owners: []
     legacy_author: Drafix
   gs/child2_maaghara.lic:
     owners: []
-    legacy_author: Drafix
+    legacy_author: Venzo
+    header_author: Drafix
   gs/childtower.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/chiseled.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/chrism-maker.lic:
     owners: []
-    legacy_author: Timbalt (credits to Aethor for original)
+    legacy_author: Timbalt
+    header_author: Timbalt (credits to Aethor for original)
   gs/chrism.lic:
     owners: []
+    legacy_author: Aethor
   gs/chrism2.lic:
     owners: []
+    legacy_author: Salasin
   gs/chrismforge.lic:
     owners: []
     legacy_author: Mystienne
   gs/chrismmake.lic:
     owners: []
-    legacy_author: Daedeus
+    legacy_author: Daedeeus
+    header_author: Daedeus
   gs/chrismsort.lic:
     owners: []
     legacy_author: Tatterclaws
@@ -1030,37 +1305,51 @@ scripts:
     legacy_author: Machtig
   gs/chuntpro.lic:
     owners: []
+    legacy_author: nobody
   gs/ci_fish.lic:
     owners: []
+    legacy_author: nobody
   gs/ci_fishing_weight.lic:
     owners: []
+    legacy_author: nobody
   gs/ci_games.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/ci_inventory_manager.lic:
     owners: []
+    legacy_author: Setsuko
   gs/ci_support_fishing.lic:
     owners: []
+    legacy_author: Alastir
   gs/cintel_huntpro.lic:
     owners: []
+    legacy_author: nobody
   gs/circle3.lic:
     owners: []
+    legacy_author: Arrot
   gs/citizenship.lic:
     owners: []
     legacy_author: Oweodry
   gs/citrove.lic:
     owners: []
+    legacy_author: nobody
   gs/claim.lic:
     owners: []
+    legacy_author: Ondreian
   gs/cleangear.lic:
     owners: []
-    legacy_author: Akono (lordakono@gmail.com)
+    legacy_author: Akono
+    header_author: Akono (lordakono@gmail.com)
   gs/clench.lic:
     owners: []
+    legacy_author: Logeerkamer
   gs/cleric325.lic:
     owners: []
+    legacy_author: Aethor
   gs/climatewear.lic:
     owners: []
+    legacy_author: Drafix
   gs/cloader.lic:
     owners: []
     legacy_author: Zegres
@@ -1072,12 +1361,14 @@ scripts:
     legacy_author: Ondreian
   gs/cman_calc.lic:
     owners: []
-    legacy_author: Gnomad (PC)
+    legacy_author: Gnomad
+    header_author: Gnomad (PC)
   gs/cobble.lic:
     owners: []
     legacy_author: Dreaven
   gs/coin4deed_z.lic:
     owners: []
+    legacy_author: Ziled
   gs/coinpouch.lic:
     owners: []
     legacy_author: Caithris
@@ -1086,14 +1377,18 @@ scripts:
     legacy_author: spiffyjr
   gs/collect_buy.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC)
   gs/collectcheck.lic:
     owners: []
+    legacy_author: Tovklar
   gs/collectible.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/collectible_type_data.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: nobody
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/collectibles.lic:
     owners: []
     legacy_author: Ondreian
@@ -1102,133 +1397,170 @@ scripts:
     legacy_author: Dreaven
   gs/coltv.lic:
     owners: []
-    legacy_author: Fib
+    legacy_author: nobody
+    header_author: Fib
   gs/combat-window.lic:
     owners: []
     legacy_author: Dreaven
   gs/combo_fury.lic:
     owners: []
+    legacy_author: Ashraam
   gs/come.lic:
     owners: []
+    legacy_author: krisrmgua
   gs/comp2.lic:
     owners: []
     legacy_author: Velana
   gs/companion-mana-tracking.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/companionwatch.lic:
     owners: []
+    legacy_author: Selfane
   gs/compass_and_wings.lic:
     owners: []
-    legacy_author: Khaell, Ruseoffools, Codex
+    legacy_author: Khaell
+    header_author: Khaell, Ruseoffools, Codex
   gs/complete-char-info.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/complete-info.lic:
     owners: []
     legacy_author: Dreaven
   gs/condemn.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/config.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/confluence_sort.lic:
     owners: []
+    legacy_author: Kalros
   gs/consolidateherbs.lic:
     owners: []
+    legacy_author: nobody
   gs/constant404.lic:
     owners: []
+    legacy_author: Saurven
   gs/container-window.lic:
     owners: []
     legacy_author: Dreaven
   gs/containers.lic:
     owners: []
+    legacy_author: Drafix
   gs/conundrum.lic:
     owners: []
+    legacy_author: Alastir
   gs/convert-guild-boost.lic:
     owners: []
+    legacy_author: Ondreian
   gs/converttime.lic:
     owners: []
     legacy_author: Mara
   gs/copy_script_settings.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/cost.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/count.lic:
     owners: []
+    legacy_author: Drafix
   gs/countbooklets.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: nobody
+    header_author: Phocosoen, ChatGPT
   gs/countpaidentries.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/coup.lic:
     owners: []
-    legacy_author: Gwrawr (stayrange)
+    legacy_author: Gwrawr
+    header_author: Gwrawr (stayrange)
   gs/creature_hp.lic:
     owners: []
     legacy_author: Nisugi
   gs/creaturewindow.lic:
     owners: []
-    legacy_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
+    legacy_author: Phocosoen
+    header_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
       Review), RuseofFools (Very Little)
   gs/crevice.lic:
     owners: []
     legacy_author: Valtizec
   gs/crimson_salt.lic:
     owners: []
-    legacy_author: Zedarius (reach out to @Zedarius on Discord with any issues)
+    legacy_author: Zedarius
+    header_author: Zedarius (reach out to @Zedarius on Discord with any issues)
   gs/cripple.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/crit-tracking.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/crit_type_tracker.lic:
     owners: []
     legacy_author: Gibreficul
   gs/crittracker.lic:
     owners: []
+    legacy_author: Kaelyr
   gs/crookedintent.lic:
     owners: []
     legacy_author: Gidion
   gs/crosscharcom.lic:
     owners: []
+    legacy_author: nobody
   gs/crosscharcom2.lic:
     owners: []
+    legacy_author: Arrot
   gs/crumbly.lic:
     owners: []
     legacy_author: Ponclast
   gs/crystal.lic:
     owners: []
+    legacy_author: Sissi
   gs/crystals.lic:
     owners: []
+    legacy_author: Selema
   gs/cs_tracker.lic:
     owners: []
+    legacy_author: nobody
   gs/cscalculator.lic:
     owners: []
     legacy_author: Gibreficul
   gs/csv_enhancive.lic:
     owners: []
+    legacy_author: Asoma
   gs/ctt_win.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/curseditemhandler.lic:
     owners: []
     legacy_author: Aethor Whiteaxe
   gs/cut.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/cutiepie.lic:
     owners: []
+    legacy_author: Sissi
   gs/dajesus.lic:
     owners: []
     legacy_author: Zegres
   gs/damagecontrol.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/darkforce.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/dart_squelch.lic:
     owners: []
     legacy_author: Xanlin
@@ -1237,14 +1569,17 @@ scripts:
     legacy_author: Maodan
   gs/dazed-and-confused.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/dc.lic:
     owners: []
     legacy_author: Zegres
   gs/ddig.lic:
     owners: []
+    legacy_author: Taleph
   gs/ddigmac.lic:
     owners: []
+    legacy_author: Taleph
   gs/dead_keepalive.lic:
     owners: []
     legacy_author: Xanlin
@@ -1253,46 +1588,61 @@ scripts:
     legacy_author: Kaldonis
   gs/deadstop.lic:
     owners: []
+    legacy_author: nobody
   gs/death_potions.lic:
     owners: []
     legacy_author: Gibreficul
   gs/death_potions_2.lic:
     owners: []
+    legacy_author: Xanlin
   gs/deathbot_ignore.lic:
     owners: []
+    legacy_author: Casis
   gs/deathlocation.lic:
     owners: []
     legacy_author: Hazado
   gs/deathlog.lic:
     owners: []
+    legacy_author: Drafix
   gs/deathopen.lic:
     owners: []
-    legacy_author: Nihiladrem (Nihiladrem on PC, Nihiladrem#9359 on Discord)
+    legacy_author: Nihiladrem
+    header_author: Nihiladrem (Nihiladrem on PC, Nihiladrem#9359 on Discord)
   gs/deathvambraces.lic:
     owners: []
+    legacy_author: Hazado
   gs/debugroomid.lic:
     owners: []
+    legacy_author: Keshan
   gs/dechanter.lic:
     owners: []
     legacy_author: Claudaro
   gs/decryption.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/deed.lic:
     owners: []
+    legacy_author: Jemiquist
   gs/deedcalc.lic:
     owners: []
-    legacy_author: elanthia-online
+    legacy_author: Tysong
+    header_author: elanthia-online
   gs/deedgemappraise.lic:
     owners: []
+    legacy_author: Xuilebkaas
   gs/deedgetincash_landing.lic:
     owners: []
+    legacy_author: Santa
   gs/deednobank.lic:
     owners: []
+    legacy_author: Gickna
   gs/deeds.lic:
     owners: []
-    legacy_author: Gwrawr (stayrange)
+    legacy_author: nobody
+    header_author: Gwrawr (stayrange)
   gs/deeds_landing.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/defense_calc.lic:
     owners: []
     legacy_author: Gibreficul
@@ -1301,54 +1651,74 @@ scripts:
     legacy_author: Kaldonis
   gs/deletemetest.lic:
     owners: []
+    legacy_author: Raltomer
   gs/deletemetest2.lic:
     owners: []
+    legacy_author: Dalzz
   gs/deliver.lic:
     owners: []
-    legacy_author: Brute
+    legacy_author: Ryjex
+    header_author: Brute
   gs/dephase.lic:
     owners: []
+    legacy_author: Selema
   gs/depocoins.lic:
     owners: []
+    legacy_author: Selema
   gs/deposit.lic:
     owners: []
+    legacy_author: nobody
   gs/dforge.lic:
     owners: []
+    legacy_author: nobody
   gs/dgrab.lic:
     owners: []
+    legacy_author: Danjio
   gs/digdug.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/digdusk.lic:
     owners: []
     legacy_author: Tysong
   gs/digger.lic:
     owners: []
-    legacy_author: Tysong
+    legacy_author: Salvashion
+    header_author: Tysong
   gs/diggy.lic:
     owners: []
+    legacy_author: Selema
   gs/dirty-deeds.lic:
     owners: []
     legacy_author: Dreaven
   gs/disarm-no-more.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/disarmbond.lic:
     owners: []
+    legacy_author: Machtig
   gs/disarmwatch.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/discard_trap_components.lic:
     owners: []
+    legacy_author: Wolenthor
   gs/disk_protector.lic:
     owners: []
+    legacy_author: Fupius
   gs/diskhider.lic:
     owners: []
+    legacy_author: Ruskos
   gs/disking.lic:
     owners: []
+    legacy_author: nobody
   gs/dispel_tracker.lic:
     owners: []
+    legacy_author: Nishima
   gs/diss.lic:
     owners: []
+    legacy_author: Aethor
   gs/distiller.lic:
     owners: []
     legacy_author: Brute
@@ -1357,48 +1727,62 @@ scripts:
     legacy_author: Tysong
   gs/dm.lic:
     owners: []
+    legacy_author: Taleph
   gs/dm2.lic:
     owners: []
+    legacy_author: nobody
   gs/dm_runner.lic:
     owners: []
     legacy_author: Alastir
   gs/dm_sellacc.lic:
     owners: []
+    legacy_author: Thelgor
   gs/dmtest.lic:
     owners: []
+    legacy_author: nobody
   gs/doctorwho.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/doit.lic:
     owners: []
     legacy_author: Nisch
   gs/dollsell.lic:
     owners: []
+    legacy_author: Taleph
   gs/donoharm.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/dont-lose-it.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/dontbreakyourhead.lic:
     owners: []
     legacy_author: Licel
   gs/dothethingwatch.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/dothis.lic:
     owners: []
+    legacy_author: Oubar
   gs/dr.lic:
     owners: []
+    legacy_author: nobody
   gs/dr_counter.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/dr_dig.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/dr_dig_watch.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/dr_sewers.lic:
     owners: []
     legacy_author: Alastir
@@ -1410,18 +1794,22 @@ scripts:
     legacy_author: Lunarwulf
   gs/dr_timer.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/draccorscript.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/draffle.lic:
     owners: []
+    legacy_author: nobody
   gs/drag.lic:
     owners: []
     legacy_author: Brute
   gs/dragstop.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/drarch.lic:
     owners: []
     legacy_author: Syphaer
@@ -1439,95 +1827,125 @@ scripts:
     legacy_author: anonymoose420
   gs/drgemsell.lic:
     owners: []
+    legacy_author: Taleph
   gs/drillsarge.lic:
     owners: []
+    legacy_author: Mekimin
   gs/drizzleback.lic:
     owners: []
-    legacy_author: Gnomad (PC)
+    legacy_author: Gnomad
+    header_author: Gnomad (PC)
   gs/drjunk.lic:
     owners: []
     legacy_author: Nairdin
   gs/drleaderboard.lic:
     owners: []
-    legacy_author: someone
+    legacy_author: Cinite
+    header_author: someone
   gs/drone.lic:
     owners: []
     legacy_author: Selema
   gs/dropall.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/dropalltype.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/dropbox.lic:
     owners: []
     legacy_author: Nomada
   gs/dsdprime.lic:
     owners: []
+    legacy_author: Ashraam
   gs/dskin.lic:
     owners: []
+    legacy_author: Cannel
   gs/duck-and-weave.lic:
     owners: []
+    legacy_author: Ondreian
   gs/duckduckgoose.lic:
     owners: []
-    legacy_author: Kitac (bbwhited@icloud.com)
+    legacy_author: Kitac
+    header_author: Kitac (bbwhited@icloud.com)
   gs/dump-spell-data.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/dumplocker.lic:
     owners: []
+    legacy_author: Selema
   gs/dunbox.lic:
     owners: []
-    legacy_author: Alastir (Nomada fork)
+    legacy_author: nobody
+    header_author: Alastir (Nomada fork)
   gs/dupes.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/durpdurp.lic:
     owners: []
+    legacy_author: Chulo
   gs/dusk_sell.lic:
     owners: []
     legacy_author: Dantax
   gs/duskclean.lic:
     owners: []
+    legacy_author: Alastir
   gs/duskdig.lic:
     owners: []
     legacy_author: Hazado
   gs/duskdigbin.lic:
     owners: []
-    legacy_author: Hazado
+    legacy_author: Genstealer
+    header_author: Hazado
   gs/duskruin_adventurer.lic:
     owners: []
+    legacy_author: nobody
   gs/duskruin_archaeologist.lic:
     owners: []
+    legacy_author: nobody
   gs/duskruin_arenatimer.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/duskruin_find_rat.lic:
     owners: []
     legacy_author: darkcipher
   gs/duskruin_loot.lic:
     owners: []
+    legacy_author: nobody
   gs/duskruin_sewer.lic:
     owners: []
-    legacy_author: darkcipher
+    legacy_author: Hazado
+    header_author: darkcipher
   gs/duskruin_sewer2.lic:
     owners: []
-    legacy_author: darkcipher
+    legacy_author: YouKnowIt
+    header_author: darkcipher
   gs/duskrunner.lic:
     owners: []
+    legacy_author: nobody
   gs/duskrunner_pawn.lic:
     owners: []
+    legacy_author: nobody
   gs/duskrunner_support.lic:
     owners: []
+    legacy_author: nobody
   gs/dwatch.lic:
     owners: []
+    legacy_author: nobody
   gs/dye_search.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/earthen.lic:
     owners: []
+    legacy_author: Selema
   gs/easy_pull.lic:
     owners: []
     legacy_author: Suprie
   gs/easykill.lic:
     owners: []
+    legacy_author: Nisugi
   gs/eat-left-wait.lic:
     owners: []
     legacy_author: Zagert
@@ -1542,12 +1960,15 @@ scripts:
     legacy_author: Zagert
   gs/eattack.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/eblade-gsf.lic:
     owners: []
+    legacy_author: nobody
   gs/ebladeall.lic:
     owners: []
-    legacy_author: Daedeus
+    legacy_author: Daedeeus
+    header_author: Daedeus
   gs/ebon_arena.lic:
     owners: []
     legacy_author: Lucullan
@@ -1559,11 +1980,14 @@ scripts:
     legacy_author: Giantphang
   gs/echeck.lic:
     owners: []
+    legacy_author: Selema
   gs/edit.lic:
     owners: []
+    legacy_author: Ondreian
   gs/effectsbar_sagapanel.lic:
     owners: []
-    legacy_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
+    legacy_author: Ruseoffools
+    header_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
       Review), RuseofFools (Very Little)
   gs/eforage.lic:
     owners: []
@@ -1573,6 +1997,7 @@ scripts:
     legacy_author: Jara
   gs/egdig.lic:
     owners: []
+    legacy_author: Taleph
   gs/egdig2.lic:
     owners: []
     legacy_author: Durakar
@@ -1581,46 +2006,63 @@ scripts:
     legacy_author: Shorthammer
   gs/eget.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/ego2.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/egquest.lic:
     owners: []
+    legacy_author: nobody
   gs/egsell.lic:
     owners: []
+    legacy_author: Taleph
   gs/egticker.lic:
     owners: []
+    legacy_author: Lucullan
   gs/electrocute.lic:
     owners: []
+    legacy_author: nobody
   gs/emp-helper.lic:
     owners: []
-    legacy_author: Felang Goredrinker
+    legacy_author: Hailye
+    header_author: Felang Goredrinker
   gs/empheal.lic:
     owners: []
+    legacy_author: Dirvy
   gs/emptylocker.lic:
     owners: []
+    legacy_author: nobody
   gs/enchant.lic:
     owners: []
+    legacy_author: Alastir
   gs/enchantcheck.lic:
     owners: []
-    legacy_author: Vailan (Vailan#0875 on discord)
+    legacy_author: Vailan
+    header_author: Vailan (Vailan#0875 on discord)
   gs/enchantnotes.lic:
     owners: []
+    legacy_author: Dgry
   gs/encumbrancebar.lic:
     owners: []
+    legacy_author: nobody
   gs/enemy_alert.lic:
     owners: []
+    legacy_author: Mara
   gs/energywings.lic:
     owners: []
-    legacy_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
+    legacy_author: Ruseoffools
+    header_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
       Review), RuseofFools (Very Little)
   gs/enhance.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/enhance2.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org) + Tsalinx
+    legacy_author: Tsalinx
+    header_author: Tillmen (tillmen@lichproject.org) + Tsalinx
   gs/enhancive.lic:
     owners: []
     legacy_author: Alastir
@@ -1629,30 +2071,42 @@ scripts:
     legacy_author: Dantax
   gs/enhancive_shopper.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/enhancive_watch.lic:
     owners: []
+    legacy_author: Alastir
   gs/enhancivesorter.lic:
     owners: []
-    legacy_author: Ryjex
+    legacy_author: nobody
+    header_author: Ryjex
   gs/enhcontainer.lic:
     owners: []
+    legacy_author: Morvik
   gs/enhrecalls.lic:
     owners: []
+    legacy_author: Nisugi
   gs/enhsaver.lic:
     owners: []
+    legacy_author: Aethor
   gs/enhwearing.lic:
     owners: []
+    legacy_author: Morvik
   gs/enlake.lic:
     owners: []
+    legacy_author: Zephyrn
   gs/enotsmeg.lic:
     owners: []
+    legacy_author: Ecnew
   gs/enotsmeg_phrases.lic:
     owners: []
+    legacy_author: Ecnew
   gs/ensorcell_calc.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/ensorcell_tracker.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/epop.lic:
     owners: []
     legacy_author: Essio
@@ -1661,35 +2115,45 @@ scripts:
     legacy_author: Gnomad
   gs/escape_voln_hermit.lic:
     owners: []
+    legacy_author: Ryjex
   gs/escapestom.lic:
     owners: []
+    legacy_author: Keski
   gs/esp_timestamp.lic:
     owners: []
     legacy_author: Xanlin
   gs/espansweringmachine.lic:
     owners: []
+    legacy_author: Ziled
   gs/esplocate.lic:
     owners: []
     legacy_author: Selema
   gs/essence.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: nobody
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/etchedstones.lic:
     owners: []
+    legacy_author: Ordim
   gs/event_support.lic:
     owners: []
+    legacy_author: nobody
   gs/evokerer.lic:
     owners: []
+    legacy_author: Flapjack
   gs/exitwindow.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/exp_sagapanel.lic:
     owners: []
-    legacy_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
+    legacy_author: Ruseoffools
+    header_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
       Review), RuseofFools (Very Little)
   gs/expandedview.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/expbrief.lic:
     owners: []
     legacy_author: SuperPowers
@@ -1701,7 +2165,8 @@ scripts:
     legacy_author: Alastir
   gs/exportmugstoyaml.lic:
     owners: []
-    legacy_author: Demandred
+    legacy_author: nobody
+    header_author: Demandred
   gs/express.lic:
     owners: []
     legacy_author: Selema
@@ -1710,6 +2175,7 @@ scripts:
     legacy_author: Nisugi
   gs/eyeswitch.lic:
     owners: []
+    legacy_author: Xanus
   gs/ezambush.lic:
     owners: []
     legacy_author: Machtig
@@ -1721,8 +2187,10 @@ scripts:
     legacy_author: Steworaeus
   gs/ezprice.lic:
     owners: []
+    legacy_author: Caithris
   gs/ezquest.lic:
     owners: []
+    legacy_author: Machtig
   gs/ezsigns.lic:
     owners: []
     legacy_author: Machtig
@@ -1731,16 +2199,22 @@ scripts:
     legacy_author: Machtig
   gs/facehugger.lic:
     owners: []
+    legacy_author: Logeerkamer
   gs/failsafe.lic:
     owners: []
+    legacy_author: Zegres
   gs/famecheck.lic:
     owners: []
+    legacy_author: nobody
   gs/famgo2.lic:
     owners: []
+    legacy_author: Ragz
   gs/familiarkeeper.lic:
     owners: []
+    legacy_author: Fupius
   gs/fastcc.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/fastkill.lic:
     owners: []
     legacy_author: Kaldonis
@@ -1755,31 +2229,41 @@ scripts:
     legacy_author: Machtig
   gs/favorpop.lic:
     owners: []
+    legacy_author: Darcimer
   gs/fe_test.lic:
     owners: []
+    legacy_author: Ensayn
   gs/feeder.lic:
     owners: []
-    legacy_author: elanthia-online
+    legacy_author: Tysong
+    header_author: elanthia-online
   gs/feint_calc.lic:
     owners: []
-    legacy_author: Gnomad (PC)
+    legacy_author: Gnomad
+    header_author: Gnomad (PC)
   gs/findcreature.lic:
     owners: []
     legacy_author: Nugt
   gs/findme.lic:
     owners: []
+    legacy_author: nobody
   gs/findmog.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/findnpc.lic:
     owners: []
+    legacy_author: Dirvy
   gs/findsal.lic:
     owners: []
+    legacy_author: Sleepyhead
   gs/findshop.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/findwarcamp.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/finish-it.lic:
     owners: []
     legacy_author: Dreaven
@@ -1791,8 +2275,10 @@ scripts:
     legacy_author: Oweodry
   gs/firecannon.lic:
     owners: []
+    legacy_author: Licel
   gs/firerepeatedly.lic:
     owners: []
+    legacy_author: Licel
   gs/fisticuffs.lic:
     owners: []
     legacy_author: Bhuryn
@@ -1801,52 +2287,67 @@ scripts:
     legacy_author: Ecnew
   gs/fix.lic:
     owners: []
+    legacy_author: nobody
   gs/fixdb.lic:
     owners: []
+    legacy_author: Alastir
   gs/fixed-forge-perfects.lic:
     owners: []
+    legacy_author: Nairdin
   gs/fixit.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/fizzfuse.lic:
     owners: []
     legacy_author: Fizzleworth
   gs/flag-simulator.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/flameaura.lic:
     owners: []
     legacy_author: Machtig
   gs/flaretracker.lic:
     owners: []
+    legacy_author: nobody
   gs/flaretracker_2.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/flarewindow.lic:
     owners: []
-    legacy_author: Codex, ClaudeCode, Phocosoen
+    legacy_author: Phocosoen
+    header_author: Codex, ClaudeCode, Phocosoen
   gs/flaskbundle.lic:
     owners: []
+    legacy_author: LostRanger
   gs/flesh.lic:
     owners: []
     legacy_author: Brute
   gs/fletch-ranks.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/fletching.lic:
     owners: []
+    legacy_author: Dalzashel
   gs/flextape.lic:
     owners: []
+    legacy_author: nobody
   gs/flowergirl.lic:
     owners: []
     legacy_author: Kaldonis
   gs/fly.lic:
     owners: []
+    legacy_author: Ryjex
   gs/flystaff.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/focusvsspells.lic:
     owners: []
     legacy_author: Andreas
   gs/fofgames.lic:
     owners: []
+    legacy_author: Alastir
   gs/foliod.lic:
     owners: []
     legacy_author: Steworaeus
@@ -1855,7 +2356,8 @@ scripts:
     legacy_author: Caithris
   gs/follow2.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/foodshopper.lic:
     owners: []
     legacy_author: Phocosoen
@@ -1864,48 +2366,61 @@ scripts:
     legacy_author: Kaldonis
   gs/foragewindow.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/foreachlich4.lic:
     owners: []
     legacy_author: Nagrad
   gs/forge-perfects-fixed.lic:
     owners: []
+    legacy_author: Interestin
   gs/forge-perfects.lic:
     owners: []
+    legacy_author: Moredin
   gs/forge.lic:
     owners: []
+    legacy_author: Alastir
   gs/forge_loop.lic:
     owners: []
+    legacy_author: Celebros
   gs/formatfix.lic:
     owners: []
+    legacy_author: Hazado
   gs/fox.lic:
     owners: []
+    legacy_author: nobody
   gs/fox2020.lic:
     owners: []
+    legacy_author: Obelin
   gs/foxfox.lic:
     owners: []
     legacy_author: Arianiss
   gs/foxhunt.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/foxpixiehunt.lic:
     owners: []
     legacy_author: Arianiss
   gs/foxy.lic:
     owners: []
+    legacy_author: Selema
   gs/fragment.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC), original Nylis
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC), original Nylis
   gs/fragrance.lic:
     owners: []
     legacy_author: Nomada
   gs/freddie_mercury.lic:
     owners: []
+    legacy_author: Ecnew
   gs/freelinmur.lic:
     owners: []
     legacy_author: Zegres
   gs/friendList.lic:
     owners: []
+    legacy_author: Phoenixfir
   gs/friends.lic:
     owners: []
     legacy_author: Luxelle
@@ -1914,27 +2429,35 @@ scripts:
     legacy_author: Kaetel
   gs/fuck_forging.lic:
     owners: []
+    legacy_author: Gnomad
   gs/fuck_you_water_tunnels.lic:
     owners: []
     legacy_author: Gibreficul
   gs/fuckoff.lic:
     owners: []
+    legacy_author: Nihiladrem
   gs/fullhands.lic:
     owners: []
-    legacy_author: machtig
+    legacy_author: Machtig
+    header_author: machtig
   gs/fun-with-dreaven-video-1.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/fun-with-dreaven-video-2.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/funexp.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/fyreim.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Nairdin
+    header_author: Tysong (horibu on PC)
   gs/g2n.lic:
     owners: []
+    legacy_author: Ensayn
   gs/gangplank.lic:
     owners: []
     legacy_author: Ensayn
@@ -1949,18 +2472,24 @@ scripts:
     legacy_author: Alastir
   gs/gaze.lic:
     owners: []
+    legacy_author: Telum
   gs/gbank.lic:
     owners: []
-    legacy_author: Kris
+    legacy_author: krisrmgua
+    header_author: Kris
   gs/gboost.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/gbount.lic:
     owners: []
+    legacy_author: Breeze
   gs/gbtest.lic:
     owners: []
+    legacy_author: Teror
   gs/gearinfo.lic:
     owners: []
+    legacy_author: Zhiart
   gs/gem-jars.lic:
     owners: []
     legacy_author: Nisch
@@ -1969,6 +2498,7 @@ scripts:
     legacy_author: Lucullan
   gs/gembuyer.lic:
     owners: []
+    legacy_author: nobody
   gs/gemdeeds.lic:
     owners: []
     legacy_author: Demandred
@@ -1980,33 +2510,41 @@ scripts:
     legacy_author: Caithris
   gs/gemhoarder2.lic:
     owners: []
-    legacy_author: Caithris, Falicor
+    legacy_author: Uggh
+    header_author: Caithris, Falicor
   gs/gemologist.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/gems.lic:
     owners: []
     legacy_author: Brute
   gs/gems2deeds.lic:
     owners: []
+    legacy_author: Samrit
   gs/gems2deedstv.lic:
     owners: []
-    legacy_author: defunct
+    legacy_author: Demandred
+    header_author: defunct
   gs/gems2deedswl.lic:
     owners: []
-    legacy_author: defunct
+    legacy_author: Demandred
+    header_author: defunct
   gs/gems_2jars.lic:
     owners: []
+    legacy_author: Zippz
   gs/gemscounter.lic:
     owners: []
     legacy_author: Nisch
   gs/gemsell.lic:
     owners: []
+    legacy_author: Taleph
   gs/gemseller.lic:
     owners: []
     legacy_author: Caithris
   gs/gemsort.lic:
     owners: []
+    legacy_author: Zhiart
   gs/gemstone-tracker.lic:
     owners: []
     legacy_author: Dreaven
@@ -2024,6 +2562,7 @@ scripts:
     legacy_author: Caithris
   gs/gemvaluestracker.lic:
     owners: []
+    legacy_author: Alastir
   gs/gemvoucher.lic:
     owners: []
     legacy_author: Gillien
@@ -2032,30 +2571,39 @@ scripts:
     legacy_author: Dreaven
   gs/gentle.lic:
     owners: []
+    legacy_author: nobody
   gs/get-locker-id.lic:
     owners: []
+    legacy_author: Nisch
   gs/getagrip.lic:
     owners: []
     legacy_author: Machtig
   gs/getall.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/getalltype.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/getcmranks.lic:
     owners: []
     legacy_author: Smaulfury
   gs/getexp.lic:
     owners: []
-    legacy_author: Kris
+    legacy_author: krisrmgua
+    header_author: Kris
   gs/getgem.lic:
     owners: []
+    legacy_author: nobody
   gs/getnote.lic:
     owners: []
+    legacy_author: Venzo
   gs/getsilver.lic:
     owners: []
+    legacy_author: Venzo
   gs/getspells.lic:
     owners: []
-    legacy_author: Kris
+    legacy_author: krisrmgua
+    header_author: Kris
   gs/gettable.lic:
     owners: []
     legacy_author: Mara
@@ -2064,17 +2612,21 @@ scripts:
     legacy_author: Gwrawr
   gs/gfish.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/gforge.lic:
     owners: []
     legacy_author: Mikefence
   gs/gforgeb.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/ggmybounty.lic:
     owners: []
+    legacy_author: Santa
   gs/gh-update.lic:
     owners: []
+    legacy_author: Ondreian
   gs/ghostbux.lic:
     owners: []
     legacy_author: Giantphang
@@ -2083,27 +2635,35 @@ scripts:
     legacy_author: Alastir
   gs/ghoul_2022.lic:
     owners: []
+    legacy_author: Xanlin
   gs/ghoul_ci.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/gibs_pickpocket_helper.lic:
     owners: []
     legacy_author: Gibreficul
   gs/gibs_purify.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/giftbox.lic:
     owners: []
+    legacy_author: Ondreian
   gs/gird.lic:
     owners: []
+    legacy_author: nobody
   gs/giveall.lic:
     owners: []
     legacy_author: Soliere
   gs/giveallsilvers.lic:
     owners: []
+    legacy_author: nobody
   gs/giveaway.lic:
     owners: []
+    legacy_author: Nisugi
   gs/givecrates.lic:
     owners: []
+    legacy_author: Licel
   gs/givesafe.lic:
     owners: []
     legacy_author: Ponclast
@@ -2115,31 +2675,39 @@ scripts:
     legacy_author: Selema
   gs/gloot.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/go2bandits.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/go2enhanced.lic:
     owners: []
-    legacy_author: Ponclast
+    legacy_author: nobody
+    header_author: Ponclast
   gs/go2esp.lic:
     owners: []
     legacy_author: Selema
   gs/go2fam.lic:
     owners: []
+    legacy_author: Tillmen
   gs/go2locate.lic:
     owners: []
+    legacy_author: Tillmen
   gs/go2name-2.lic:
     owners: []
+    legacy_author: Xanlin
   gs/go2name.lic:
     owners: []
     legacy_author: Gibreficul
   gs/go2shop.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/go2table.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/goals.lic:
     owners: []
     legacy_author: Tysong
@@ -2151,13 +2719,17 @@ scripts:
     legacy_author: Zedarius
   gs/gondola.lic:
     owners: []
+    legacy_author: Ryjex
   gs/gospaladin2.lic:
     owners: []
+    legacy_author: Nylis
   gs/gospaladinfinal.lic:
     owners: []
+    legacy_author: Nylis
   gs/gotoandback.lic:
     owners: []
-    legacy_author: Soulheaven
+    legacy_author: Lobsterman
+    header_author: Soulheaven
   gs/gottago.lic:
     owners: []
     legacy_author: Selema
@@ -2169,11 +2741,14 @@ scripts:
     legacy_author: Giantphang
   gs/grabgbb.lic:
     owners: []
+    legacy_author: Nairdin
   gs/gracemon.lic:
     owners: []
-    legacy_author: Gwrawr (stayrange)
+    legacy_author: nobody
+    header_author: Gwrawr (stayrange)
   gs/graveyard_fix.lic:
     owners: []
+    legacy_author: Tysong
   gs/grguild.lic:
     owners: []
     legacy_author: Kalros
@@ -2182,9 +2757,11 @@ scripts:
     legacy_author: Gibreficul
   gs/grids.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/grimcount.lic:
     owners: []
+    legacy_author: Jareshen
   gs/grind.lic:
     owners: []
     legacy_author: Kaldonis
@@ -2193,37 +2770,46 @@ scripts:
     legacy_author: Zedarius
   gs/grit.lic:
     owners: []
+    legacy_author: nobody
   gs/gritapply.lic:
     owners: []
-    legacy_author: Rinkidinkicus (via Claude)
+    legacy_author: Rinkidinkicus
+    header_author: Rinkidinkicus (via Claude)
   gs/grofl-auto.lic:
     owners: []
-    legacy_author: Azanoth (all credit to Glaves)
+    legacy_author: Azanoth
+    header_author: Azanoth (all credit to Glaves)
   gs/grofl-cleanup.lic:
     owners: []
+    legacy_author: Azanoth
   gs/group2.lic:
     owners: []
     legacy_author: Oweodry
   gs/group_ajar.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/groupbars.lic:
     owners: []
     legacy_author: Grhim
   gs/groupdisk.lic:
     owners: []
-    legacy_author: Kris
+    legacy_author: krisrmgua
+    header_author: Kris
   gs/growfish.lic:
     owners: []
-    legacy_author: Community Collaboration
+    legacy_author: Lobsterman
+    header_author: Community Collaboration
   gs/gs3autoroller.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/gs3level.lic:
     owners: []
     legacy_author: Xorus
   gs/gs4tools.lic:
     owners: []
+    legacy_author: DCubed
   gs/gsd.lic:
     owners: []
     legacy_author: Durgrimst
@@ -2235,23 +2821,29 @@ scripts:
     legacy_author: Falvicar
   gs/gsigns.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/gsing.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/gsmagical.lic:
     owners: []
-    legacy_author: Soulheaven
+    legacy_author: Lobsterman
+    header_author: Soulheaven
   gs/gst.lic:
     owners: []
+    legacy_author: Nugt
   gs/gswiki.lic:
     owners: []
+    legacy_author: Donquix
   gs/gtk3-sloot.lic:
     owners: []
     legacy_author: Demandred
   gs/gtk3-thanker.lic:
     owners: []
-    legacy_author: Vailan (Vailan#0875 on discord)
+    legacy_author: Vailan
+    header_author: Vailan (Vailan#0875 on discord)
   gs/gtot.lic:
     owners: []
     legacy_author: Glaves
@@ -2260,52 +2852,68 @@ scripts:
     legacy_author: Dreaven
   gs/guidebookquest.lic:
     owners: []
-    legacy_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
+    legacy_author: Ruseoffools
+    header_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
       Review), RuseofFools (Very Little)
   gs/gunnersmate.lic:
     owners: []
+    legacy_author: nobody
   gs/gwrawrmon.lic:
     owners: []
-    legacy_author: Gwrawr (stayrange)
+    legacy_author: nobody
+    header_author: Gwrawr (stayrange)
   gs/habitual_side_stepper.lic:
     owners: []
-    legacy_author: Your Name
+    legacy_author: Ecnew
+    header_author: Your Name
   gs/halt.lic:
     owners: []
     legacy_author: Alastir
   gs/handler.lic:
     owners: []
+    legacy_author: Kibosen
   gs/hardcore.lic:
     owners: []
     legacy_author: Kaldonis
   gs/haste-ortar.lic:
     owners: []
+    legacy_author: Nylis
   gs/hasteme.lic:
     owners: []
+    legacy_author: Daedeus
   gs/hastetimer.lic:
     owners: []
+    legacy_author: Alsthar
   gs/hat_queue.lic:
     owners: []
+    legacy_author: nobody
   gs/hazardwindow.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/heal.lic:
     owners: []
+    legacy_author: Tayre
   gs/heal2.lic:
     owners: []
+    legacy_author: Veneyeth
   gs/heal_tracker.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/healbot2025.lic:
     owners: []
+    legacy_author: Castiael
   gs/healme.lic:
     owners: []
     legacy_author: Alastir
   gs/healself.lic:
     owners: []
+    legacy_author: Ashraam
   gs/health-tracker.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/health.lic:
     owners: []
     legacy_author: Alastir
@@ -2314,11 +2922,14 @@ scripts:
     legacy_author: Arianiss
   gs/heist_tracker.lic:
     owners: []
+    legacy_author: Athias
   gs/help-osashare.lic:
     owners: []
+    legacy_author: nobody
   gs/help-share.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/helpfolks.lic:
     owners: []
     legacy_author: Cait
@@ -2327,29 +2938,40 @@ scripts:
     legacy_author: Jara
   gs/herb.lic:
     owners: []
+    legacy_author: Rumbletum
   gs/herball.lic:
     owners: []
+    legacy_author: Sissi
   gs/herball2.lic:
     owners: []
+    legacy_author: Sissi
   gs/herbheal.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/herbhealHURSHALFIX.lic:
     owners: []
+    legacy_author: nobody
   gs/herbmaster.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: nobody
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/herbs.lic:
     owners: []
+    legacy_author: Jaztemise
   gs/herbs2.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/hexmal.lic:
     owners: []
+    legacy_author: Hexbane
   gs/hforge.lic:
     owners: []
+    legacy_author: Eliseus
   gs/high_ds.lic:
     owners: []
+    legacy_author: Tysong
   gs/high_type.lic:
     owners: []
     legacy_author: Ensayn
@@ -2358,6 +2980,7 @@ scripts:
     legacy_author: Mystienne
   gs/highlight_links.lic:
     owners: []
+    legacy_author: Velana
   gs/highlight_surita.lic:
     owners: []
     legacy_author: Amn
@@ -2366,21 +2989,26 @@ scripts:
     legacy_author: Peggyanne
   gs/hinterwildriverfix.lic:
     owners: []
-    legacy_author: Selfane
+    legacy_author: nobody
+    header_author: Selfane
   gs/hinterwilds.lic:
     owners: []
     legacy_author: Machtig
   gs/hitlist.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/homefix.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC)
   gs/honor_among_thieves.lic:
     owners: []
-    legacy_author: Nisugi
+    legacy_author: nobody
+    header_author: Nisugi
   gs/honoramongthieves.lic:
     owners: []
+    legacy_author: nobody
   gs/hotpot.lic:
     owners: []
     legacy_author: Emmavaria
@@ -2389,25 +3017,32 @@ scripts:
     legacy_author: Oweodry
   gs/hp.lic:
     owners: []
+    legacy_author: Alyiel
   gs/hps.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/htsorter.lic:
     owners: []
-    legacy_author: Ensayn (based on sorter by Tillmen)
+    legacy_author: Ensayn
+    header_author: Ensayn (based on sorter by Tillmen)
   gs/hunt.lic:
     owners: []
     legacy_author: Zagert
   gs/hunt2.lic:
     owners: []
+    legacy_author: Zevros
   gs/hunt_begin.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/hunt_end.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/huntingareas.lic:
     owners: []
+    legacy_author: Salasin
   gs/huntmaster.lic:
     owners: []
     legacy_author: Kragdruk
@@ -2416,20 +3051,26 @@ scripts:
     legacy_author: Mertyn
   gs/huntpro.lic:
     owners: []
+    legacy_author: Jara
   gs/huntsuggest.lic:
     owners: []
-    legacy_author: NecroDeus
+    legacy_author: Necrodeus
+    header_author: NecroDeus
   gs/hw_hunter_attack.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/hw_hunter_follower.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/hw_hunter_follower_support.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/hwbounty.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/iamannpc.lic:
     owners: []
     legacy_author: Licel
@@ -2438,25 +3079,32 @@ scripts:
     legacy_author: Kaldonis
   gs/idleaction.lic:
     owners: []
+    legacy_author: nobody
   gs/idleguard.lic:
     owners: []
-    legacy_author: Witfog
+    legacy_author: The_Best_Defence
+    header_author: Witfog
   gs/iempath.lic:
     owners: []
     legacy_author: Monotonous
   gs/iflingpoo.lic:
     owners: []
+    legacy_author: Glaves
   gs/ifttt.lic:
     owners: []
     legacy_author: Gnomad
   gs/ignite.lic:
     owners: []
+    legacy_author: nobody
   gs/ignore.lic:
     owners: []
+    legacy_author: Alastir
   gs/iherbalist.lic:
     owners: []
+    legacy_author: Naberios
   gs/illisorcguild.lic:
     owners: []
+    legacy_author: Caithris
   gs/illusion_tutor.lic:
     owners: []
     legacy_author: Kaldonis
@@ -2465,17 +3113,22 @@ scripts:
     legacy_author: Kaldonis
   gs/imagination.lic:
     owners: []
+    legacy_author: Dendum
   gs/imbed.lic:
     owners: []
+    legacy_author: nobody
   gs/imbed_rods.lic:
     owners: []
+    legacy_author: Alastir
   gs/imbue_amulet.lic:
     owners: []
+    legacy_author: nobody
   gs/imprint_heal.lic:
     owners: []
     legacy_author: Dantax
   gs/imprintcheck.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/imtrest.lic:
     owners: []
     legacy_author: Machtig
@@ -2484,41 +3137,51 @@ scripts:
     legacy_author: Elvish
   gs/inactivespells.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/infected.lic:
     owners: []
-    legacy_author: Xanlin
+    legacy_author: nobody
+    header_author: Xanlin
   gs/infomon_backup.lic:
     owners: []
-    legacy_author: Alastir (tillmen@lichproject.org)
+    legacy_author: nobody
+    header_author: Alastir (tillmen@lichproject.org)
   gs/infomoncommageddon.lic:
     owners: []
-    legacy_author: Scarswyrth (only uploaded this)
+    legacy_author: Scarswyrth
+    header_author: Scarswyrth (only uploaded this)
   gs/infomonfixspells.lic:
     owners: []
-    legacy_author: Scarswyrth (only uploaded this)
+    legacy_author: Selfane
+    header_author: Scarswyrth (only uploaded this)
   gs/infuse.lic:
     owners: []
     legacy_author: NotAramund
   gs/infuse_scroll.lic:
     owners: []
+    legacy_author: Ashraam
   gs/injurywatch.lic:
     owners: []
     legacy_author: Mystienne
   gs/inkweeks.lic:
     owners: []
-    legacy_author: Elkiros (based off of ElanthiaOnline's ;tears script)
+    legacy_author: Elkiros
+    header_author: Elkiros (based off of ElanthiaOnline's ;tears script)
   gs/inkweeks2.lic:
     owners: []
-    legacy_author: Elkiros (based off of ElanthiaOnline's ;tears script)
+    legacy_author: Alfryd
+    header_author: Elkiros (based off of ElanthiaOnline's ;tears script)
   gs/inquiconundrum.lic:
     owners: []
     legacy_author: Kyrandos
   gs/inquisition.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/inspect.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/inspectarmor.lic:
     owners: []
     legacy_author: Takoa
@@ -2536,17 +3199,22 @@ scripts:
     legacy_author: Demandred
   gs/intel_gentle.lic:
     owners: []
+    legacy_author: nobody
   gs/intel_huntpro.lic:
     owners: []
+    legacy_author: Jara
   gs/intown.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/invdb-beta.lic:
     owners: []
-    legacy_author: Xanlin (also Xanlin on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (also Xanlin on discord)
   gs/invdb.lic:
     owners: []
-    legacy_author: Xanlin (also Xanlin on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (also Xanlin on discord)
   gs/inventory-buddy.lic:
     owners: []
     legacy_author: Dreaven
@@ -2555,8 +3223,10 @@ scripts:
     legacy_author: Kaldonis
   gs/invloc.lic:
     owners: []
+    legacy_author: Drafix
   gs/invmanager.lic:
     owners: []
+    legacy_author: Dgry
   gs/invmgr.lic:
     owners: []
     legacy_author: Drafix
@@ -2565,99 +3235,130 @@ scripts:
     legacy_author: Fyrrow
   gs/invoker-window.lic:
     owners: []
-    legacy_author: nishima
+    legacy_author: Nishima
+    header_author: nishima
   gs/invokerhours.lic:
     owners: []
     legacy_author: Xanlin
   gs/invokertime.lic:
     owners: []
+    legacy_author: krisrmgua
   gs/iron.lic:
     owners: []
+    legacy_author: Hazado
   gs/iron_maker.lic:
     owners: []
-    legacy_author: Paul(Triex)
+    legacy_author: Paul
+    header_author: Paul(Triex)
   gs/iron_tycoon.lic:
     owners: []
+    legacy_author: Humac
   gs/ironmanplate.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/ironslab.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/ironslab_m.lic:
     owners: []
+    legacy_author: Maze
   gs/isharpie.lic:
     owners: []
+    legacy_author: Kyrandos
   gs/isigils_new.lic:
     owners: []
+    legacy_author: Fulmen
   gs/isigils_with_bandages.lic:
     owners: []
+    legacy_author: Fulmen
   gs/isigns_new.lic:
     owners: []
+    legacy_author: Fulmen
   gs/ising.lic:
     owners: []
-    legacy_author: Ifor Get (DrunkenDurfin)
+    legacy_author: Aethor
+    header_author: Ifor Get (DrunkenDurfin)
   gs/isingmin.lic:
     owners: []
-    legacy_author: Ifor Get (DrunkenDurfin)
+    legacy_author: Ashraam
+    header_author: Ifor Get (DrunkenDurfin)
   gs/itemagic.lic:
     owners: []
-    legacy_author: Juspera, working off Daedeeus's itemmagic script
+    legacy_author: Juspera
+    header_author: Juspera, working off Daedeeus's itemmagic script
   gs/itemdb.lic:
     owners: []
     legacy_author: Drafix
   gs/itemmagic.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/itemnote.lic:
     owners: []
+    legacy_author: Caithris
   gs/itemnotes.lic:
     owners: []
+    legacy_author: nobody
   gs/itemprop.lic:
     owners: []
     legacy_author: Maze
   gs/iza.lic:
     owners: []
+    legacy_author: Eklectic
   gs/jailbox.lic:
     owners: []
+    legacy_author: Kaldonis
   gs/jailboxthatworks.lic:
     owners: []
+    legacy_author: nobody
   gs/jar_it.lic:
     owners: []
+    legacy_author: Arinnaer
   gs/jarcatch.lic:
     owners: []
     legacy_author: Mara
   gs/jars.lic:
     owners: []
+    legacy_author: Salasin
   gs/jarserve2.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/jarserve_set_jarsacks.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/jas.lic:
     owners: []
+    legacy_author: nobody
   gs/jastev.lic:
     owners: []
     legacy_author: Dreaven
   gs/jbc.lic:
     owners: []
+    legacy_author: Ensayn
   gs/jchat.lic:
     owners: []
+    legacy_author: nobody
   gs/jdeed.lic:
     owners: []
     legacy_author: Jara
   gs/jdisable.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/jewel.lic:
     owners: []
     legacy_author: Dyrewulf
   gs/jewelina.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/jewels.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/jfloo.lic:
     owners: []
     legacy_author: Jara
@@ -2669,38 +3370,47 @@ scripts:
     legacy_author: Jara
   gs/jinfo.lic:
     owners: []
+    legacy_author: nobody
   gs/jlr.lic:
     owners: []
+    legacy_author: nobody
   gs/jlsing.lic:
     owners: []
     legacy_author: Jara
   gs/joust.lic:
     owners: []
+    legacy_author: Alastir
   gs/joust22.lic:
     owners: []
     legacy_author: Demandred
   gs/jousting.lic:
     owners: []
+    legacy_author: nobody
   gs/joustsmart.lic:
     owners: []
     legacy_author: Tovklar
   gs/joustsmart2020.lic:
     owners: []
-    legacy_author: Tovklar (with fix by Elkiros)
+    legacy_author: Elkiros
+    header_author: Tovklar (with fix by Elkiros)
   gs/joustsmart2021.lic:
     owners: []
-    legacy_author: Tovklar (with fix by Elkiros)
+    legacy_author: nobody
+    header_author: Tovklar (with fix by Elkiros)
   gs/js.lic:
     owners: []
+    legacy_author: Ensayn
   gs/juice.lic:
     owners: []
-    legacy_author: Elkiros (based off of ElanthiaOnline's ;tears script)
+    legacy_author: Elkiros
+    header_author: Elkiros (based off of ElanthiaOnline's ;tears script)
   gs/juice2.lic:
     owners: []
     legacy_author: Ponclast
   gs/julenne.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/junktrawl.lic:
     owners: []
     legacy_author: Hexbane
@@ -2712,6 +3422,7 @@ scripts:
     legacy_author: Jara
   gs/juryrig.lic:
     owners: []
+    legacy_author: Ensayn
   gs/kdisarm.lic:
     owners: []
     legacy_author: Kaldonis
@@ -2720,21 +3431,28 @@ scripts:
     legacy_author: Hailye
   gs/keep213.lic:
     owners: []
+    legacy_author: JL177
   gs/keep_spell_active.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/keep_spells.lic:
     owners: []
+    legacy_author: nobody
   gs/keepa2.lic:
     owners: []
+    legacy_author: Ensayn
   gs/keepalive.lic:
     owners: []
+    legacy_author: Velana
   gs/keepalive_new.lic:
     owners: []
+    legacy_author: Alastir
   gs/keepbeacon.lic:
     owners: []
     legacy_author: Machtig
   gs/keepbless.lic:
     owners: []
+    legacy_author: Zishral
   gs/keepmealive.lic:
     owners: []
     legacy_author: Nisch
@@ -2743,18 +3461,23 @@ scripts:
     legacy_author: Machtig
   gs/keepsigns.lic:
     owners: []
+    legacy_author: Tillmen
   gs/keepsurge.lic:
     owners: []
     legacy_author: Machtig
   gs/keepthoughts.lic:
     owners: []
-    legacy_author: Sulien (SulienWaggles on PC, sulieneq@gmail.com)
+    legacy_author: Sulien
+    header_author: Sulien (SulienWaggles on PC, sulieneq@gmail.com)
   gs/kfatoll.lic:
     owners: []
+    legacy_author: Machtig
   gs/kfbandit.lic:
     owners: []
+    legacy_author: Machtig
   gs/kffinish.lic:
     owners: []
+    legacy_author: Machtig
   gs/kfpool.lic:
     owners: []
     legacy_author: Zegres
@@ -2766,21 +3489,27 @@ scripts:
     legacy_author: Machtig
   gs/kfthroat.lic:
     owners: []
+    legacy_author: Zegres
   gs/killbigshot.lic:
     owners: []
+    legacy_author: Claudaro
   gs/killcounter.lic:
     owners: []
+    legacy_author: Caithris
   gs/kisskiss.lic:
     owners: []
-    legacy_author: someone
+    legacy_author: Cinite
+    header_author: someone
   gs/kneel.lic:
     owners: []
     legacy_author: Illithek
   gs/kneeler.lic:
     owners: []
+    legacy_author: Flapjack
   gs/knit.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/kpop.lic:
     owners: []
     legacy_author: Kaldonis
@@ -2789,79 +3518,103 @@ scripts:
     legacy_author: spiffyjr
   gs/krisgo.lic:
     owners: []
-    legacy_author: Kris
+    legacy_author: krisrmgua
+    header_author: Kris
   gs/kstwatch.lic:
     owners: []
-    legacy_author: Claudaro (With contributions from Tysong)
+    legacy_author: Claudaro
+    header_author: Claudaro (With contributions from Tysong)
   gs/labelherbs.lic:
     owners: []
     legacy_author: Lieo
   gs/lajespur.lic:
     owners: []
+    legacy_author: Amerek
   gs/languagewindow.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/laraselling.lic:
     owners: []
+    legacy_author: Ryaden
   gs/laugh.lic:
     owners: []
-    legacy_author: Ryjex
+    legacy_author: nobody
+    header_author: Ryjex
   gs/lazymove.lic:
     owners: []
-    legacy_author: nishima
+    legacy_author: nobody
+    header_author: nishima
   gs/lcheck.lic:
     owners: []
+    legacy_author: Gromsph
   gs/ldnotebundle.lic:
     owners: []
     legacy_author: Claudaro
   gs/leech.lic:
     owners: []
-    legacy_author: Nihiladrem (Nihiladrem on PC)
+    legacy_author: Nihiladrem
+    header_author: Nihiladrem (Nihiladrem on PC)
   gs/legend.lic:
     owners: []
+    legacy_author: nobody
   gs/lessershroud.lic:
     owners: []
+    legacy_author: Nairdin
   gs/level1.lic:
     owners: []
+    legacy_author: spiffyjr
   gs/librarian.lic:
     owners: []
     legacy_author: Bhuryn
   gs/lich-set-login.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/lichid_to_uid.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: nobody
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/lifeweaver.lic:
     owners: []
-    legacy_author: 'Kitac (Billy) with Claude   version: 2.0.0 (2026-10-26)   tags:
+    legacy_author: Kitac
+    header_author: 'Kitac (Billy) with Claude   version: 2.0.0 (2026-10-26)   tags:
       empath, heal, group'
   gs/lilsebastian.lic:
     owners: []
+    legacy_author: Machtig
   gs/link.lic:
     owners: []
     legacy_author: Gnomad
   gs/linmur.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/linmurdusk.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/linmurloot.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/linmurunload.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/listcapacity.lic:
     owners: []
+    legacy_author: Nairdin
   gs/lk.lic:
     owners: []
+    legacy_author: nobody
   gs/lmapp.lic:
     owners: []
+    legacy_author: Drafix
   gs/lnet2.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/load.lic:
     owners: []
     legacy_author: Eklectic
@@ -2870,80 +3623,106 @@ scripts:
     legacy_author: Licel
   gs/loadidol.lic:
     owners: []
+    legacy_author: Lucullan
   gs/loadout.lic:
     owners: []
     legacy_author: Machtig
   gs/loca.lic:
     owners: []
+    legacy_author: Ondreian
   gs/lockdown.lic:
     owners: []
     legacy_author: m444w
   gs/locker-get.lic:
     owners: []
-    legacy_author: Xanlin (also Xanlin on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (also Xanlin on discord)
   gs/locker.lic:
     owners: []
+    legacy_author: Selema
   gs/locker2.lic:
     owners: []
+    legacy_author: Cortix
   gs/lockerswap.lic:
     owners: []
+    legacy_author: Drekoi
   gs/lockformulae.lic:
     owners: []
+    legacy_author: Greminty
   gs/lockmaster.lic:
     owners: []
+    legacy_author: Faulkil
   gs/lockpick-maker.lic:
     owners: []
+    legacy_author: Timbalt
   gs/lockpickget.lic:
     owners: []
+    legacy_author: Ashman
   gs/lockpicks.lic:
     owners: []
+    legacy_author: Jareshen
   gs/lockranges.lic:
     owners: []
     legacy_author: Caithris
   gs/locks.lic:
     owners: []
+    legacy_author: nobody
   gs/locksmehrquest.lic:
     owners: []
     legacy_author: Drafix
   gs/locksmith.lic:
     owners: []
+    legacy_author: Danjio
   gs/locksmithpool.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/log_search_no_time.lic:
     owners: []
+    legacy_author: nobody
   gs/login-documentation.lic:
     owners: []
+    legacy_author: Alastir
   gs/loglore.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/look.lic:
     owners: []
     legacy_author: Hazado
   gs/lookall.lic:
     owners: []
+    legacy_author: Nomada
   gs/loop.lic:
     owners: []
+    legacy_author: Fupius
   gs/loot-be-gone2.lic:
     owners: []
-    legacy_author: Alastir (gs4alastir@gmail.com)
+    legacy_author: nobody
+    header_author: Alastir (gs4alastir@gmail.com)
   gs/loot.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/lootbox2.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/lootcap.lic:
     owners: []
+    legacy_author: nobody
   gs/lootpackage.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/lootroom.lic:
     owners: []
-    legacy_author: Ryjex
+    legacy_author: nobody
+    header_author: Ryjex
   gs/loottracker.lic:
     owners: []
     legacy_author: Nisugi
   gs/lore.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/lore_perm_bonus.lic:
     owners: []
     legacy_author: Gnomad
@@ -2955,22 +3734,29 @@ scripts:
     legacy_author: Kyrandos
   gs/loresing.lic:
     owners: []
+    legacy_author: Saktarn
   gs/loresong.lic:
     owners: []
+    legacy_author: Kaldonis
   gs/losespell.lic:
     owners: []
     legacy_author: Zegres
   gs/lost.lic:
     owners: []
+    legacy_author: Fulmen
   gs/loud-exp-pulse.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/lovedirvy.lic:
     owners: []
+    legacy_author: Cook
   gs/lp.lic:
     owners: []
+    legacy_author: Mystienne
   gs/ls.lic:
     owners: []
+    legacy_author: Cigar
   gs/ltb.lic:
     owners: []
     legacy_author: Alastir
@@ -2979,52 +3765,68 @@ scripts:
     legacy_author: Cinite
   gs/ltepls.lic:
     owners: []
-    legacy_author: Nobody - based on LTE by Ondreian
+    legacy_author: nobody
+    header_author: Nobody - based on LTE by Ondreian
   gs/lullabye.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/lumnis_average.lic:
     owners: []
-    legacy_author: Gnomad (PC)
+    legacy_author: Gnomad
+    header_author: Gnomad (PC)
   gs/lumnis_exp_boost.lic:
     owners: []
-    legacy_author: Xanlin
+    legacy_author: nobody
+    header_author: Xanlin
   gs/lumnis_grift.lic:
     owners: []
+    legacy_author: Malrocky
   gs/lumnis_reminder.lic:
     owners: []
+    legacy_author: Dantax
   gs/lumnis_stat_boost.lic:
     owners: []
-    legacy_author: Xanlin
+    legacy_author: nobody
+    header_author: Xanlin
   gs/lumnisdonate.lic:
     owners: []
-    legacy_author: Phocosoen, Codex
+    legacy_author: Phocosoen
+    header_author: Phocosoen, Codex
   gs/lurkcheck.lic:
     owners: []
     legacy_author: Lavastene
   gs/lvl0.lic:
     owners: []
+    legacy_author: krisrmgua
   gs/madtarget.lic:
     owners: []
+    legacy_author: Madmountan
   gs/mail.lic:
     owners: []
+    legacy_author: Alastir
   gs/majorgeneral.lic:
     owners: []
+    legacy_author: Aximo
   gs/make_voln_iron.lic:
     owners: []
+    legacy_author: krisrmgua
   gs/makeherbs.lic:
     owners: []
     legacy_author: Tayre
   gs/makemoons.lic:
     owners: []
+    legacy_author: Syphaer
   gs/mal.lic:
     owners: []
     legacy_author: Veni
   gs/mana-tracking.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/mana.lic:
     owners: []
+    legacy_author: Ericos
   gs/mana2.lic:
     owners: []
     legacy_author: Kaldonis
@@ -3033,16 +3835,20 @@ scripts:
     legacy_author: Lucullan
   gs/mana_report.lic:
     owners: []
+    legacy_author: Lucullan
   gs/manabattery.lic:
     owners: []
     legacy_author: Oweodry
   gs/manapool.lic:
     owners: []
+    legacy_author: Drafix
   gs/manashare.lic:
     owners: []
+    legacy_author: Nairdin
   gs/manatimer-gtk3.lic:
     owners: []
-    legacy_author: Drafix (with updates from Doug and Deysh)
+    legacy_author: Tsalinx
+    header_author: Drafix (with updates from Doug and Deysh)
   gs/manatimer-sf.lic:
     owners: []
     legacy_author: Nomada
@@ -3051,29 +3857,38 @@ scripts:
     legacy_author: Drafix
   gs/mandrake.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/mania.lic:
     owners: []
+    legacy_author: nobody
   gs/manifest.lic:
     owners: []
     legacy_author: Caithris
   gs/manna.lic:
     owners: []
+    legacy_author: Dancor
   gs/manna203.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/map-search.lic:
     owners: []
+    legacy_author: Ondreian
   gs/mapcopy.lic:
     owners: []
+    legacy_author: Hazado
   gs/mapdiff.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/mapmap.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/mapnav.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/mapresize.lic:
     owners: []
     legacy_author: Selfane
@@ -3082,32 +3897,41 @@ scripts:
     legacy_author: Mara
   gs/markchargable.lic:
     owners: []
+    legacy_author: Tillmen
   gs/masscolors.lic:
     owners: []
+    legacy_author: Dirvy
   gs/masscomm.lic:
     owners: []
-    legacy_author: Vailan (Vailan#0875 on discord)
+    legacy_author: Vailan
+    header_author: Vailan (Vailan#0875 on discord)
   gs/massies.lic:
     owners: []
+    legacy_author: Stonmel
   gs/max_lock.lic:
     owners: []
     legacy_author: Gibreficul
   gs/maxcap.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/maxlock.lic:
     owners: []
+    legacy_author: Veni
   gs/maxlock2.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/maxlock3.lic:
     owners: []
+    legacy_author: Morvik
   gs/mcom.lic:
     owners: []
     legacy_author: Maze
   gs/mechbowreload.lic:
     owners: []
-    legacy_author: Aramund
+    legacy_author: Hellfire
+    header_author: Aramund
   gs/mechfire_orig.lic:
     owners: []
     legacy_author: Getho
@@ -3116,17 +3940,21 @@ scripts:
     legacy_author: Kaldonis
   gs/medwag.lic:
     owners: []
+    legacy_author: Tenzle
   gs/medwaggle.lic:
     owners: []
     legacy_author: Gnomad
   gs/melt.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin on discord)
   gs/memo.lic:
     owners: []
+    legacy_author: Dendum
   gs/menuid.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/merchantical.lic:
     owners: []
     legacy_author: Kyrandos
@@ -3135,16 +3963,20 @@ scripts:
     legacy_author: Pukk
   gs/metamap.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/mg.lic:
     owners: []
-    legacy_author: Caels (caelscaldanhai@gmail.com)
+    legacy_author: Caels
+    header_author: Caels (caelscaldanhai@gmail.com)
   gs/microbar.lic:
     owners: []
-    legacy_author: Brute
+    legacy_author: nobody
+    header_author: Brute
   gs/midnightarena.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/mini-me.lic:
     owners: []
     legacy_author: Dreaven
@@ -3165,35 +3997,43 @@ scripts:
     legacy_author: Dreaven
   gs/miu.lic:
     owners: []
+    legacy_author: Alastir
   gs/miutest.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/miutwo.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/monastery.lic:
     owners: []
     legacy_author: Kaldonis
   gs/monitor.lic:
     owners: []
+    legacy_author: nobody
   gs/monthly-silver-report.lic:
     owners: []
     legacy_author: Ondreian
   gs/mood.lic:
     owners: []
+    legacy_author: Brute
   gs/moveall.lic:
     owners: []
-    legacy_author: Gnomad (PC)
+    legacy_author: Gnomad
+    header_author: Gnomad (PC)
   gs/ms.lic:
     owners: []
     legacy_author: JFTActual
   gs/msreliever.lic:
     owners: []
+    legacy_author: Snoogle
   gs/mtrawl.lic:
     owners: []
     legacy_author: Mara
   gs/mug.lic:
     owners: []
+    legacy_author: Alastir
   gs/mugreport.lic:
     owners: []
     legacy_author: Demandred
@@ -3202,22 +4042,29 @@ scripts:
     legacy_author: Luxelle
   gs/mural.lic:
     owners: []
+    legacy_author: Drafix
   gs/murderverses.lic:
     owners: []
-    legacy_author: Luxelle
+    legacy_author: nobody
+    header_author: Luxelle
   gs/music.lic:
     owners: []
+    legacy_author: Xuilebkaas
   gs/mxp.lic:
     owners: []
-    legacy_author: Mara
+    legacy_author: nobody
+    header_author: Mara
   gs/mycombat.lic:
     owners: []
-    legacy_author: Kilded (kilded.gs4@gmail.com)
+    legacy_author: Kilded
+    header_author: Kilded (kilded.gs4@gmail.com)
   gs/myklian.lic:
     owners: []
+    legacy_author: Rumbletum
   gs/mylore.lic:
     owners: []
-    legacy_author: Vailan (Vailan#0875 on discord)
+    legacy_author: Vailan
+    header_author: Vailan (Vailan#0875 on discord)
   gs/mystic_calc.lic:
     owners: []
     legacy_author: Greminty
@@ -3226,26 +4073,33 @@ scripts:
     legacy_author: Kaldonis
   gs/nairreim.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Nairdin
+    header_author: Tysong (horibu on PC)
   gs/name.lic:
     owners: []
     legacy_author: Ryjex
   gs/namehighlights-debug.lic:
     owners: []
-    legacy_author: Mystienne
+    legacy_author: nobody
+    header_author: Mystienne
   gs/namehighlights.lic:
     owners: []
-    legacy_author: Mystienne
+    legacy_author: nobody
+    header_author: Mystienne
   gs/narost.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/narost2.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Ashraam
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/nautical-charts-update.lic:
     owners: []
+    legacy_author: nobody
   gs/nautical-charts.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/ndaily.lic:
     owners: []
     legacy_author: Lobsterman
@@ -3254,12 +4108,16 @@ scripts:
     legacy_author: Elkiros
   gs/needhalp.lic:
     owners: []
+    legacy_author: Drafix
   gs/needhelp.lic:
     owners: []
+    legacy_author: Veni
   gs/nelemarfix.lic:
     owners: []
+    legacy_author: Selema
   gs/nerve.lic:
     owners: []
+    legacy_author: Nomada
   gs/nesatlas.lic:
     owners: []
     legacy_author: Nesmeor
@@ -3280,28 +4138,37 @@ scripts:
     legacy_author: Nesmeor
   gs/newenemy.lic:
     owners: []
+    legacy_author: Ensayn
   gs/newfavortracker.lic:
     owners: []
+    legacy_author: Caithris
   gs/news.lic:
     owners: []
+    legacy_author: Dendum
   gs/newsettings.lic:
     owners: []
+    legacy_author: nobody
   gs/nextbounty.lic:
     owners: []
     legacy_author: Genstealer
   gs/nfury.lic:
     owners: []
+    legacy_author: Telum
   gs/no-pronoun-links.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/no-speech-window.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/no-spirit-death.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/noarrow.lic:
     owners: []
+    legacy_author: Priapas
   gs/nocommas.lic:
     owners: []
     legacy_author: Azanoth
@@ -3313,22 +4180,30 @@ scripts:
     legacy_author: Ponclast
   gs/noodling.lic:
     owners: []
+    legacy_author: Yarrious
   gs/nostalgia.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/note.lic:
     owners: []
+    legacy_author: Selema
   gs/notebook.lic:
     owners: []
+    legacy_author: Machtig
   gs/noxp.lic:
     owners: []
+    legacy_author: Morvik
   gs/npcboldspeech.lic:
     owners: []
-    legacy_author: 'MrsLostRanger (aka Aquarrist email: misara@gmail.com)'
+    legacy_author: MrsLostRanger
+    header_author: 'MrsLostRanger (aka Aquarrist email: misara@gmail.com)'
   gs/nuckystuff.lic:
     owners: []
-    legacy_author: Fulmen
+    legacy_author: nobody
+    header_author: Fulmen
   gs/numbercomma.lic:
     owners: []
+    legacy_author: Greminty
   gs/numbers.lic:
     owners: []
     legacy_author: Drafix
@@ -3337,35 +4212,44 @@ scripts:
     legacy_author: Dalz
   gs/oc_heist.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/oc_timer.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/ocean-go2.lic:
     owners: []
     legacy_author: Dreaven
   gs/offercheck.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/official2.lic:
     owners: []
     legacy_author: Kaldonis
   gs/officialescort.lic:
     owners: []
+    legacy_author: Darklyth
   gs/old-service-cost.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/old-tpick.lic:
     owners: []
     legacy_author: Dreaven
   gs/oldredux.lic:
     owners: []
+    legacy_author: Brutish
   gs/oneshot.lic:
     owners: []
+    legacy_author: Venzo
   gs/onstart.lic:
     owners: []
+    legacy_author: nobody
   gs/open_group.lic:
     owners: []
+    legacy_author: Fupius
   gs/orbappraise.lic:
     owners: []
     legacy_author: Alastir
@@ -3383,69 +4267,99 @@ scripts:
     legacy_author: Alastir
   gs/origami.lic:
     owners: []
+    legacy_author: Fulmen
   gs/origami_master.lic:
     owners: []
+    legacy_author: Wolenthor
   gs/osa-commands.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: Jymamon
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/osa-map-plugin.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: Jymamon
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/osa_attack.lic:
     owners: []
+    legacy_author: nobody
   gs/osa_migrate.lic:
     owners: []
+    legacy_author: nobody
   gs/osaanchor.lic:
     owners: []
+    legacy_author: nobody
   gs/osacannon_watch.lic:
     owners: []
+    legacy_author: nobody
   gs/osacombat.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/osacombat_avalon_wizard.lic:
     owners: []
+    legacy_author: nobody
   gs/osacombatv2.lic:
     owners: []
+    legacy_author: nobody
   gs/osacommander.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/osacrew.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/osacrew_avalon_wizard.lic:
     owners: []
+    legacy_author: nobody
   gs/osacrewlite.lic:
     owners: []
+    legacy_author: nobody
   gs/osacrewv2.lic:
     owners: []
+    legacy_author: nobody
   gs/osacrewv3.lic:
     owners: []
+    legacy_author: nobody
   gs/osahandler.lic:
     owners: []
+    legacy_author: nobody
   gs/osahealthmonitor.lic:
     owners: []
+    legacy_author: nobody
   gs/osamap.lic:
     owners: []
     legacy_author: Selfane
   gs/osamedicalofficer.lic:
     owners: []
+    legacy_author: nobody
   gs/osanav.lic:
     owners: []
+    legacy_author: nobody
   gs/osaorders.lic:
     owners: []
+    legacy_author: nobody
   gs/osapicker.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/osasail_watch.lic:
     owners: []
+    legacy_author: nobody
   gs/osasails.lic:
     owners: []
+    legacy_author: nobody
   gs/osashare.lic:
     owners: []
+    legacy_author: nobody
   gs/osastowaway.lic:
     owners: []
+    legacy_author: nobody
   gs/osatask.lic:
     owners: []
+    legacy_author: nobody
   gs/osaunderway.lic:
     owners: []
+    legacy_author: nobody
   gs/otf_suppress.lic:
     owners: []
+    legacy_author: Jahmilli
   gs/overloaded.lic:
     owners: []
     legacy_author: Vailan
@@ -3460,10 +4374,12 @@ scripts:
     legacy_author: Demandred
   gs/panelcontrol.lic:
     owners: []
-    legacy_author: Claude Code
+    legacy_author: Ruseoffools
+    header_author: Claude Code
   gs/paperdoll.lic:
     owners: []
-    legacy_author: PANGH (Darcimer)
+    legacy_author: PANGH
+    header_author: PANGH (Darcimer)
   gs/parasite.lic:
     owners: []
     legacy_author: Dantax
@@ -3472,10 +4388,13 @@ scripts:
     legacy_author: Hexbane
   gs/parsebounty.lic:
     owners: []
+    legacy_author: Morvik
   gs/partner2.lic:
     owners: []
+    legacy_author: Aethor
   gs/partner3.lic:
     owners: []
+    legacy_author: Aethor
   gs/partner4.lic:
     owners: []
     legacy_author: Salasin
@@ -3484,30 +4403,39 @@ scripts:
     legacy_author: Dreaven
   gs/passcoinsto.lic:
     owners: []
+    legacy_author: Kragdruk
   gs/passive-spellbot.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org
   gs/path.lic:
     owners: []
+    legacy_author: Drafix
   gs/paths.lic:
     owners: []
     legacy_author: Essio
   gs/pauseforspells.lic:
     owners: []
+    legacy_author: Juicebox
   gs/pawn_inspect.lic:
     owners: []
+    legacy_author: nobody
   gs/pawnstar.lic:
     owners: []
+    legacy_author: Maze
   gs/payroll.lic:
     owners: []
     legacy_author: Bhuryn
   gs/pbinvokertime.lic:
     owners: []
+    legacy_author: nobody
   gs/peek.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/pego2.lic:
     owners: []
+    legacy_author: DintarL
   gs/percent_to_cap.lic:
     owners: []
     legacy_author: Lucullan
@@ -3519,19 +4447,24 @@ scripts:
     legacy_author: Ponclast
   gs/permatone2.lic:
     owners: []
+    legacy_author: Arrot
   gs/petalbless.lic:
     owners: []
+    legacy_author: Selema
   gs/ph_heist.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/ph_timer.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/phase.lic:
     owners: []
     legacy_author: Kaldonis
   gs/phaseorb.lic:
     owners: []
+    legacy_author: Ashraam
   gs/phaser.lic:
     owners: []
     legacy_author: Fizzleband
@@ -3540,24 +4473,30 @@ scripts:
     legacy_author: Willbo
   gs/picking_exp.lic:
     owners: []
-    legacy_author: Xanlin
+    legacy_author: nobody
+    header_author: Xanlin
   gs/picklebob.lic:
     owners: []
     legacy_author: Kaldonis
   gs/pickother.lic:
     owners: []
+    legacy_author: Xuilebkaas
   gs/pickpocket.lic:
     owners: []
     legacy_author: Dreaven
   gs/pickupweapon.lic:
     owners: []
+    legacy_author: Sissi
   gs/pipe.lic:
     owners: []
+    legacy_author: Kitturn
   gs/piratehunter.lic:
     owners: []
+    legacy_author: nobody
   gs/pixiehunt.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/pixiepixie.lic:
     owners: []
     legacy_author: Arianiss
@@ -3575,18 +4514,22 @@ scripts:
     legacy_author: Air
   gs/playcount.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/playerwindow.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/plist.lic:
     owners: []
-    legacy_author: Akono (lordakono@gmail.com)
+    legacy_author: Akono
+    header_author: Akono (lordakono@gmail.com)
   gs/poison.lic:
     owners: []
     legacy_author: Machtig
   gs/poisoncheck.lic:
     owners: []
+    legacy_author: Santa
   gs/pokemon.lic:
     owners: []
     legacy_author: Tysong
@@ -3607,39 +4550,48 @@ scripts:
     legacy_author: Zegres
   gs/poof.lic:
     owners: []
+    legacy_author: Zegres
   gs/poolbox.lic:
     owners: []
     legacy_author: Lobsterman
   gs/pooled-essence.lic:
     owners: []
-    legacy_author: Maodan
+    legacy_author: nobody
+    header_author: Maodan
   gs/poolparty_new.lic:
     owners: []
     legacy_author: Fulmen
   gs/poolpartyhw.lic:
     owners: []
-    legacy_author: Elanthia-Online
+    legacy_author: nobody
+    header_author: Elanthia-Online
   gs/pop.lic:
     owners: []
+    legacy_author: Alastir
   gs/porcupine.lic:
     owners: []
     legacy_author: Maodan
   gs/postcapgoal.lic:
     owners: []
+    legacy_author: nobody
   gs/potato.lic:
     owners: []
     legacy_author: Tsalinx
   gs/power.lic:
     owners: []
+    legacy_author: Zachriel
   gs/powersink.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/powersong.lic:
     owners: []
+    legacy_author: Drafix
   gs/powpow.lic:
     owners: []
     legacy_author: Selema
   gs/pppure.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/pray.lic:
     owners: []
     legacy_author: Eklectic
@@ -3648,72 +4600,96 @@ scripts:
     legacy_author: anyonymoose420
   gs/prettiernum.lic:
     owners: []
-    legacy_author: Gnomad (PrettyNum by Caithris)
+    legacy_author: Gnomad
+    header_author: Gnomad (PrettyNum by Caithris)
   gs/prettybounty.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/prettynum.lic:
     owners: []
     legacy_author: Caithris
   gs/prisoners.lic:
     owners: []
+    legacy_author: nobody
   gs/professionresource_sagapanel.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Ruseoffools
+    header_author: Phocosoen, ChatGPT
   gs/profiler.lic:
     owners: []
+    legacy_author: nobody
   gs/profs.lic:
     owners: []
+    legacy_author: Bombast
   gs/promptinfo.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/provoke.lic:
     owners: []
+    legacy_author: Ondreian
   gs/ps.lic:
     owners: []
+    legacy_author: Selema
   gs/pset.lic:
     owners: []
+    legacy_author: nobody
   gs/psm3weapon.lic:
     owners: []
     legacy_author: Giantphang
   gs/pt.lic:
     owners: []
+    legacy_author: Ensayn
   gs/pull.lic:
     owners: []
     legacy_author: Arav
   gs/pulse.lic:
     owners: []
+    legacy_author: Kragdruk
   gs/pulse_do.lic:
     owners: []
-    legacy_author: Xanlin
+    legacy_author: nobody
+    header_author: Xanlin
   gs/pulsetimer.lic:
     owners: []
     legacy_author: Caithris
   gs/pummel.lic:
     owners: []
+    legacy_author: Demmit
   gs/pupper.lic:
     owners: []
+    legacy_author: TownCrier
   gs/pure.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/pure2.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/pure3.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/pure4.lic:
     owners: []
+    legacy_author: Aethor
   gs/purify.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: nobody
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/purify2.lic:
     owners: []
+    legacy_author: Aethor
   gs/purifyc.lic:
     owners: []
+    legacy_author: Tenaro
   gs/purifyjars.lic:
     owners: []
     legacy_author: Cait
   gs/purr.lic:
     owners: []
+    legacy_author: Sissi
   gs/pushover.lic:
     owners: []
+    legacy_author: Zhael
   gs/putsafe.lic:
     owners: []
     legacy_author: Ponclast
@@ -3722,24 +4698,32 @@ scripts:
     legacy_author: Demandred
   gs/qrs.lic:
     owners: []
+    legacy_author: nobody
   gs/qskin.lic:
     owners: []
+    legacy_author: Daedeus
   gs/queen.lic:
     owners: []
     legacy_author: Selema
   gs/quest_aicrystal.lic:
     owners: []
+    legacy_author: nobody
   gs/quest_locker.lic:
     owners: []
+    legacy_author: nobody
   gs/quest_sell.lic:
     owners: []
+    legacy_author: nobody
   gs/queue.lic:
     owners: []
+    legacy_author: Tykus
   gs/quickpawn.lic:
     owners: []
+    legacy_author: Ciloptus
   gs/qverb.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/race.lic:
     owners: []
     legacy_author: Jennora
@@ -3748,12 +4732,15 @@ scripts:
     legacy_author: Parwyn
   gs/raffle.lic:
     owners: []
+    legacy_author: Caithris
   gs/rafflewindow.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/ragetracker.lic:
     owners: []
-    legacy_author: ChatGPT / Claude
+    legacy_author: Phocosoen
+    header_author: ChatGPT / Claude
   gs/raise.lic:
     owners: []
     legacy_author: Gnomad
@@ -3762,28 +4749,38 @@ scripts:
     legacy_author: Jara
   gs/rally.lic:
     owners: []
-    legacy_author: Cait
+    legacy_author: Jemiquist
+    header_author: Cait
   gs/random-verb.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/randomtone.lic:
     owners: []
+    legacy_author: Velana
   gs/randowalk.lic:
     owners: []
+    legacy_author: Ensayn
   gs/rangercompanion.lic:
     owners: []
+    legacy_author: Kitac
   gs/rapid-fire.lic:
     owners: []
+    legacy_author: Arrot
   gs/rapid.lic:
     owners: []
+    legacy_author: Ashraam
   gs/rapid2.lic:
     owners: []
-    legacy_author: Nihiladrem (Nihiladrem on PC)
+    legacy_author: Nihiladrem
+    header_author: Nihiladrem (Nihiladrem on PC)
   gs/rats-are-dumb.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/rcast.lic:
     owners: []
+    legacy_author: nobody
   gs/react.lic:
     owners: []
     legacy_author: Brute
@@ -3792,12 +4789,16 @@ scripts:
     legacy_author: Malifren
   gs/reactive2.lic:
     owners: []
+    legacy_author: Vahti
   gs/readpawnscrolls.lic:
     owners: []
+    legacy_author: nobody
   gs/readscrolls2.lic:
     owners: []
+    legacy_author: Caithris
   gs/readycheck.lic:
     owners: []
+    legacy_author: Venzo
   gs/readyship.lic:
     owners: []
     legacy_author: Licel
@@ -3806,65 +4807,85 @@ scripts:
     legacy_author: Caithris
   gs/realkgate.lic:
     owners: []
+    legacy_author: Realk
   gs/realtime.lic:
     owners: []
-    legacy_author: nishima
+    legacy_author: Nishima
+    header_author: nishima
   gs/reap.lic:
     owners: []
+    legacy_author: Hexbane
   gs/rebless.lic:
     owners: []
     legacy_author: Demandred
   gs/recall-enhancives.lic:
     owners: []
-    legacy_author: Daedeus
+    legacy_author: Daedeeus
+    header_author: Daedeus
   gs/recall.lic:
     owners: []
     legacy_author: Alastir
   gs/recall2.lic:
     owners: []
+    legacy_author: nobody
   gs/recaller.lic:
     owners: []
+    legacy_author: Greminty
   gs/recallrecord.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/recallwps.lic:
     owners: []
     legacy_author: Giantphang
   gs/recharge.lic:
     owners: []
+    legacy_author: Drafix
   gs/recolor.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/record.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/recount.lic:
     owners: []
     legacy_author: Nisugi
   gs/recovery.lic:
     owners: []
+    legacy_author: Veni
   gs/redeem.lic:
     owners: []
+    legacy_author: Poopologist
   gs/redeemurchins.lic:
     owners: []
+    legacy_author: Selema
   gs/redux.lic:
     owners: []
+    legacy_author: Brutish
   gs/reevoke330or735.lic:
     owners: []
     legacy_author: Demandred
   gs/reflex.lic:
     owners: []
-    legacy_author: someone
+    legacy_author: Cinite
+    header_author: someone
   gs/reimbounty.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/reimtraps.lic:
     owners: []
+    legacy_author: Nishima
   gs/rejuv.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/relocate.lic:
     owners: []
+    legacy_author: nobody
   gs/remember.lic:
     owners: []
+    legacy_author: Halpor
   gs/reorder-spellbook.lic:
     owners: []
     legacy_author: Zedarius
@@ -3873,12 +4894,14 @@ scripts:
     legacy_author: Nomada
   gs/repair-lockpicks.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/repeat.lic:
     owners: []
     legacy_author: Caithris
   gs/rephase.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/reprep.lic:
     owners: []
     legacy_author: Gnomad
@@ -3887,96 +4910,128 @@ scripts:
     legacy_author: Xanlin
   gs/rescue-me.lic:
     owners: []
+    legacy_author: Selema
   gs/rescue-sunfist.lic:
     owners: []
+    legacy_author: nobody
   gs/rescue-watch.lic:
     owners: []
-    legacy_author: Akono (lordakono@gmail.com)
+    legacy_author: Akono
+    header_author: Akono (lordakono@gmail.com)
   gs/reserve.lic:
     owners: []
+    legacy_author: Ruseoffools
   gs/reset_vaalor_timeto.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/resourcealias.lic:
     owners: []
+    legacy_author: nobody
   gs/rest.lic:
     owners: []
     legacy_author: Kaldonis
   gs/rested.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/restfull.lic:
     owners: []
     legacy_author: Eldra
   gs/restring.lic:
     owners: []
+    legacy_author: nobody
   gs/restspell.lic:
     owners: []
     legacy_author: Zegres
   gs/retrieve.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/reverb.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/reverse_locate.lic:
     owners: []
     legacy_author: Xanlin
   gs/rgem.lic:
     owners: []
+    legacy_author: nobody
   gs/ride2.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Selema
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/rift-entry-timer.lic:
     owners: []
+    legacy_author: Ondreian
   gs/riftboxes.lic:
     owners: []
-    legacy_author: Nihiladrem (Nihiladrem on PC, Nihiladrem#9359 on Discord)
+    legacy_author: Nihiladrem
+    header_author: Nihiladrem (Nihiladrem on PC, Nihiladrem#9359 on Discord)
   gs/rifted.lic:
     owners: []
+    legacy_author: nobody
   gs/ring.lic:
     owners: []
+    legacy_author: Drafix
   gs/ringleader.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/rlist.lic:
     owners: []
     legacy_author: Mara
   gs/rnum.lic:
     owners: []
+    legacy_author: Jemiquist
   gs/rnum2.lic:
     owners: []
-    legacy_author: 'Xanlin (original author: Geldan)'
+    legacy_author: Xanlin
+    header_author: 'Xanlin (original author: Geldan)'
   gs/rnum3.lic:
     owners: []
     legacy_author: Drafix
   gs/rocks.lic:
     owners: []
+    legacy_author: nobody
   gs/rofl-trivia.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/rogue-gambits.lic:
     owners: []
-    legacy_author: Daedeus
+    legacy_author: Daedeeus
+    header_author: Daedeus
   gs/rogue-lmas-appraise.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue-lmas-calibrate.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue-lmas-clasp.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue-lmas-contest.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue-lmas-makekey.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue-lmas-makelock.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue-lmas-makepick.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue-lmas-measure.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue-lmas-repair.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue-lmas-sense.lic:
     owners: []
+    legacy_author: Daedeeus
   gs/rogue.lic:
     owners: []
     legacy_author: Dreaven
@@ -3985,9 +5040,11 @@ scripts:
     legacy_author: Dreaven
   gs/rol_new.lic:
     owners: []
+    legacy_author: Khylynnia
   gs/roll-tracker.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: nobody
+    header_author: Tgo01
   gs/room-buddy.lic:
     owners: []
     legacy_author: Dreaven
@@ -3999,6 +5056,7 @@ scripts:
     legacy_author: Dalazashel
   gs/roomcreature.lic:
     owners: []
+    legacy_author: Drafix
   gs/roomexits.lic:
     owners: []
     legacy_author: Tysong
@@ -4007,14 +5065,17 @@ scripts:
     legacy_author: Kaldonis
   gs/roomorder.lic:
     owners: []
+    legacy_author: Drafix
   gs/roomwindow_mod_nodesc.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/rp.lic:
     owners: []
     legacy_author: Cyel
   gs/rpverbs.lic:
     owners: []
+    legacy_author: Mathari
   gs/rrboot.lic:
     owners: []
     legacy_author: Machtig
@@ -4029,12 +5090,14 @@ scripts:
     legacy_author: Kaldonis
   gs/rrdeed.lic:
     owners: []
+    legacy_author: Kitac
   gs/rrherbs.lic:
     owners: []
     legacy_author: Xanthras
   gs/rrshellsdeeds.lic:
     owners: []
-    legacy_author: Nagrad
+    legacy_author: Venzo
+    header_author: Nagrad
   gs/rubmeforabless.lic:
     owners: []
     legacy_author: Licel
@@ -4043,11 +5106,13 @@ scripts:
     legacy_author: Tillmen
   gs/rum.lic:
     owners: []
+    legacy_author: nobody
   gs/rumor_woods.lic:
     owners: []
     legacy_author: Alastir
   gs/runaway.lic:
     owners: []
+    legacy_author: nobody
   gs/runerrand.lic:
     owners: []
     legacy_author: Nesmeor
@@ -4056,28 +5121,34 @@ scripts:
     legacy_author: Bhuryn
   gs/rwclean.lic:
     owners: []
+    legacy_author: Selema
   gs/saccept.lic:
     owners: []
     legacy_author: Demandred
   gs/sacrifice_decide.lic:
     owners: []
+    legacy_author: Ashraam
   gs/sadamantine.lic:
     owners: []
     legacy_author: spiffyjr
   gs/saferepo.lic:
     owners: []
+    legacy_author: Ensayn
   gs/safety.lic:
     owners: []
     legacy_author: Alastir
   gs/sail2.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/sailors_grief_swim_fix.lic:
     owners: []
     legacy_author: Tysong
   gs/saimtest.lic:
     owners: []
+    legacy_author: spiffyjr
   gs/saladbar.lic:
     owners: []
+    legacy_author: Caithris
   gs/salert.lic:
     owners: []
     legacy_author: spiffyjr
@@ -4089,34 +5160,44 @@ scripts:
     legacy_author: Drafix
   gs/sanctum-mapdb-patch.lic:
     owners: []
+    legacy_author: Ondreian
   gs/sanctum.lic:
     owners: []
+    legacy_author: nobody
   gs/sanctumwatch.lic:
     owners: []
+    legacy_author: Japhrimel
   gs/sancup.lic:
     owners: []
+    legacy_author: Salvashion
   gs/saveloc.lic:
     owners: []
     legacy_author: Selema
   gs/sbinnacombo.lic:
     owners: []
+    legacy_author: Sbinna
   gs/sbounty-2017.lic:
     owners: []
-    legacy_author: spiffyjr
+    legacy_author: Daedeeus
+    header_author: spiffyjr
   gs/sbounty-bandit-example.lic:
     owners: []
     legacy_author: spiffyjr
   gs/sbounty-shunt.lic:
     owners: []
-    legacy_author: spiffyjr
+    legacy_author: nobody
+    header_author: spiffyjr
   gs/sbountybeta.lic:
     owners: []
-    legacy_author: SpiffyJr
+    legacy_author: spiffyjr
+    header_author: SpiffyJr
   gs/sbox.lic:
     owners: []
-    legacy_author: SpiffyJr
+    legacy_author: nobody
+    header_author: SpiffyJr
   gs/sc.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/scalcflares.lic:
     owners: []
     legacy_author: spiffyjr
@@ -4131,21 +5212,26 @@ scripts:
     legacy_author: Zangow
   gs/scent.lic:
     owners: []
+    legacy_author: Alastir
   gs/schedule.lic:
     owners: []
     legacy_author: SuperPowers
   gs/schizophrenia.lic:
     owners: []
+    legacy_author: nobody
   gs/scotch.lic:
     owners: []
+    legacy_author: Eklectic
   gs/scribe.lic:
     owners: []
+    legacy_author: Tikba
   gs/script_runner.lic:
     owners: []
     legacy_author: Gibreficul
   gs/scriptcheck.lic:
     owners: []
-    legacy_author: Alastir (Tillmen)
+    legacy_author: Alastir
+    header_author: Alastir (Tillmen)
   gs/scrit.lic:
     owners: []
     legacy_author: spiffyjr
@@ -4154,28 +5240,35 @@ scripts:
     legacy_author: Kyrandos
   gs/scroll.lic:
     owners: []
+    legacy_author: Alastir
   gs/scrollbrowser.lic:
     owners: []
     legacy_author: Thunderumpus
   gs/scrollbuff.lic:
     owners: []
-    legacy_author: Sulien (SulienWaggles on PC, sulieneq@gmail.com)
+    legacy_author: Sulien
+    header_author: Sulien (SulienWaggles on PC, sulieneq@gmail.com)
   gs/scrollbuff2.lic:
     owners: []
-    legacy_author: Nihiladrem (todd.estabrooks@gmail.com)
+    legacy_author: Nihiladrem
+    header_author: Nihiladrem (todd.estabrooks@gmail.com)
   gs/scrollcast.lic:
     owners: []
+    legacy_author: Zinnanzi
   gs/sdeath.lic:
     owners: []
     legacy_author: spiffyjr
   gs/sdig.lic:
     owners: []
-    legacy_author: SpiffyJr
+    legacy_author: spiffyjr
+    header_author: SpiffyJr
   gs/sea-charts.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: Jymamon
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/searchpile.lic:
     owners: []
+    legacy_author: Licel
   gs/searchrepo.lic:
     owners: []
     legacy_author: Luxelle
@@ -4193,44 +5286,58 @@ scripts:
     legacy_author: Jara
   gs/sell_shells.lic:
     owners: []
+    legacy_author: Tykus
   gs/selldmjunk.lic:
     owners: []
+    legacy_author: Taleph
   gs/selling.lic:
     owners: []
+    legacy_author: Taleph
   gs/sellshard.lic:
     owners: []
+    legacy_author: Kalros
   gs/sendmana.lic:
     owners: []
-    legacy_author: Vailan (Vailan#0875 on discord)
+    legacy_author: Vailan
+    header_author: Vailan (Vailan#0875 on discord)
   gs/sense.lic:
     owners: []
+    legacy_author: Alastir
   gs/servant.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: nobody
+    header_author: Tysong (horibu on PC)
   gs/service-cost.lic:
     owners: []
     legacy_author: Dreaven
   gs/service_queue.lic:
     owners: []
+    legacy_author: Tykus
   gs/service_sales.lic:
     owners: []
-    legacy_author: peggyanne
+    legacy_author: Peggyanne
+    header_author: peggyanne
   gs/sesp.lic:
     owners: []
+    legacy_author: spiffyjr
   gs/set.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/setshot.lic:
     owners: []
     legacy_author: anonymoose420
   gs/settings.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/sever.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/severance.lic:
     owners: []
+    legacy_author: Kaetel
   gs/sewer.lic:
     owners: []
     legacy_author: darkcipher
@@ -4242,14 +5349,17 @@ scripts:
     legacy_author: Tysong
   gs/sexual-favors.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/sexual-favors2.lic:
     owners: []
+    legacy_author: Xanlin
   gs/sfclock.lic:
     owners: []
     legacy_author: Nihiladrem
   gs/sfillherbs.lic:
     owners: []
+    legacy_author: Kips
   gs/sfire.lic:
     owners: []
     legacy_author: spiffyjr
@@ -4264,24 +5374,32 @@ scripts:
     legacy_author: spiffyjr
   gs/shadowdeath.lic:
     owners: []
+    legacy_author: Helsfeld
   gs/shake.lic:
     owners: []
     legacy_author: Xanlin
   gs/share.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/shareroom.lic:
     owners: []
+    legacy_author: Nairdin
   gs/sharetest.lic:
     owners: []
+    legacy_author: nobody
   gs/shaste.lic:
     owners: []
+    legacy_author: spiffyjr
   gs/shat_bounty_parser.lic:
     owners: []
+    legacy_author: Tykus
   gs/shattered_portals.lic:
     owners: []
+    legacy_author: Tykus
   gs/shatventure.lic:
     owners: []
+    legacy_author: Tykus
   gs/sheal.lic:
     owners: []
     legacy_author: spiffyjr
@@ -4290,50 +5408,65 @@ scripts:
     legacy_author: spiffyjr
   gs/shield-size.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/shieldmaster.lic:
     owners: []
+    legacy_author: Machtig
   gs/shieldup.lic:
     owners: []
     legacy_author: Zegres
   gs/ship.lic:
     owners: []
+    legacy_author: nobody
   gs/shlooter.lic:
     owners: []
+    legacy_author: Tykus
   gs/sholler.lic:
     owners: []
+    legacy_author: spiffyjr
   gs/shoot.lic:
     owners: []
+    legacy_author: Rumbletum
   gs/shopgo.lic:
     owners: []
-    legacy_author: Mara
+    legacy_author: nobody
+    header_author: Mara
   gs/shopnotes.lic:
     owners: []
+    legacy_author: Dgry
   gs/shoppin.lic:
     owners: []
-    legacy_author: Vailan (Vailan#0875 on discord)
+    legacy_author: Vailan
+    header_author: Vailan (Vailan#0875 on discord)
   gs/shopscribe.lic:
     owners: []
+    legacy_author: Tikba
   gs/shopsearch.lic:
     owners: []
     legacy_author: Oweodry
   gs/short-haste-message.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org
   gs/show.lic:
     owners: []
+    legacy_author: Drafix
   gs/showids.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: Jymamon
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/showxml.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/shroud.lic:
     owners: []
     legacy_author: Alfryd
   gs/shroud_sell.lic:
     owners: []
-    legacy_author: someone
+    legacy_author: Cinite
+    header_author: someone
   gs/shunt-loop.lic:
     owners: []
     legacy_author: spiffyjr
@@ -4345,63 +5478,79 @@ scripts:
     legacy_author: Selema
   gs/si_heist.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/si_timer.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/sigilpower.lic:
     owners: []
     legacy_author: Selema
   gs/sigilz.lic:
     owners: []
-    legacy_author: Elanthia-Online (GTK updates)
+    legacy_author: Hailye
+    header_author: Elanthia-Online (GTK updates)
   gs/signature.lic:
     owners: []
     legacy_author: nobody
   gs/signaturewindow.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: nobody
+    header_author: Phocosoen, ChatGPT
   gs/signspacer.lic:
     owners: []
-    legacy_author: Rinkidinkicus (custom)
+    legacy_author: Rinkidinkicus
+    header_author: Rinkidinkicus (custom)
   gs/silverDemon.lic:
     owners: []
     legacy_author: Dalazashel
   gs/silvers.lic:
     owners: []
+    legacy_author: Alastir
   gs/simucoin.lic:
     owners: []
     legacy_author: Lieo
   gs/sing.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/sizematters.lic:
     owners: []
+    legacy_author: Faulkil
   gs/skin.lic:
     owners: []
-    legacy_author: WilliamW1979 (WilliamW1979@netscape.net)
+    legacy_author: WilliamW1979
+    header_author: WilliamW1979 (WilliamW1979@netscape.net)
   gs/skintracker.lic:
     owners: []
+    legacy_author: Greminty
   gs/slabgenerator.lic:
     owners: []
+    legacy_author: nobody
   gs/slats.lic:
     owners: []
+    legacy_author: Chalion
   gs/slavepen.lic:
     owners: []
     legacy_author: Machtig
   gs/slich.lic:
     owners: []
-    legacy_author: SpiffyLich
+    legacy_author: spiffyjr
+    header_author: SpiffyLich
   gs/slocation.lic:
     owners: []
+    legacy_author: spiffyjr
   gs/slootM.lic:
     owners: []
     legacy_author: Merryadoc
   gs/slootbeta.lic:
     owners: []
-    legacy_author: SpiffyJr
+    legacy_author: nobody
+    header_author: SpiffyJr
   gs/slurplocker.lic:
     owners: []
+    legacy_author: Selema
   gs/smart.lic:
     owners: []
     legacy_author: spiffyjr
@@ -4410,23 +5559,29 @@ scripts:
     legacy_author: Gidion
   gs/smart_spellup.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/smartheal.lic:
     owners: []
-    legacy_author: Vailan (Vailan#0875 on discord)
+    legacy_author: Vailan
+    header_author: Vailan (Vailan#0875 on discord)
   gs/smarthunt.lic:
     owners: []
     legacy_author: Aethor, Yasutoshi
   gs/smartmonk.lic:
     owners: []
+    legacy_author: Yasutoshi
   gs/smartsorcerer.lic:
     owners: []
+    legacy_author: Aethor
   gs/smartwiz.lic:
     owners: []
+    legacy_author: Thrafar
   gs/smash.lic:
     owners: []
     legacy_author: Kaldonis
   gs/smastery2.lic:
     owners: []
+    legacy_author: nobody
   gs/smell-all.lic:
     owners: []
     legacy_author: Kragdruk
@@ -4435,57 +5590,75 @@ scripts:
     legacy_author: Lobsterman
   gs/smithy.lic:
     owners: []
+    legacy_author: Drafix
   gs/snakewatch.lic:
     owners: []
+    legacy_author: Idiah
   gs/snikt.lic:
     owners: []
+    legacy_author: Machtig
   gs/sniper.lic:
     owners: []
+    legacy_author: Aximo
   gs/snitches_get_stiches.lic:
     owners: []
+    legacy_author: Ecnew
   gs/snitchstiches.lic:
     owners: []
+    legacy_author: Ramman
   gs/societypowers.lic:
     owners: []
     legacy_author: Cait
   gs/som.lic:
     owners: []
+    legacy_author: Darkc
   gs/sonezz.lic:
     owners: []
+    legacy_author: nobody
   gs/song-manager.lic:
     owners: []
     legacy_author: Dreaven
   gs/song-timer.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/sortedskills.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/sorter.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/sortforage.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: Jymamon
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/sortgems.lic:
     owners: []
     legacy_author: Vailan
   gs/sortwho.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: Jymamon
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/sos.lic:
     owners: []
+    legacy_author: Arcannen
   gs/spa_analytics.lic:
     owners: []
+    legacy_author: Ondreian
   gs/spamfilter.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/sparklies.lic:
     owners: []
+    legacy_author: Ensayn
   gs/speak.lic:
     owners: []
     legacy_author: Caithris
   gs/speaklikeacat.lic:
     owners: []
+    legacy_author: Licel
   gs/specialization.lic:
     owners: []
     legacy_author: Gibreficul
@@ -4494,32 +5667,42 @@ scripts:
     legacy_author: Cait
   gs/speechfinder.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/speechify.lic:
     owners: []
+    legacy_author: Tikba
   gs/speechrandomizer.lic:
     owners: []
+    legacy_author: Drafix
   gs/speed2.lic:
     owners: []
-    legacy_author: SpiffyJr
+    legacy_author: spiffyjr
+    header_author: SpiffyJr
   gs/spell_check.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/spell_squelch.lic:
     owners: []
     legacy_author: Alastir
   gs/spellactive2.lic:
     owners: []
-    legacy_author: spiffyjr
+    legacy_author: Syphaer
+    header_author: spiffyjr
   gs/spellbookscan.lic:
     owners: []
-    legacy_author: elanthia-online
+    legacy_author: Tysong
+    header_author: elanthia-online
   gs/spellcaster.lic:
     owners: []
+    legacy_author: Selandriel
   gs/spellfade.lic:
     owners: []
+    legacy_author: Mystienne
   gs/spellmerge.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/spellnum.lic:
     owners: []
     legacy_author: Nihiladrem
@@ -4531,135 +5714,181 @@ scripts:
     legacy_author: Spello
   gs/spells.lic:
     owners: []
+    legacy_author: Timoen
   gs/spelltap.lic:
     owners: []
+    legacy_author: Logeerkamer
   gs/spelltimer.lic:
     owners: []
+    legacy_author: Drafix
   gs/spellwatch.lic:
     owners: []
+    legacy_author: Alastir
   gs/spiritguard.lic:
     owners: []
     legacy_author: Mara
   gs/spiritservantgiverunestaff.lic:
     owners: []
+    legacy_author: Licel
   gs/spit2015plat.lic:
     owners: []
+    legacy_author: Vyrshkana
   gs/spitfirequest2015.lic:
     owners: []
+    legacy_author: Queti
   gs/spriteWL.lic:
     owners: []
+    legacy_author: nobody
   gs/spritearmor.lic:
     owners: []
+    legacy_author: Ralkean
   gs/sq_lockpool.lic:
     owners: []
+    legacy_author: nobody
   gs/squelch.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/squelch_pool.lic:
     owners: []
+    legacy_author: Wolenthor
   gs/sregister.lic:
     owners: []
     legacy_author: spiffyjr
   gs/ssexual-favor.lic:
     owners: []
-    legacy_author: Tillmen
+    legacy_author: spiffyjr
+    header_author: Tillmen
   gs/ssing.lic:
     owners: []
-    legacy_author: SpiffyJr
+    legacy_author: spiffyjr
+    header_author: SpiffyJr
   gs/sstamina.lic:
     owners: []
     legacy_author: spiffyjr
   gs/ssword.lic:
     owners: []
-    legacy_author: Eliseen
+    legacy_author: Starfriend
+    header_author: Eliseen
   gs/stalk.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/staminabar.lic:
     owners: []
+    legacy_author: nobody
   gs/staminabar2.lic:
     owners: []
+    legacy_author: Venzo
   gs/staminabar3.lic:
     owners: []
+    legacy_author: nobody
   gs/staminaburstup.lic:
     owners: []
+    legacy_author: Omot
   gs/staminamina.lic:
     owners: []
     legacy_author: Licel
   gs/stand.lic:
     owners: []
+    legacy_author: Glaves
   gs/stang.lic:
     owners: []
+    legacy_author: Alastir
   gs/star-alt.lic:
     owners: []
+    legacy_author: Starsworn
   gs/star-autoaccept.lic:
     owners: []
+    legacy_author: Starsworn
   gs/star-book.lic:
     owners: []
     legacy_author: Starsworn
   gs/star-cannibalwatch.lic:
     owners: []
+    legacy_author: Starsworn
   gs/star-charges.lic:
     owners: []
+    legacy_author: nobody
   gs/star-cod.lic:
     owners: []
+    legacy_author: Starsworn
   gs/star-lore.lic:
     owners: []
-    legacy_author: Starsworn
+    legacy_author: nobody
+    header_author: Starsworn
   gs/star-multi.lic:
     owners: []
+    legacy_author: Starsworn
   gs/star-nap.lic:
     owners: []
+    legacy_author: Starsworn
   gs/star-shimmer.lic:
     owners: []
     legacy_author: Starsworn
   gs/star-sing.lic:
     owners: []
-    legacy_author: Starsworn
+    legacy_author: nobody
+    header_author: Starsworn
   gs/star-squelch.lic:
     owners: []
+    legacy_author: nobody
   gs/star-watch.lic:
     owners: []
+    legacy_author: Starsworn
   gs/star-wealth.lic:
     owners: []
+    legacy_author: Starsworn
   gs/startup-manager.lic:
     owners: []
     legacy_author: Ondreian
   gs/startvaalorsprite.lic:
     owners: []
+    legacy_author: Aircal
   gs/stat-maximizer.lic:
     owners: []
     legacy_author: Dreaven
   gs/statperfect.lic:
     owners: []
+    legacy_author: Insodus
   gs/stats.lic:
     owners: []
     legacy_author: Dreaven
   gs/status_report.lic:
     owners: []
+    legacy_author: Alastir
   gs/staymounted.lic:
     owners: []
+    legacy_author: Ruseoffools
   gs/staystanding.lic:
     owners: []
+    legacy_author: Nihiladrem
   gs/steam.lic:
     owners: []
+    legacy_author: Selema
   gs/step2.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/step24.lic:
     owners: []
+    legacy_author: nobody
   gs/step2bandits.lic:
     owners: []
     legacy_author: Xanlin
   gs/stepcost.lic:
     owners: []
+    legacy_author: Tysong
   gs/stingpotions.lic:
     owners: []
-    legacy_author: zegres
+    legacy_author: Zegres
+    header_author: zegres
   gs/stockade.lic:
     owners: []
+    legacy_author: Humac
   gs/stolenvalor.lic:
     owners: []
+    legacy_author: Nisugi
   gs/stomp.lic:
     owners: []
     legacy_author: Kaldonis
@@ -4671,20 +5900,25 @@ scripts:
     legacy_author: Venzo
   gs/stones.lic:
     owners: []
-    legacy_author: Soubrette Soliere of Silvergate Inn's Golden Rose Spa
+    legacy_author: Sissi
+    header_author: Soubrette Soliere of Silvergate Inn's Golden Rose Spa
   gs/stopappraise.lic:
     owners: []
-    legacy_author: Deatrys
+    legacy_author: Lord-Deatrys
+    header_author: Deatrys
   gs/stopbigshot.lic:
     owners: []
     legacy_author: Zachriel
   gs/storm.lic:
     owners: []
+    legacy_author: Snoogle
   gs/stormsync.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/string_manager.lic:
     owners: []
+    legacy_author: nobody
   gs/struck.lic:
     owners: []
     legacy_author: Dreaven
@@ -4702,12 +5936,16 @@ scripts:
     legacy_author: Zegres
   gs/stupid-deed.lic:
     owners: []
+    legacy_author: Tillmen
   gs/stupidglobe.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/stupidrocks.lic:
     owners: []
+    legacy_author: Veni
   gs/stylebold.lic:
     owners: []
+    legacy_author: Gnomad
   gs/summation_seed.lic:
     owners: []
     legacy_author: Gibreficul
@@ -4719,8 +5957,10 @@ scripts:
     legacy_author: Fizzleworth
   gs/sunfist-health.lic:
     owners: []
+    legacy_author: Madmountan
   gs/sunfist_world_tour.lic:
     owners: []
+    legacy_author: Demmit
   gs/suntil.lic:
     owners: []
     legacy_author: spiffyjr
@@ -4729,14 +5969,18 @@ scripts:
     legacy_author: Spello
   gs/support.lic:
     owners: []
-    legacy_author: Kitac bbwhited@icloud.com
+    legacy_author: Kitac
+    header_author: Kitac bbwhited@icloud.com
   gs/surge.lic:
     owners: []
+    legacy_author: Kaldonis
   gs/surgehot.lic:
     owners: []
+    legacy_author: Kaldonis
   gs/survey.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/swapbounty.lic:
     owners: []
     legacy_author: Selema
@@ -4748,30 +5992,39 @@ scripts:
     legacy_author: spiffyjr
   gs/sweep.lic:
     owners: []
-    legacy_author: Gwrawr
+    legacy_author: nobody
+    header_author: Gwrawr
   gs/swho.lic:
     owners: []
+    legacy_author: spiffyjr
   gs/switch_target.lic:
     owners: []
+    legacy_author: Tykus
   gs/swordmaster.lic:
     owners: []
+    legacy_author: Machtig
   gs/swordshieldmaster.lic:
     owners: []
+    legacy_author: Machtig
   gs/symbolz2.lic:
     owners: []
-    legacy_author: Elanthia-Online (GTK updates)
+    legacy_author: Lobsterman
+    header_author: Elanthia-Online (GTK updates)
   gs/symmanaloop.lic:
     owners: []
+    legacy_author: Nairdin
   gs/t.lic:
     owners: []
     legacy_author: JFTActual
   gs/table.lic:
     owners: []
+    legacy_author: nobody
   gs/tablewatch.lic:
     owners: []
     legacy_author: Fulmen
   gs/tag.lic:
     owners: []
+    legacy_author: Ryjex
   gs/tago2.lic:
     owners: []
     legacy_author: Cinite
@@ -4780,13 +6033,17 @@ scripts:
     legacy_author: Oweodry
   gs/talisman.lic:
     owners: []
+    legacy_author: Brute
   gs/talisman_sleep.lic:
     owners: []
+    legacy_author: Brute
   gs/tambourineman.lic:
     owners: []
+    legacy_author: Kitturn
   gs/tangleweed.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC)
   gs/tap.lic:
     owners: []
     legacy_author: Trysalis
@@ -4795,77 +6052,100 @@ scripts:
     legacy_author: Eklectic, stolen from Trysalis
   gs/tap2win.lic:
     owners: []
+    legacy_author: Teror
   gs/taparmor.lic:
     owners: []
+    legacy_author: Jesivane
   gs/tapfriend.lic:
     owners: []
+    legacy_author: Venzo
   gs/tapheals.lic:
     owners: []
+    legacy_author: Kyvelle
   gs/tappy.lic:
     owners: []
     legacy_author: Venzo
   gs/taptoheal.lic:
     owners: []
+    legacy_author: Adelphiana
   gs/target_numbers.lic:
     owners: []
     legacy_author: Ensayn
   gs/targetid.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/targetwin.lic:
     owners: []
     legacy_author: Rockmontan
   gs/tarot.lic:
     owners: []
+    legacy_author: Willowthorns
   gs/tastea.lic:
     owners: []
+    legacy_author: Tenaro
   gs/tattoolist.lic:
     owners: []
-    legacy_author: someone
+    legacy_author: Cinite
+    header_author: someone
   gs/tbank.lic:
     owners: []
-    legacy_author: elanthia-online
+    legacy_author: nobody
+    header_author: elanthia-online
   gs/tboost.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC)
   gs/tcalt.lic:
     owners: []
+    legacy_author: Tatterclaws
   gs/tcbeast.lic:
     owners: []
+    legacy_author: Tatterclaws
   gs/tcdeath.lic:
     owners: []
+    legacy_author: nobody
   gs/tclore.lic:
     owners: []
     legacy_author: Tatterclaws
   gs/tcpet.lic:
     owners: []
+    legacy_author: Tatterclaws
   gs/tdeed.lic:
     owners: []
+    legacy_author: Ecnew
   gs/tdig2020.lic:
     owners: []
-    legacy_author: Alfryd (adjusted Tysong's tdig script for 2020)
+    legacy_author: Alfryd
+    header_author: Alfryd (adjusted Tysong's tdig script for 2020)
   gs/tdig2021.lic:
     owners: []
-    legacy_author: Docktoer (update of Tysong's tdig)
+    legacy_author: Docktoer
+    header_author: Docktoer (update of Tysong's tdig)
   gs/tears2.lic:
     owners: []
     legacy_author: Alfryd
   gs/teartracker.lic:
     owners: []
+    legacy_author: Claudaro
   gs/teleport.lic:
     owners: []
     legacy_author: Ondreian
   gs/temp_jfloo.lic:
     owners: []
+    legacy_author: nobody
   gs/temporal.lic:
     owners: []
+    legacy_author: Lucullan
   gs/tend.lic:
     owners: []
+    legacy_author: Brute
   gs/tentwatch.lic:
     owners: []
     legacy_author: Fulmen
   gs/teraspuncture.lic:
     owners: []
+    legacy_author: Zegres
   gs/terasrest.lic:
     owners: []
     legacy_author: Machtig
@@ -4874,35 +6154,46 @@ scripts:
     legacy_author: Ensayn
   gs/test-tickle.lic:
     owners: []
-    legacy_author: nishima
+    legacy_author: nobody
+    header_author: nishima
   gs/test-tpick.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/test.lic:
     owners: []
+    legacy_author: Alastir
   gs/test_hunt.lic:
     owners: []
+    legacy_author: Arinnaer
   gs/test_server_copy.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/testme.lic:
     owners: []
     legacy_author: Dreaven
   gs/tethereal.lic:
     owners: []
+    legacy_author: Tysong
   gs/tfortress.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC)
   gs/thanker.lic:
     owners: []
-    legacy_author: Vailan (Vailan#0875 on discord)
+    legacy_author: Vailan
+    header_author: Vailan (Vailan#0875 on discord)
   gs/then.lic:
     owners: []
-    legacy_author: Daedeus
+    legacy_author: Daedeeus
+    header_author: Daedeus
   gs/thisisfakepleasedontuse.lic:
     owners: []
+    legacy_author: nobody
   gs/thrak.lic:
     owners: []
+    legacy_author: Alastir
   gs/thumb-ring.lic:
     owners: []
     legacy_author: Brute
@@ -4911,23 +6202,29 @@ scripts:
     legacy_author: Dreaven
   gs/tickets.lic:
     owners: []
+    legacy_author: Shorthammer
   gs/time.lic:
     owners: []
+    legacy_author: Velana
   gs/timeeveryhundredseconds.lic:
     owners: []
+    legacy_author: Licel
   gs/timeminder.lic:
     owners: []
     legacy_author: Vailan
   gs/timequit.lic:
     owners: []
+    legacy_author: Veni
   gs/timer.lic:
     owners: []
+    legacy_author: Alastir
   gs/timers.lic:
     owners: []
     legacy_author: Dreaven
   gs/timers_sagapanel.lic:
     owners: []
-    legacy_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
+    legacy_author: Ruseoffools
+    header_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
       Review), RuseofFools (Very Little)
   gs/timestamper.lic:
     owners: []
@@ -4937,43 +6234,57 @@ scripts:
     legacy_author: Rumbletum
   gs/tinagra.lic:
     owners: []
+    legacy_author: Aximo
   gs/tinytarget.lic:
     owners: []
+    legacy_author: Ensayn
   gs/title.lic:
     owners: []
     legacy_author: Dreaven
   gs/tlogin.lic:
     owners: []
-    legacy_author: Lostranger
+    legacy_author: LostRanger
+    header_author: Lostranger
   gs/tmcharge.lic:
     owners: []
     legacy_author: Rysk
   gs/tng.lic:
     owners: []
+    legacy_author: nobody
   gs/torb.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC)
   gs/tot2021.lic:
     owners: []
+    legacy_author: Docktoer
   gs/totalsolution.lic:
     owners: []
+    legacy_author: Veni
   gs/totalsolution2.lic:
     owners: []
+    legacy_author: nobody
   gs/totbundle.lic:
     owners: []
-    legacy_author: someone?
+    legacy_author: Cinite
+    header_author: someone?
   gs/totcandy.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/touchme.lic:
     owners: []
+    legacy_author: nobody
   gs/tour.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/towncrier_window.lic:
     owners: []
-    legacy_author: Xanlin (also Xanlin on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (also Xanlin on discord)
   gs/townsmith.lic:
     owners: []
+    legacy_author: Selema
   gs/toxicologist.lic:
     owners: []
     legacy_author: Mara
@@ -4982,9 +6293,11 @@ scripts:
     legacy_author: Dreaven
   gs/tpick2.lic:
     owners: []
-    legacy_author: Dreaven
+    legacy_author: nobody
+    header_author: Dreaven
   gs/trackbless.lic:
     owners: []
+    legacy_author: Nihiladrem
   gs/tracker.lic:
     owners: []
     legacy_author: Tristes
@@ -4999,27 +6312,34 @@ scripts:
     legacy_author: Dreaven
   gs/tran.lic:
     owners: []
+    legacy_author: Drafix
   gs/tran2.lic:
     owners: []
     legacy_author: Docktoer
   gs/transcend.lic:
     owners: []
+    legacy_author: Nairdin
   gs/transfer.lic:
     owners: []
+    legacy_author: Ryaden
   gs/transmog_inventory.lic:
     owners: []
     legacy_author: Mara
   gs/trashtag.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/trawl.lic:
     owners: []
+    legacy_author: Alastir
   gs/treasure.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   gs/treasurewindow.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/tremor.lic:
     owners: []
     legacy_author: Gwrawr
@@ -5028,47 +6348,60 @@ scripts:
     legacy_author: Kaldonis
   gs/triage.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/trigger.lic:
     owners: []
     legacy_author: Upy
   gs/trollhear.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/trollspeak.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/tsell.lic:
     owners: []
-    legacy_author: Tysong (horibu on PC)
+    legacy_author: Tysong
+    header_author: Tysong (horibu on PC)
   gs/ttap.lic:
     owners: []
+    legacy_author: Telum
   gs/turnbrooch.lic:
     owners: []
     legacy_author: Azanoth
   gs/turnin.lic:
     owners: []
+    legacy_author: Selema
   gs/turnkey.lic:
     owners: []
+    legacy_author: nobody
   gs/tutelog.lic:
     owners: []
     legacy_author: Mystienne
   gs/twarrior.lic:
     owners: []
-    legacy_author: Tgo01
+    legacy_author: Telum
+    header_author: Tgo01
   gs/twitternfl.lic:
     owners: []
+    legacy_author: Refram
   gs/uacswap.lic:
     owners: []
+    legacy_author: Hazado
   gs/uberbar.lic:
     owners: []
+    legacy_author: Bait
   gs/uberbarmagic.lic:
     owners: []
+    legacy_author: Elkiros
   gs/uberbarmagic2.lic:
     owners: []
     legacy_author: Scarswyrth
   gs/uberbarv.lic:
     owners: []
+    legacy_author: Xanlin
   gs/uberbarv_d.lic:
     owners: []
     legacy_author: Dantax
@@ -5077,10 +6410,13 @@ scripts:
     legacy_author: Hazado
   gs/uberspells.lic:
     owners: []
+    legacy_author: Caithris
   gs/uberspells_no_lumnis.lic:
     owners: []
+    legacy_author: Dantax
   gs/ubw.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/ucharge.lic:
     owners: []
     legacy_author: Demandred
@@ -5095,19 +6431,23 @@ scripts:
     legacy_author: Fizzleworth
   gs/unendingaspect.lic:
     owners: []
+    legacy_author: Greycrown
   gs/unfubarmap.lic:
     owners: []
     legacy_author: Ensayn
   gs/unified-effects.lic:
     owners: []
-    legacy_author: Jymamon (gs4-jymamon@hotmail.com)
+    legacy_author: Jymamon
+    header_author: Jymamon (gs4-jymamon@hotmail.com)
   gs/universalkill-champ.lic:
     owners: []
-    legacy_author: Eklectic   stolen/modified from Nylis - modifed to aim for the
+    legacy_author: Eklectic   stolen
+    header_author: Eklectic   stolen/modified from Nylis - modifed to aim for the
       champions leg first to knock it down
   gs/universalkill-daiyon.lic:
     owners: []
-    legacy_author: Nylis - edited by Daiyon
+    legacy_author: Daiyon
+    header_author: Nylis - edited by Daiyon
   gs/universalkill-nylis.lic:
     owners: []
     legacy_author: Nylis
@@ -5116,67 +6456,82 @@ scripts:
     legacy_author: Nylis
   gs/unlearn.lic:
     owners: []
+    legacy_author: Alastir
   gs/unlearnforfixskills.lic:
     owners: []
     legacy_author: Nisugi
   gs/unload.lic:
     owners: []
-    legacy_author: Darkcipher
+    legacy_author: darkcipher
+    header_author: Darkcipher
   gs/unloadlinmur.lic:
     owners: []
-    legacy_author: anonymoose420
+    legacy_author: nobody
+    header_author: anonymoose420
   gs/unlock.lic:
     owners: []
     legacy_author: Oweodry
   gs/unpoison.lic:
     owners: []
+    legacy_author: Ryjex
   gs/unsaturated_do.lic:
     owners: []
-    legacy_author: Xanlin
+    legacy_author: nobody
+    header_author: Xanlin
   gs/unstun.lic:
     owners: []
-    legacy_author: Darkcipher
+    legacy_author: darkcipher
+    header_author: Darkcipher
   gs/unstun2.lic:
     owners: []
     legacy_author: Faiyth
   gs/unstunner.lic:
     owners: []
+    legacy_author: Lobsterman
   gs/unstunwand.lic:
     owners: []
+    legacy_author: Ryaden
   gs/untrammel.lic:
     owners: []
     legacy_author: Oweodry
   gs/update-playershops.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/update-playershops_commas.lic:
     owners: []
+    legacy_author: Xanlin
   gs/update.lic:
     owners: []
     legacy_author: Alastir
   gs/updater_huntpro.lic:
     owners: []
+    legacy_author: nobody
   gs/upickbot4.lic:
     owners: []
     legacy_author: Gibreficul
   gs/use_urchins.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: nobody
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/useherbs.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/useherbs_kf.lic:
     owners: []
     legacy_author: Giantphang
   gs/useherbsk.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Venzo
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/useherbskf.lic:
     owners: []
     legacy_author: Machtig
   gs/useimbed.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/utilitybeltx.lic:
     owners: []
     legacy_author: Hexbane
@@ -5188,37 +6543,51 @@ scripts:
     legacy_author: Gibreficul
   gs/vaalorwater2.lic:
     owners: []
+    legacy_author: nobody
   gs/vanish.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/vault.lic:
     owners: []
+    legacy_author: Tikba
   gs/vbless.lic:
     owners: []
     legacy_author: Demandred
   gs/vdig.lic:
     owners: []
+    legacy_author: DintarL
   gs/verbwindow.lic:
     owners: []
-    legacy_author: Phocosoen, ChatGPT
+    legacy_author: Phocosoen
+    header_author: Phocosoen, ChatGPT
   gs/vial.lic:
     owners: []
+    legacy_author: Ruskos
   gs/viscosity.lic:
     owners: []
-    legacy_author: someone
+    legacy_author: Cinite
+    header_author: someone
   gs/vise.lic:
     owners: []
+    legacy_author: nobody
   gs/vocabulary.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/voicemail.lic:
     owners: []
+    legacy_author: Peggyanne
   gs/voln-answers.lic:
     owners: []
+    legacy_author: krisrmgua
   gs/volndeath.lic:
     owners: []
+    legacy_author: Nairdin
   gs/volnfavor_sagapanel.lic:
     owners: []
+    legacy_author: Ruseoffools
   gs/volnrestore.lic:
     owners: []
+    legacy_author: Nairdin
   gs/volnrestore2.lic:
     owners: []
     legacy_author: Kyrandos
@@ -5227,10 +6596,12 @@ scripts:
     legacy_author: Drafix
   gs/volnstep.lic:
     owners: []
-    legacy_author: Jennora
+    legacy_author: Aleid
+    header_author: Jennora
   gs/voodoo.lic:
     owners: []
-    legacy_author: Tillmen
+    legacy_author: Sulien
+    header_author: Tillmen
   gs/vote_reminder.lic:
     owners: []
     legacy_author: Alastir
@@ -5239,12 +6610,15 @@ scripts:
     legacy_author: Selema
   gs/waggle4clerics.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org) -- modified by Santa
+    legacy_author: Santa
+    header_author: Tillmen (tillmen@lichproject.org) -- modified by Santa
   gs/waggle_spell_active.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Cinite
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/wagglegobble.lic:
     owners: []
+    legacy_author: nobody
   gs/waggleroom.lic:
     owners: []
     legacy_author: Luxelle
@@ -5259,6 +6633,7 @@ scripts:
     legacy_author: Bramard
   gs/wait_then_execute.lic:
     owners: []
+    legacy_author: nobody
   gs/waitanddo.lic:
     owners: []
     legacy_author: Gibreficul
@@ -5267,9 +6642,11 @@ scripts:
     legacy_author: Bramard
   gs/waitloot.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/waitrt.lic:
     owners: []
+    legacy_author: Kaldonis
   gs/walk.lic:
     owners: []
     legacy_author: Tillmen
@@ -5281,35 +6658,45 @@ scripts:
     legacy_author: Caithris
   gs/wander.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/wanderb.lic:
     owners: []
+    legacy_author: nobody
   gs/wands.lic:
     owners: []
-    legacy_author: Starsworn (with assistance from Claude AI)
+    legacy_author: Starsworn
+    header_author: Starsworn (with assistance from Claude AI)
   gs/wannabesig.lic:
     owners: []
     legacy_author: Ycelacie
   gs/warcampfind.lic:
     owners: []
+    legacy_author: Ashraam
   gs/wardenfrom.lic:
     owners: []
+    legacy_author: Maze
   gs/wardento.lic:
     owners: []
+    legacy_author: Maze
   gs/warlogin.lic:
     owners: []
+    legacy_author: pREDDY
   gs/warmonger.lic:
     owners: []
     legacy_author: Mekimin
   gs/warning.lic:
     owners: []
+    legacy_author: Drafix
   gs/warp.lic:
     owners: []
+    legacy_author: DintarL
   gs/warrior.lic:
     owners: []
     legacy_author: Dreaven
   gs/warservice.lic:
     owners: []
+    legacy_author: Phocosoen
   gs/watch-locker.lic:
     owners: []
     legacy_author: Tillmen
@@ -5318,40 +6705,54 @@ scripts:
     legacy_author: Cait
   gs/water_tunnels.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/waypoint.lic:
     owners: []
+    legacy_author: Gnomad
   gs/wbread.lic:
     owners: []
+    legacy_author: wiers
   gs/weaponreact.lic:
     owners: []
-    legacy_author: Gwrawr (stayrange)
+    legacy_author: Gwrawr
+    header_author: Gwrawr (stayrange)
   gs/weapons.lic:
     owners: []
+    legacy_author: Pukk
   gs/weaponsaver.lic:
     owners: []
+    legacy_author: Taffuru
   gs/wearstuff.lic:
     owners: []
     legacy_author: Aramund
   gs/weaving.lic:
     owners: []
+    legacy_author: Thailmore
   gs/webgoals.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/webkill.lic:
     owners: []
+    legacy_author: Godsatan
   gs/wedges.lic:
     owners: []
+    legacy_author: Obsian
   gs/wedverbie.lic:
     owners: []
+    legacy_author: Ensayn
   gs/weightcalc.lic:
     owners: []
+    legacy_author: nobody
   gs/whatis.lic:
     owners: []
     legacy_author: Luxelle
   gs/whatlevel.lic:
     owners: []
+    legacy_author: Gibreficul
   gs/whatlevel2.lic:
     owners: []
+    legacy_author: Kaldonis
   gs/whatsold.lic:
     owners: []
     legacy_author: Licel
@@ -5363,27 +6764,34 @@ scripts:
     legacy_author: spiffyjr
   gs/whirlpoolwatch.lic:
     owners: []
+    legacy_author: Selema
   gs/whisperbuffs.lic:
     owners: []
+    legacy_author: Cidven
   gs/whisperheal.lic:
     owners: []
+    legacy_author: Tayre
   gs/widgetsearch.lic:
     owners: []
     legacy_author: Tysong
   gs/wiki.lic:
     owners: []
+    legacy_author: Entil
   gs/wiki_sagapanel.lic:
     owners: []
-    legacy_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
+    legacy_author: Ruseoffools
+    header_author: Claude Code(Creator and Feature Additions), Codex(Bug Fixes and
       Review), RuseofFools (Very Little)
   gs/wikibeast.lic:
     owners: []
-    legacy_author: someone?
+    legacy_author: nobody
+    header_author: someone?
   gs/windowsorter.lic:
     owners: []
     legacy_author: Hazado
   gs/wingstop.lic:
     owners: []
+    legacy_author: Priapas
   gs/wishlist.lic:
     owners: []
     legacy_author: Luxelle
@@ -5392,20 +6800,24 @@ scripts:
     legacy_author: Alastir
   gs/withdraw.lic:
     owners: []
+    legacy_author: nobody
   gs/withdrawall.lic:
     owners: []
     legacy_author: Luxelle
   gs/wiz_to_lich.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/wizard_esp.lic:
     owners: []
     legacy_author: Drafix
   gs/wizard_esp_tones.lic:
     owners: []
-    legacy_author: Drafix (Tones added by sellies)
+    legacy_author: Selema
+    header_author: Drafix (Tones added by sellies)
   gs/wizbot.lic:
     owners: []
+    legacy_author: Aethor
   gs/wizshield.lic:
     owners: []
     legacy_author: Nomada
@@ -5414,31 +6826,42 @@ scripts:
     legacy_author: Zegres
   gs/wol.lic:
     owners: []
+    legacy_author: Dirvy
   gs/wood.lic:
     owners: []
     legacy_author: Pukk
   gs/wrack.lic:
     owners: []
+    legacy_author: Drafix
   gs/wracksafe.lic:
     owners: []
+    legacy_author: Levvia
   gs/writemail.lic:
     owners: []
+    legacy_author: Wolenthor
   gs/wta_accept.lic:
     owners: []
+    legacy_author: Ensayn
   gs/wtfo.lic:
     owners: []
+    legacy_author: DintarL
   gs/wutang.lic:
     owners: []
+    legacy_author: nobody
   gs/www.lic:
     owners: []
+    legacy_author: Drafix
   gs/wymdi.lic:
     owners: []
+    legacy_author: nobody
   gs/xboxempty.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: Xanlin
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/xcalipers.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/xday.lic:
     owners: []
     legacy_author: Ponclast
@@ -5447,7 +6870,8 @@ scripts:
     legacy_author: Tsalinx
   gs/xegdig.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/xfer.lic:
     owners: []
     legacy_author: Luxelle
@@ -5456,32 +6880,40 @@ scripts:
     legacy_author: anonymoose420
   gs/xfletch.lic:
     owners: []
+    legacy_author: Selema
   gs/xforeach.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/xhouse.lic:
     owners: []
+    legacy_author: nobody
   gs/xignore.lic:
     owners: []
     legacy_author: Zennsunni
   gs/xmlpatch.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/xp.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/xp2.lic:
     owners: []
     legacy_author: Mystienne
   gs/xp_commas.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Cinite
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/xraffle.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: LostRanger
+    header_author: LostRanger (thisgenericname@gmail.com)
   gs/xready.lic:
     owners: []
-    legacy_author: Xanlin (Xanlin#4407 on discord)
+    legacy_author: nobody
+    header_author: Xanlin (Xanlin#4407 on discord)
   gs/xrogue_alpha.lic:
     owners: []
     legacy_author: Xanlin
@@ -5490,38 +6922,51 @@ scripts:
     legacy_author: Xanlin
   gs/xtask.lic:
     owners: []
-    legacy_author: Xanlin (forked from Tgo01)
+    legacy_author: Xanlin
+    header_author: Xanlin (forked from Tgo01)
   gs/xteplay.lic:
     owners: []
+    legacy_author: Xte
   gs/xtonis.lic:
     owners: []
     legacy_author: Zegres
   gs/xxx306.lic:
     owners: []
+    legacy_author: Priapas
   gs/yakbounty.lic:
     owners: []
+    legacy_author: nobody
   gs/yarnsweatshop.lic:
     owners: []
+    legacy_author: Jara
   gs/yatk.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/ybatk.lic:
     owners: []
+    legacy_author: Ycelacie
   gs/yelldamage.lic:
     owners: []
     legacy_author: Licel
   gs/zToT.lic:
     owners: []
+    legacy_author: Ziled
   gs/zalood.lic:
     owners: []
+    legacy_author: Ecnew
   gs/zap.lic:
     owners: []
+    legacy_author: Rumbletum
   gs/zesttest.lic:
     owners: []
+    legacy_author: nobody
   gs/zesty.lic:
     owners: []
+    legacy_author: nobody
   gs/zombie.lic:
     owners: []
-    legacy_author: Tillmen (tillmen@lichproject.org)
+    legacy_author: Tillmen
+    header_author: Tillmen (tillmen@lichproject.org)
   gs/zulrest.lic:
     owners: []
     legacy_author: Machtig
@@ -5533,27 +6978,38 @@ scripts:
     legacy_author: Cidven
   gs/zzherb3.lic:
     owners: []
-    legacy_author: Peggyanne
+    legacy_author: nobody
+    header_author: Peggyanne
   dr/GmSoy.lic:
     owners: []
+    legacy_author: nobody
   dr/MommaSanto.lic:
     owners: []
+    legacy_author: nobody
   dr/Spell_ID.lic:
     owners: []
+    legacy_author: nobody
   dr/always_attuned.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/ana-turn.lic:
     owners: []
+    legacy_author: Dartellum
   dr/ap.lic:
     owners: []
+    legacy_author: Killashandrea
   dr/apwatch.lic:
     owners: []
+    legacy_author: Killashandrea
   dr/arcana.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/arcana_endless.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/armorall.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/arrowhead.lic:
     owners: []
     legacy_author: Damiza Nihshyde
@@ -5562,338 +7018,482 @@ scripts:
     legacy_author: Crannach
   dr/autofeast.lic:
     owners: []
+    legacy_author: Weeks
   dr/autolisten.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/babysitter.lic:
     owners: []
+    legacy_author: Etreu
   dr/bandaid.lic:
     owners: []
+    legacy_author: Sarvatti
   dr/braid.lic:
     owners: []
+    legacy_author: Killashandrea
   dr/break-rift.lic:
     owners: []
+    legacy_author: Dartellum
   dr/burst.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   dr/chat.lic:
     owners: []
+    legacy_author: Raelok
   dr/check-spell-prep.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/circlemonitor.lic:
     owners: []
+    legacy_author: Weeks
   dr/coffin.lic:
     owners: []
+    legacy_author: Kalinandra
   dr/common.lic:
     owners: []
+    legacy_author: Etreu
   dr/constellations.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/crafting-cleanup.lic:
     owners: []
     legacy_author: NBSL
   dr/crush.lic:
     owners: []
+    legacy_author: Kalinandra
   dr/crutch.lic:
     owners: []
+    legacy_author: Veya
   dr/cv.lic:
     owners: []
     legacy_author: Archimedean
   dr/cyclic-buddy.lic:
     owners: []
+    legacy_author: Aeridal
   dr/darkbox.lic:
     owners: []
+    legacy_author: Etreu
   dr/dep.lic:
     owners: []
+    legacy_author: Etreu
   dr/dps.lic:
     owners: []
+    legacy_author: Weeks
   dr/dr-autovote.lic:
     owners: []
+    legacy_author: Crannach
   dr/dr-craft.lic:
     owners: []
+    legacy_author: Mithgrek
   dr/drag.lic:
     owners: []
-    legacy_author: Jydus
+    legacy_author: nobody
+    header_author: Jydus
   dr/drag2.lic:
     owners: []
-    legacy_author: Sarvatt
+    legacy_author: Sarvatti
+    header_author: Sarvatt
   dr/drinfomon.lic:
     owners: []
+    legacy_author: nobody
   dr/ease.lic:
     owners: []
     legacy_author: unknown
   dr/echo-stream.lic:
     owners: []
+    legacy_author: nobody
   dr/eddy-swap.lic:
     owners: []
+    legacy_author: Nytestaar
   dr/engineering_carve.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/escort.lic:
     owners: []
+    legacy_author: Tysong
   dr/events.lic:
     owners: []
+    legacy_author: Etreu
   dr/face.lic:
     owners: []
     legacy_author: Crannach
   dr/fang-crystal.lic:
     owners: []
+    legacy_author: Sarvatti
   dr/favorhug.lic:
     owners: []
+    legacy_author: nobody
   dr/favors.lic:
     owners: []
+    legacy_author: nobody
   dr/fleeafk.lic:
     owners: []
+    legacy_author: Etreu
   dr/fletch.lic:
     owners: []
+    legacy_author: Crannach
   dr/focus-rune.lic:
     owners: []
+    legacy_author: Ameline
   dr/gaethzen.lic:
     owners: []
+    legacy_author: Kalinandra
   dr/getwork.lic:
     owners: []
+    legacy_author: Etreu
   dr/gherynn_attack.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/ghoul.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   dr/gondola.lic:
     owners: []
+    legacy_author: Kalinandra
   dr/healother.lic:
     owners: []
+    legacy_author: nobody
   dr/healself.lic:
     owners: []
+    legacy_author: nobody
   dr/healsubs.lic:
     owners: []
+    legacy_author: Helf
   dr/helloworld.lic:
     owners: []
+    legacy_author: Cinite
   dr/herbheal.lic:
     owners: []
+    legacy_author: nobody
   dr/hummer.lic:
     owners: []
+    legacy_author: nobody
   dr/idlepower.lic:
     owners: []
+    legacy_author: Thyatir
   dr/invasion-watch.lic:
     owners: []
+    legacy_author: Crannach
   dr/keepalive.lic:
     owners: []
+    legacy_author: nobody
   dr/killertofu.lic:
     owners: []
+    legacy_author: nobody
   dr/killwatch.lic:
     owners: []
+    legacy_author: nobody
   dr/ktsearcher.lic:
     owners: []
+    legacy_author: nobody
   dr/kylerthekiller.lic:
     owners: []
+    legacy_author: nobody
   dr/lnet2.lic:
     owners: []
-    legacy_author: Alastir
+    legacy_author: nobody
+    header_author: Alastir
   dr/locationfinder.lic:
     owners: []
+    legacy_author: nobody
   dr/locksmith.lic:
     owners: []
     legacy_author: Crannach
   dr/log-stream.lic:
     owners: []
+    legacy_author: nobody
   dr/logxml.lic:
     owners: []
+    legacy_author: Mithgrek
   dr/looker.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/magic-trainer.lic:
     owners: []
+    legacy_author: Dijkstra
   dr/magzon.lic:
     owners: []
+    legacy_author: Paloria
   dr/mail.lic:
     owners: []
+    legacy_author: nobody
   dr/mechanical.lic:
     owners: []
+    legacy_author: nobody
   dr/monastery.lic:
     owners: []
+    legacy_author: nobody
   dr/moonbot.lic:
     owners: []
+    legacy_author: Crannach
   dr/moonie_attunement.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/morada.lic:
     owners: []
+    legacy_author: Kalinandra
   dr/my-salt-circle.lic:
     owners: []
+    legacy_author: Melduran
   dr/narost-glass.lic:
     owners: []
     legacy_author: Quinnus
   dr/necro-salt-circle.lic:
     owners: []
+    legacy_author: Chuno
   dr/necroHeal.lic:
     owners: []
+    legacy_author: Raelok
   dr/newallpurpose.lic:
     owners: []
+    legacy_author: nobody
   dr/newkillwatch.lic:
     owners: []
+    legacy_author: nobody
   dr/newkyle.lic:
     owners: []
+    legacy_author: nobody
   dr/newlooter.lic:
     owners: []
+    legacy_author: nobody
   dr/newmagicwatch.lic:
     owners: []
+    legacy_author: nobody
   dr/newpick.lic:
     owners: []
+    legacy_author: Aradar
   dr/nurse.lic:
     owners: []
+    legacy_author: nobody
   dr/openbox.lic:
     owners: []
+    legacy_author: Leustyin
   dr/perception.lic:
     owners: []
+    legacy_author: nobody
   dr/pick-setup.lic:
     owners: []
+    legacy_author: Etreu
   dr/picker.lic:
     owners: []
+    legacy_author: nobody
   dr/pickfor.lic:
     owners: []
+    legacy_author: Rhonys
   dr/playershopsearchomatic.lic:
     owners: []
+    legacy_author: nobody
   dr/plaza.lic:
     owners: []
+    legacy_author: nobody
   dr/pop.lic:
     owners: []
+    legacy_author: nobody
   dr/predict.lic:
     owners: []
+    legacy_author: nobody
   dr/prep.lic:
     owners: []
+    legacy_author: nobody
   dr/prydaen-favors.lic:
     owners: []
     legacy_author: Damiza Nihshyde
   dr/queen.lic:
     owners: []
-    legacy_author: Selema
+    legacy_author: nobody
+    header_author: Selema
   dr/raelok.lic:
     owners: []
+    legacy_author: Raelok
   dr/ragequit.lic:
     owners: []
+    legacy_author: nobody
   dr/raven.lic:
     owners: []
-    legacy_author: UNKNOWN
+    legacy_author: notme
+    header_author: UNKNOWN
   dr/rdc.lic:
     owners: []
+    legacy_author: Aruthas
   dr/read_the_ripples.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/redcantrip.lic:
     owners: []
+    legacy_author: Selanas
   dr/rehunt.lic:
     owners: []
+    legacy_author: nobody
   dr/research.lic:
     owners: []
+    legacy_author: nobody
   dr/responder.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/rest.lic:
     owners: []
     legacy_author: Crannach
   dr/retreat.lic:
     owners: []
+    legacy_author: nobody
   dr/rexp.lic:
     owners: []
     legacy_author: Slarc
   dr/roomexits.lic:
     owners: []
-    legacy_author: Tysong
+    legacy_author: nobody
+    header_author: Tysong
   dr/roomnumbers.lic:
     owners: []
+    legacy_author: Etreu
   dr/safety.lic:
     owners: []
+    legacy_author: Etreu
   dr/salt-circle.lic:
     owners: []
+    legacy_author: Raelok
   dr/say_random.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/sayhi.lic:
     owners: []
+    legacy_author: nobody
   dr/searchdead.lic:
     owners: []
+    legacy_author: nobody
   dr/sell-and-return.lic:
     owners: []
+    legacy_author: Sarvatti
   dr/sell_trap_components.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/shard.lic:
     owners: []
+    legacy_author: Aruthas
   dr/shoplimitedtreasures.lic:
     owners: []
+    legacy_author: Damiza
   dr/show.lic:
     owners: []
-    legacy_author: "--Drafix"
+    legacy_author: Iloru
+    header_author: "--Drafix"
   dr/sigil.lic:
     owners: []
+    legacy_author: Sarvatti
   dr/skillcheck.lic:
     owners: []
+    legacy_author: nobody
   dr/skin.lic:
     owners: []
     legacy_author: Crannach
   dr/smartteach.lic:
     owners: []
+    legacy_author: Zithri
   dr/snakeheal.lic:
     owners: []
+    legacy_author: Etreu
   dr/sortmy.lic:
     owners: []
+    legacy_author: Braesen
   dr/sortskin.lic:
     owners: []
+    legacy_author: Nytestaar
   dr/spellcharge.lic:
     owners: []
+    legacy_author: nobody
   dr/spellharness.lic:
     owners: []
+    legacy_author: nobody
   dr/spellmonitor.lic:
     owners: []
+    legacy_author: Menacra
   dr/spellpractice.lic:
     owners: []
+    legacy_author: nobody
   dr/stormsync.lic:
     owners: []
-    legacy_author: LostRanger (thisgenericname@gmail.com)
+    legacy_author: nobody
+    header_author: LostRanger (thisgenericname@gmail.com)
   dr/substest.lic:
     owners: []
+    legacy_author: nobody
   dr/summon.lic:
     owners: []
+    legacy_author: Binu
   dr/symbiosis_cast.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/tactics.lic:
     owners: []
+    legacy_author: nobody
   dr/task-loot.lic:
     owners: []
+    legacy_author: Sarvatti
   dr/task-noloot.lic:
     owners: []
+    legacy_author: Sarvatti
   dr/task.lic:
     owners: []
+    legacy_author: Weeks
   dr/tattoo.lic:
     owners: []
+    legacy_author: Kalinandra
   dr/teachto.lic:
     owners: []
+    legacy_author: Etreu
   dr/tending.lic:
     owners: []
+    legacy_author: nobody
   dr/test.lic:
     owners: []
+    legacy_author: actualcasari
   dr/testrem.lic:
     owners: []
+    legacy_author: Etreu
   dr/time.lic:
     owners: []
+    legacy_author: nobody
   dr/title.lic:
     owners: []
+    legacy_author: Weeks
   dr/tremor.lic:
     owners: []
+    legacy_author: Etreu
   dr/udc.lic:
     owners: []
+    legacy_author: Aruthas
   dr/unbox.lic:
     owners: []
+    legacy_author: nobody
   dr/under.lic:
     owners: []
+    legacy_author: Aruthas
   dr/utility.lic:
     owners: []
+    legacy_author: Xinphinity
   dr/vault.lic:
     owners: []
     legacy_author: Luxelle
   dr/voopick.lic:
     owners: []
+    legacy_author: nobody
   dr/vsearch.lic:
     owners: []
     legacy_author: Arlov
   dr/wander.lic:
     owners: []
+    legacy_author: nobody
   dr/whereami.lic:
     owners: []
+    legacy_author: nobody
   dr/wmfight.lic:
     owners: []
+    legacy_author: Xakan
   dr/wounds.lic:
     owners: []
+    legacy_author: nobody
   dr/xclimb.lic:
     owners: []
     legacy_author: Crannach

@@ -75,8 +75,11 @@ Imported scripts have no owner yet. To claim one you wrote on the old server, op
 
 The scripts published on the old server were imported on 2026-12-17 from its complete mirror
 ([FarFigNewGut/lich_repo_mirror](https://github.com/FarFigNewGut/lich_repo_mirror)) at the commit
-recorded in `owners.yaml`, minus scripts the curated repositories already ship. Each script's header
-author is recorded as its `legacy_author`. [docs/import-report.md](docs/import-report.md) has what the
+recorded in `owners.yaml`, minus scripts the curated repositories already ship. Each script's
+`legacy_author` is the account that uploaded it to the old server, from the server's own list
+(captured 2026-12-19), or `nobody`, the server's name for an unknown author, for a script it no
+longer lists. When the script's header names someone else, that's kept as `header_author`. A claim is
+checked against both. [docs/import-report.md](docs/import-report.md) has what the
 import found. Authors who do not want a script published here can ask for it to be moved to
 `archive/` or removed with the [removal issue template](../../issues/new?template=remove-script.yml);
 see CONTRIBUTING.md.
