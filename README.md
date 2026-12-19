@@ -31,8 +31,11 @@ moves its `owners.yaml` entry to `any/<name>.lic`.
 
 While the old repository server still takes uploads, `elanthia-online/lich_repo_mirror` (private)
 copies them here every three hours as a pull request from `eo-review-bot` on a `sync/` branch:
-updates and new uploads go to `scripts/` (a script the server lists for both games, to `scripts/any/`). A script from the original import moves to `archive/` when
-the server stops listing it; a script first uploaded after the import is not archived automatically
+updates and new uploads go to `scripts/` (a script the server lists for both games, to `scripts/any/`).
+The sync skips a name a curated repository ships, for either game when the script is in `any/`: `multi`
+and `schedule` are in `dr-scripts`, so their uploads to the server don't come here even for
+GemStone; their authors publish updates here by pull request. A script from the original import moves
+to `archive/` when the server stops listing it; a script first uploaded after the import is not archived automatically
 when it leaves the server, and a maintainer archives it if it should go.
 Only scripts nobody has claimed are touched; a claimed script is updated by its owner here. The
 bot merges these PRs itself once `validate` passes. `validate` only checks their paths, ownership,

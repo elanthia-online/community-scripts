@@ -55,7 +55,8 @@ These look only at lines the change adds, so long-standing code never trips them
   `Base64.decode64`, long literals.
 - `require` of a gem outside Ruby's standard library.
 - Lines over 1000 characters.
-- Rewriting 80% or more of a script (over 20 lines) in one change.
+- Rewriting 80% or more of a script (over 20 lines) in one change. This is an estimate from distinct
+  lines, so a small edit to a script made mostly of repeated lines can trip it too.
 
 Deleting a file under `archive/` is flagged too, whatever the lines: archived scripts stay, so a
 deletion is for the team to review.
