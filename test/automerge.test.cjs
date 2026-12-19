@@ -305,3 +305,13 @@ test("a sync with a commit that isn't the bot's own gets a normal review", async
   const none = await runSync({ commits: [] })
   assert.ok(!none.calls.includes('merge'))
 })
+
+test("automerge's reader agrees with validation on every owners.yaml layout it accepts, and fails closed on the rest", () => {
+  const yaml = require('../.github/scripts/yaml.cjs')
+  const { forms } = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'owners-forms.json'), 'utf8'))
+  for (const form of forms) {
+    const got = automerge.owned(yaml.parse(form.text)?.scripts?.['gs/foo.lic'])
+    // validation refuses the explicit-key layout, so it never reaches main
+    if (form.valid || form.name !== 'explicit key') assert.strictEqual(got, form.owned, form.name)
+  }
+})

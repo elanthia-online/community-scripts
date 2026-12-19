@@ -131,7 +131,10 @@ async function reviewDecision ({ github, owner, repo, pr }) {
 // `owners:` this parser can't read (yaml.cjs reads inline lists only; Ruby's
 // to_yaml writes block lists) still keeps a sync away from the script.
 function owned (entry) {
-  if (!entry || entry.owners === undefined) return false
+  if (entry === undefined || entry === null) return false
+  // An entry the reader got as text (a {flow} mapping, say) is unreadable
+  if (typeof entry !== 'object' || Array.isArray(entry)) return true
+  if (entry.owners === undefined) return false
   return !(Array.isArray(entry.owners) && entry.owners.length === 0)
 }
 

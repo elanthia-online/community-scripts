@@ -85,7 +85,8 @@ module Community
         # or emptying it would drop every claim at once.
         if path == "owners.yaml"
           begin
-            if c[:base] && (c[:head].nil? || Owners.parse(c[:head]).empty?)
+            count = ->(text) { Owners.parse(text).fetch("scripts", {}).size }
+            if c[:base] && (c[:head].nil? || (count.(c[:head]).zero? && (count.(c[:base]) rescue 0).positive?))
               findings << Finding.new(path, :owners, :block, "owners.yaml can't be deleted or emptied; it holds every claim")
             elsif c[:head]
               Owners.parse(c[:head])

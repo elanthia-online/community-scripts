@@ -1,0 +1,20 @@
+{
+  "_comment": "owners.yaml layouts and whether gs/foo.lic counts as claimed. test_checks.rb checks Ruby's validation; automerge.test.cjs checks that automerge's reader agrees on every layout validation accepts.",
+  "forms": [
+    { "name": "inline list", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [alice]\n" },
+    { "name": "inline, quoted", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [\"alice\", 'bob']\n" },
+    { "name": "inline, comment", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [alice] # verified\n" },
+    { "name": "block list", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n" },
+    { "name": "block list, indented", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners:\n      - alice\n" },
+    { "name": "block list with a date", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners:\n    - alice\n    claimed: 2026-11-02\n" },
+    { "name": "quoted key", "valid": true, "owned": true, "text": "scripts:\n  \"gs/foo.lic\":\n    owners: [alice]\n" },
+    { "name": "CRLF", "valid": true, "owned": true, "text": "scripts:\r\n  gs/foo.lic:\r\n    owners: [alice]\r\n" },
+    { "name": "empty list", "valid": true, "owned": false, "text": "scripts:\n  gs/foo.lic:\n    owners: []\n" },
+    { "name": "no owners field", "valid": true, "owned": false, "text": "scripts:\n  gs/foo.lic:\n    legacy_author: someone\n" },
+    { "name": "wrapped author", "valid": true, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    header_author: A very long name (with notes), and\n      more after the wrap\n" },
+    { "name": "flow mapping entry", "valid": false, "owned": true, "text": "scripts:\n  gs/foo.lic: {owners: [alice]}\n" },
+    { "name": "list over several lines", "valid": false, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: [\n      alice\n    ]\n" },
+    { "name": "explicit key", "valid": false, "owned": true, "text": "scripts:\n  ? gs/foo.lic\n  : owners: [alice]\n" },
+    { "name": "tagged list", "valid": false, "owned": true, "text": "scripts:\n  gs/foo.lic:\n    owners: !!seq [alice]\n" }
+  ]
+}

@@ -23,6 +23,7 @@ module Community
     # @raise [Invalid] naming the entry at fault, for any shape another tool
     #   would trip on (automerge, CODEOWNERS, the manifest, the mirror's sync)
     def parse(text)
+      check_layout(text.to_s)
       data = YAML.safe_load(text.to_s, permitted_classes: [Date])
       return {} if data.nil?
       raise Invalid, "owners.yaml must be a mapping with a scripts: section" unless data.is_a?(Hash)
@@ -36,6 +37,53 @@ module Community
       data
     rescue Psych::Exception => e
       raise Invalid, "owners.yaml does not parse: #{e.message}"
+    end
+
+    # automerge re-reads owners.yaml from main with a small reader
+    # (.github/scripts/yaml.cjs; github-script has no YAML library). So the
+    # file must stay in the layout bin/import writes, which both read the same
+    # way: one "  game/name.lic:" line per script, its fields four spaces in,
+    # and owners as [a, b] on one line or a block list. Anything else (a
+    # {flow} entry, a list over several lines, ? keys, anchors, tags) is
+    # refused here rather than read differently there.
+    FIELD_LINE = /\A    (#{FIELDS.join('|')}):(?: (.*))?\z/
+    def check_layout(text)
+      section = nil
+      in_list = false
+      wrapped = false # a long author name continues on deeper lines
+      current = nil
+      text.each_line.with_index(1) do |raw, n|
+        line = raw.chomp.sub(/\r\z/, "")
+        next if line.strip.empty? || line.lstrip.start_with?("#") || line == "---"
+
+        bad = ->(why) { raise Invalid, "owners.yaml line #{n}#{" (#{current})" if current}: #{why}; use the layout of the existing entries (owners: [alice] or a block list)" }
+        if wrapped && line =~ /\A {6,}\S/
+          next
+        end
+        wrapped = false
+        if line =~ /\A(\w+):\s*(\{\})?\s*\z/
+          section = Regexp.last_match(1)
+          bad.("unknown top-level key #{section.inspect} (expected scripts: or imported_from:)") unless TOP.include?(section)
+          in_list = false
+        elsif section == "scripts" && line =~ /\A  ("?)([^\s?&*!{\[#"][^:"]*)\1:\z/
+          current = Regexp.last_match(2)
+          in_list = false
+        elsif section == "scripts" && (m = line.match(FIELD_LINE))
+          value = m[2].to_s.strip
+          in_list = m[1] == "owners" && value.empty?
+          wrapped = %w[legacy_author header_author].include?(m[1])
+          bad.("owners must be [a, b] on one line, or a block list") if m[1] == "owners" && !value.empty? && value !~ /\A\[[^\[\]{}]*\](\s+#.*)?\z/
+          bad.("anchors, aliases and tags aren't supported") if value =~ /\A[&*!]/
+        elsif section == "scripts" && in_list && line =~ /\A    (  )?- [^\s&*!\[{]/
+          next
+        elsif section == "scripts" && line =~ /\A    (\w+):/
+          bad.("unknown field #{Regexp.last_match(1).inspect} (expected #{FIELDS.join(', ')})")
+        elsif section == "imported_from" && line =~ /\A  \w+: \S/
+          next
+        else
+          bad.("unexpected line #{line.strip[0, 40].inspect}")
+        end
+      end
     end
 
     def check_entry(key, entry)

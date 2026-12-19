@@ -126,12 +126,12 @@ class TestChecks < Minitest::Test
   def test_owners_yaml_entries_are_checked_and_the_message_names_the_entry
     base = "scripts:\n  gs/foo.lic:\n    owners: []\n"
     bad = {
-      "scripts:\n  gs/foo.lic:\n    owners: alice\n" => /gs\/foo\.lic: owners must be a list/,
-      "scripts:\n  gs/foo.lic:\n    owners: [alice]\n  claimed: 2026-11-02\n" => /"claimed" is not a game\/name\.lic key/,
-      "scripts:\n  gs/foo.lic:\n    owner: [alice]\n" => /gs\/foo\.lic: unknown field "owner"/,
+      "scripts:\n  gs/foo.lic:\n    owners: alice\n" => /\(gs\/foo\.lic\): owners must be \[a, b\]/,
+      "scripts:\n  gs/foo.lic:\n    owners: [alice]\n  claimed: 2026-11-02\n" => /line 4 \(gs\/foo\.lic\): unexpected line "claimed: 2026-11-02"/,
+      "scripts:\n  gs/foo.lic:\n    owner: [alice]\n" => /\(gs\/foo\.lic\): unknown field "owner"/,
       "scripts:\n  gs/foo.lic:\n    owners: [\"not a login\"]\n" => /owners must be a list of GitHub logins/,
       "scripts:\n  gs/foo.lic:\n    owners: [alice]\n    claimed: soon\n" => /claimed must be a date/,
-      "scripts:\n  gs/foo.lic: alice\n" => /gs\/foo\.lic: must be a mapping/,
+      "scripts:\n  gs/foo.lic: alice\n" => /line 2: unexpected line "gs\/foo\.lic: alice"/,
       "scripts:\n  foo.lic:\n    owners: []\n" => /"foo\.lic" is not a game\/name\.lic key/,
       "script:\n  gs/foo.lic:\n    owners: []\n" => /unknown top-level key "script"/,
       "imported_from: {}\n" => /scripts: section is missing/
@@ -145,10 +145,26 @@ class TestChecks < Minitest::Test
     assert_empty run_checks({ path: "owners.yaml", status: "M", head: ok, base: base })
   end
 
+  # Shared with automerge.test.cjs: automerge's reader must agree with
+  # validation on every layout validation accepts
+  def test_owners_yaml_layouts_validation_accepts_are_the_ones_automerge_reads
+    require "json"
+    JSON.parse(File.read(File.join(__dir__, "fixtures", "owners-forms.json")))["forms"].each do |form|
+      if form["valid"]
+        entry = Community::Owners.parse(form["text"])["scripts"]["gs/foo.lic"]
+        assert_equal form["owned"], Array(entry["owners"]).any?, form["name"]
+      else
+        assert_raises(Community::Owners::Invalid, form["name"]) { Community::Owners.parse(form["text"]) }
+      end
+    end
+  end
+
   def test_owners_yaml_cannot_be_deleted_or_emptied
     base = "scripts:\n  gs/foo.lic:\n    owners: [alice]\n"
     assert_equal [:owners], blocking(run_checks({ path: "owners.yaml", status: "D", head: nil, base: base }))
     assert_equal [:owners], blocking(run_checks({ path: "owners.yaml", status: "M", head: "", base: base }))
+    assert_equal [:owners], blocking(run_checks({ path: "owners.yaml", status: "M", head: "scripts: {}\n", base: base })), "every entry removed"
+    assert_empty run_checks({ path: "owners.yaml", status: "M", head: "scripts: {}\n", base: "scripts: {}\n" })
   end
 
   def test_archive_requires_exact_copy
