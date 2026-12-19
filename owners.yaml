@@ -1086,7 +1086,7 @@ scripts:
   gs/burge.lic:
     owners: []
     legacy_author: Snook
-  gs/burst.lic:
+  any/burst.lic:
     owners: []
     legacy_author: Alastir
   gs/burst_calc.lic:
@@ -1408,7 +1408,7 @@ scripts:
   gs/come.lic:
     owners: []
     legacy_author: krisrmgua
-  gs/comp2.lic:
+  any/comp2.lic:
     owners: []
     legacy_author: Velana
   gs/companion-mana-tracking.lic:
@@ -2154,7 +2154,7 @@ scripts:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
-  gs/expbrief.lic:
+  any/expbrief.lic:
     owners: []
     legacy_author: SuperPowers
   gs/experiencecalc.lic:
@@ -2294,7 +2294,7 @@ scripts:
   gs/fixed-forge-perfects.lic:
     owners: []
     legacy_author: Nairdin
-  gs/fixit.lic:
+  any/fixit.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -2368,7 +2368,7 @@ scripts:
     owners: []
     legacy_author: Phocosoen
     header_author: Phocosoen, ChatGPT
-  gs/foreachlich4.lic:
+  any/foreachlich4.lic:
     owners: []
     legacy_author: Nagrad
   gs/forge-perfects-fixed.lic:
@@ -2421,7 +2421,7 @@ scripts:
   gs/friendList.lic:
     owners: []
     legacy_author: Phoenixfir
-  gs/friends.lic:
+  any/friends.lic:
     owners: []
     legacy_author: Luxelle
   gs/fsmr.lic:
@@ -2630,7 +2630,7 @@ scripts:
   gs/ghostbux.lic:
     owners: []
     legacy_author: Giantphang
-  gs/ghoul.lic:
+  any/ghoul.lic:
     owners: []
     legacy_author: Alastir
   gs/ghoul_2022.lic:
@@ -2664,7 +2664,7 @@ scripts:
   gs/givecrates.lic:
     owners: []
     legacy_author: Licel
-  gs/givesafe.lic:
+  any/givesafe.lic:
     owners: []
     legacy_author: Ponclast
   gs/gizmo.lic:
@@ -2704,7 +2704,7 @@ scripts:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
-  gs/go2table.lic:
+  any/go2table.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -3203,7 +3203,7 @@ scripts:
   gs/intel_huntpro.lic:
     owners: []
     legacy_author: Jara
-  gs/intown.lic:
+  any/intown.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -3802,7 +3802,7 @@ scripts:
   gs/madtarget.lic:
     owners: []
     legacy_author: Madmountan
-  gs/mail.lic:
+  any/mail.lic:
     owners: []
     legacy_author: Alastir
   gs/majorgeneral.lic:
@@ -3951,7 +3951,7 @@ scripts:
   gs/memo.lic:
     owners: []
     legacy_author: Dendum
-  gs/menuid.lic:
+  any/menuid.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -3961,7 +3961,7 @@ scripts:
   gs/metal.lic:
     owners: []
     legacy_author: Pukk
-  gs/metamap.lic:
+  any/metamap.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -4037,7 +4037,7 @@ scripts:
   gs/mugreport.lic:
     owners: []
     legacy_author: Demandred
-  gs/multi.lic:
+  any/multi.lic:
     owners: []
     legacy_author: Luxelle
   gs/mural.lic:
@@ -4086,11 +4086,11 @@ scripts:
     owners: []
     legacy_author: nobody
     header_author: Mystienne
-  gs/narost.lic:
+  any/narost.lic:
     owners: []
     legacy_author: Tillmen
     header_author: Tillmen (tillmen@lichproject.org)
-  gs/narost2.lic:
+  any/narost2.lic:
     owners: []
     legacy_author: Ashraam
     header_author: Tillmen (tillmen@lichproject.org)
@@ -4154,11 +4154,11 @@ scripts:
   gs/nfury.lic:
     owners: []
     legacy_author: Telum
-  gs/no-pronoun-links.lic:
+  any/no-pronoun-links.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
-  gs/no-speech-window.lic:
+  any/no-speech-window.lic:
     owners: []
     legacy_author: Tillmen
     header_author: Tillmen (tillmen@lichproject.org)
@@ -4193,7 +4193,7 @@ scripts:
   gs/noxp.lic:
     owners: []
     legacy_author: Morvik
-  gs/npcboldspeech.lic:
+  any/npcboldspeech.lic:
     owners: []
     legacy_author: MrsLostRanger
     header_author: 'MrsLostRanger (aka Aquarrist email: misara@gmail.com)'
@@ -4565,7 +4565,7 @@ scripts:
     owners: []
     legacy_author: nobody
     header_author: Elanthia-Online
-  gs/pop.lic:
+  any/pop.lic:
     owners: []
     legacy_author: Alastir
   gs/porcupine.lic:
@@ -4690,7 +4690,7 @@ scripts:
   gs/pushover.lic:
     owners: []
     legacy_author: Zhael
-  gs/putsafe.lic:
+  any/putsafe.lic:
     owners: []
     legacy_author: Ponclast
   gs/puzzlebox.lic:
@@ -4702,7 +4702,7 @@ scripts:
   gs/qskin.lic:
     owners: []
     legacy_author: Daedeus
-  gs/queen.lic:
+  any/queen.lic:
     owners: []
     legacy_author: Selema
   gs/quest_aicrystal.lic:
@@ -4840,7 +4840,7 @@ scripts:
   gs/recharge.lic:
     owners: []
     legacy_author: Drafix
-  gs/recolor.lic:
+  any/recolor.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -4957,7 +4957,7 @@ scripts:
   gs/rgem.lic:
     owners: []
     legacy_author: nobody
-  gs/ride2.lic:
+  any/ride2.lic:
     owners: []
     legacy_author: Selema
     header_author: Tillmen (tillmen@lichproject.org)
@@ -5057,7 +5057,7 @@ scripts:
   gs/roomcreature.lic:
     owners: []
     legacy_author: Drafix
-  gs/roomexits.lic:
+  any/roomexits.lic:
     owners: []
     legacy_author: Tysong
   gs/roomlinks.lic:
@@ -5213,7 +5213,7 @@ scripts:
   gs/scent.lic:
     owners: []
     legacy_author: Alastir
-  gs/schedule.lic:
+  any/schedule.lic:
     owners: []
     legacy_author: SuperPowers
   gs/schizophrenia.lic:
@@ -5269,7 +5269,7 @@ scripts:
   gs/searchpile.lic:
     owners: []
     legacy_author: Licel
-  gs/searchrepo.lic:
+  any/searchrepo.lic:
     owners: []
     legacy_author: Luxelle
   gs/seawater.lic:
@@ -5456,7 +5456,7 @@ scripts:
     owners: []
     legacy_author: Jymamon
     header_author: Jymamon (gs4-jymamon@hotmail.com)
-  gs/showxml.lic:
+  any/showxml.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -5866,7 +5866,7 @@ scripts:
   gs/steam.lic:
     owners: []
     legacy_author: Selema
-  gs/step2.lic:
+  any/step2.lic:
     owners: []
     legacy_author: Tillmen
     header_author: Tillmen (tillmen@lichproject.org)
@@ -5912,7 +5912,7 @@ scripts:
   gs/storm.lic:
     owners: []
     legacy_author: Snoogle
-  gs/stormsync.lic:
+  any/stormsync.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -5977,7 +5977,7 @@ scripts:
   gs/surgehot.lic:
     owners: []
     legacy_author: Kaldonis
-  gs/survey.lic:
+  any/survey.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -6274,7 +6274,7 @@ scripts:
   gs/touchme.lic:
     owners: []
     legacy_author: nobody
-  gs/tour.lic:
+  any/tour.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -6325,7 +6325,7 @@ scripts:
   gs/transmog_inventory.lic:
     owners: []
     legacy_author: Mara
-  gs/trashtag.lic:
+  any/trashtag.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -6804,7 +6804,7 @@ scripts:
   gs/withdrawall.lic:
     owners: []
     legacy_author: Luxelle
-  gs/wiz_to_lich.lic:
+  any/wiz_to_lich.lic:
     owners: []
     legacy_author: Tillmen
     header_author: Tillmen (tillmen@lichproject.org)
@@ -6868,7 +6868,7 @@ scripts:
   gs/xdrop.lic:
     owners: []
     legacy_author: Tsalinx
-  gs/xegdig.lic:
+  any/xegdig.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -6881,7 +6881,7 @@ scripts:
   gs/xfletch.lic:
     owners: []
     legacy_author: Selema
-  gs/xforeach.lic:
+  any/xforeach.lic:
     owners: []
     legacy_author: LostRanger
     header_author: LostRanger (thisgenericname@gmail.com)
@@ -7034,9 +7034,6 @@ scripts:
   dr/break-rift.lic:
     owners: []
     legacy_author: Dartellum
-  dr/burst.lic:
-    owners: []
-    legacy_author: Alastir
   dr/chat.lic:
     owners: []
     legacy_author: Raelok
@@ -7144,9 +7141,6 @@ scripts:
   dr/gherynn_attack.lic:
     owners: []
     legacy_author: Xinphinity
-  dr/ghoul.lic:
-    owners: []
-    legacy_author: Alastir
   dr/gondola.lic:
     owners: []
     legacy_author: Kalinandra
@@ -7214,9 +7208,6 @@ scripts:
   dr/magzon.lic:
     owners: []
     legacy_author: Paloria
-  dr/mail.lic:
-    owners: []
-    legacy_author: Alastir
   dr/mechanical.lic:
     owners: []
     legacy_author: nobody
@@ -7286,9 +7277,6 @@ scripts:
   dr/plaza.lic:
     owners: []
     legacy_author: nobody
-  dr/pop.lic:
-    owners: []
-    legacy_author: Alastir
   dr/predict.lic:
     owners: []
     legacy_author: nobody
@@ -7298,9 +7286,6 @@ scripts:
   dr/prydaen-favors.lic:
     owners: []
     legacy_author: Damiza Nihshyde
-  dr/queen.lic:
-    owners: []
-    legacy_author: Selema
   dr/raelok.lic:
     owners: []
     legacy_author: Raelok
@@ -7338,9 +7323,6 @@ scripts:
   dr/rexp.lic:
     owners: []
     legacy_author: Slarc
-  dr/roomexits.lic:
-    owners: []
-    legacy_author: Tysong
   dr/roomnumbers.lic:
     owners: []
     legacy_author: Etreu
@@ -7408,10 +7390,6 @@ scripts:
   dr/spellpractice.lic:
     owners: []
     legacy_author: nobody
-  dr/stormsync.lic:
-    owners: []
-    legacy_author: LostRanger
-    header_author: LostRanger (thisgenericname@gmail.com)
   dr/substest.lic:
     owners: []
     legacy_author: nobody
