@@ -123,6 +123,23 @@ class TestChecks < Minitest::Test
     assert_empty f, "moving both identical copies is fine"
   end
 
+  def test_a_case_only_twin_in_the_same_folder_is_blocked
+    f = C.run([{ path: "scripts/gs/asccalc.lic", status: "A", head: GOOD, base: nil }],
+              tree: %w[scripts/gs/AscCalc.lic scripts/gs/asccalc.lic])
+    assert_equal [:name], blocking(f)
+    assert_match(%r{scripts/gs/AscCalc\.lic already exists; names differ only by case}, f.first.message)
+    f = C.run_sync([{ path: "scripts/gs/asccalc.lic", status: "A", head: "x", base: nil }], base_owners: {},
+                   tree: %w[scripts/gs/AscCalc.lic scripts/gs/asccalc.lic])
+    assert_equal [:name], blocking(f), "a sync too"
+    f = C.run([{ path: "scripts/gs/AscCalc.lic", status: "D", head: nil, base: GOOD },
+               { path: "scripts/gs/asccalc.lic", status: "A", head: GOOD, base: nil }],
+              tree: %w[scripts/gs/asccalc.lic])
+    assert_equal [:delete], blocking(f), "a case-only rename is judged on the tree it leaves: no name clash"
+    f = C.run([{ path: "scripts/any/x.lic", status: "A", head: GOOD.sub("game: gs", "game: any"), base: nil }],
+              tree: %w[scripts/any/x.lic])
+    assert_empty f, "a script never clashes with itself"
+  end
+
   def test_a_sync_may_not_add_a_name_that_clashes_across_folders
     f = C.run_sync([{ path: "scripts/dr/queen.lic", status: "A", head: "x", base: nil }], base_owners: {},
                    tree: %w[scripts/any/queen.lic scripts/dr/queen.lic])

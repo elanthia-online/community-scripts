@@ -218,14 +218,23 @@ module Community
       end
     end
 
-    # One name, one game: a script in any/ is offered to both games, so its
-    # name may not also be in gs/ or dr/ (;repository would have two
-    # community scripts of that name for one game). gs/x and dr/x may coexist.
+    # One name per game: a script in any/ is offered to both games, so its
+    # name may not also be in gs/ or dr/, and no folder may hold two names
+    # that differ only by case (;repository and the site would have two
+    # scripts of that name for one game).
     def name_findings(c, tree)
       game, name = c[:path].match(%r{\Ascripts/(gs|dr|any)/([^/]+)\z}).captures
-      others = game == "any" ? %w[gs dr] : %w[any]
-      clash = others.map { |g| "scripts/#{g}/#{name}" }.find { |p| tree.any? { |t| t.casecmp?(p) } }
-      clash ? [Finding.new(c[:path], :name, :block, "#{clash} already exists; a name is either in any/ (both games) or in gs/ and dr/, not both")] : []
+      # Folders whose scripts a game sees alongside this one: its own (a
+      # case-only twin, AscCalc.lic beside asccalc.lic) and any/, or for
+      # any/ all three. gs/x and dr/x are two games and may coexist.
+      folders = game == "any" ? %w[any gs dr] : [game, "any"]
+      clash = tree.find do |t|
+        t != c[:path] && folders.any? { |g| t.casecmp?("scripts/#{g}/#{name}") }
+      end
+      return [] unless clash
+
+      why = clash.split("/")[1] == game ? "names differ only by case" : "a name is either in any/ (both games) or in gs/ and dr/, not both"
+      [Finding.new(c[:path], :name, :block, "#{clash} already exists; #{why}")]
     end
 
     # A move to archive/ must keep the script's contents and its source must go.

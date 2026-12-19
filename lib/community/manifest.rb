@@ -53,7 +53,10 @@ module Community
         # but a site must never list two scripts under one name (they would
         # also share one header file), so stop the build instead
         dupes = (found[game] + found["any"]).group_by { |s| s[:name].downcase }.select { |_, v| v.size > 1 }
-        raise "#{game}: #{dupes.keys.sort.join(', ')} in both scripts/#{game}/ and scripts/any/" unless dupes.empty?
+        unless dupes.empty?
+          paths = dupes.values.flatten.map { |d| "scripts/#{d[:game]}/#{d[:name]}" }.sort
+          raise "#{game}: more than one script of one name: #{paths.join(', ')}"
+        end
 
         headers_dir = File.join(out, game, "headers")
         FileUtils.mkdir_p(headers_dir)

@@ -44,7 +44,19 @@ class TestManifest < Minitest::Test
       File.write(File.join(root, "scripts", "dr", "drag.lic"), "# a\n")
       File.write(File.join(root, "scripts", "any", "Drag.lic"), "# b\n")
       e = assert_raises(RuntimeError) { Community::Manifest.build(root: root, out: File.join(root, "dist"), now: 5, tree_commit: "c" * 40) }
-      assert_match(/dr: drag\.lic in both scripts\/dr\/ and scripts\/any\//, e.message)
+      assert_match(%r{dr: more than one script of one name: scripts/any/Drag\.lic, scripts/dr/drag\.lic}, e.message)
+    end
+  end
+
+  def test_a_case_only_twin_in_one_folder_stops_the_build_naming_both
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "scripts", "gs"))
+      # a case-sensitive checkout can hold both
+      File.write(File.join(root, "scripts", "gs", "AscCalc.lic"), "# a\n")
+      File.write(File.join(root, "scripts", "gs", "asccalc.lic"), "# b\n") unless File.exist?(File.join(root, "scripts", "gs", "asccalc.lic"))
+      skip "case-insensitive filesystem" if Dir.children(File.join(root, "scripts", "gs")).size < 2
+      e = assert_raises(RuntimeError) { Community::Manifest.build(root: root, out: File.join(root, "dist"), now: 5, tree_commit: "c" * 40) }
+      assert_match(%r{gs: more than one script of one name: scripts/gs/AscCalc\.lic, scripts/gs/asccalc\.lic}, e.message)
     end
   end
 
