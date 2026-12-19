@@ -79,8 +79,9 @@ published.
    (a convention; no check enforces it).
 
 A curated repository may already ship a script of the name you pick. Nothing blocks that here, but
-`;repository` installs the curated one for a bare name, so pick a name `elanthia-online/scripts` (and,
-for DragonRealms, `dr-scripts`) doesn't use.
+`;repository` installs `elanthia-online/scripts`' one for a bare name, and on DragonRealms Lich syncs
+all of `dr-scripts` into the same scripts folder, replacing a file of the same name. So pick a name
+neither uses.
 
 What the checks require is in [CONTRIBUTING.md](CONTRIBUTING.md). Until uploading from inside Lich
 exists, GitHub's web editor works: open `scripts/gs/` (or `dr/`, `any/`), **Add file → Upload files**, and GitHub forks

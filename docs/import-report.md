@@ -19,7 +19,8 @@ The 48 DR skips are older copies of scripts EO's curated repositories ship today
 both (`alchemy`, `noop`). DR names were checked against both repositories, GS names against `scripts`;
 no GS name collided, because the mirror already drops those. That check was the import's alone:
 `validate` doesn't check curated names, and the 2026-12-19 move to `scripts/any/` put `multi` and
-`schedule`, which `dr-scripts` also ships, in DragonRealms' view (the registry reports both).
+`schedule`, which `dr-scripts` also ships, in DragonRealms' view. The registry reports both; on
+DragonRealms, Lich's own sync of `dr-scripts` decides which file a player has.
 
 At import `owners.yaml` recorded each header's author line as `legacy_author`. On 2026-12-19 that
 became the account each script was uploaded under, from the old server's own list, with a header that

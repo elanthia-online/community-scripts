@@ -64,8 +64,9 @@ message. This is a convention the reviewers ask for; no check enforces it.
 ## Names
 
 A new script can take a name a curated repository ships; nothing blocks it here. But `;repository`
-installs the curated one for a bare name (community only with `community:<name>`), so check
-`elanthia-online/scripts` (and `dr-scripts` for DragonRealms) first.
+installs `elanthia-online/scripts`' one for a bare name (community only with `community:<name>`), and
+on DragonRealms Lich syncs all of `dr-scripts` into the scripts folder, replacing a file of the same
+name. So check both first.
 
 ## Owners and claims
 
