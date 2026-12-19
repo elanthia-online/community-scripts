@@ -41,7 +41,9 @@ have to settle.
 ## Not imported, by design
 
 - Ratings, comments and download counts: only the old server has them (lich-5#1678 §2.3).
-- Author identities: `legacy_author` is the header's author line, which is self-reported; ownership
-  is claimed and verified, not inferred.
+- Author identities: `legacy_author` was the header's author line at import, which is self-reported;
+  ownership is claimed and verified, not inferred. On 2026-12-19 it was replaced with the account
+  each script was uploaded under, from the old server's own list, and a header that said something
+  else was kept as `header_author`.
 - The `scripts` and `dr-scripts` repositories' own scripts: they stay where they are and are listed by
   the registry alongside this repository.

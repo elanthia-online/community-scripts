@@ -11,6 +11,12 @@
 # (names from ref/curated/*.txt, one basename per line), and writes owners.yaml
 # with every imported script unowned and its header author recorded as
 # legacy_author. Prints a report; nothing is committed unless --commit.
+#
+# That was the import of 2026-12-17. On 2026-12-19 legacy_author was replaced
+# with the account each script was uploaded under, from the old server's own
+# list (lich_repo_mirror's server/list.tsv); the header's text, where it
+# differed, moved to header_author. The owners.yaml template below describes
+# the file as it is now, so a re-run would need that step again.
 require "fileutils"
 require "yaml"
 require_relative "../lib/community/header"
@@ -42,7 +48,7 @@ mirror_sha = `git -C #{mirror} rev-parse HEAD`.strip
     FileUtils.mkdir_p(File.dirname(dest))
     FileUtils.cp(path, dest)
     entry = { "owners" => [] }
-    entry["legacy_author"] = meta.author if meta.author
+    entry["legacy_author"] = meta.author if meta.author # the header's; see the note at the top
     owners["scripts"]["#{game}/#{name}"] = entry
     report[:imported] << dest
     report[:no_header] << dest unless meta.present?
@@ -57,7 +63,9 @@ File.write("owners.yaml", <<~Y + owners.to_yaml.sub(/\A---\n/, ""))
   #   scripts:
   #     gs/bigshot.lic:
   #       owners: [github-login]        # may update this file; their PRs auto-merge
-  #       legacy_author: SomeName        # author name on the old repository, if any
+  #       legacy_author: SomeName        # the account that uploaded it to the old repository server;
+  #                                      # "nobody" when the server no longer lists it
+  #       header_author: Some Name       # the script header's author line, when it says something else
   #       claimed: 2026-11-02            # when the team verified the claim
   #
   # Imported scripts start with no owners. Claim one with the "Claim a script"
