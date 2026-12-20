@@ -1,5 +1,5 @@
 =begin
-	   OSACommander Version: '4.1.15 (December 17, 2026)
+	   OSACommander Version: '4.1.16 (December 19, 2026)
 	
 	   Usage: 
 	
@@ -99,6 +99,8 @@
          December 17, 2026 - Lowering sails and raising the anchor wait out roundtime first, allow 8 seconds for
                              the game's answer and retry if none comes, so a slow reply no longer leaves a sail at
                              half mast or skips the yell.
+         December 19, 2026 - Spellups and sever pause 1-3 seconds before asking for armor adjustments, then allow
+                             8 seconds for the crew's spaced-out answers.
 =end 
 
 def commander_load_yaml_file(path)
@@ -1429,6 +1431,15 @@ def commander_stop_task_listener
 	@task_listener = nil
 end
 
+# Asks the crew for armor adjustments: a 1-3 second pause first so LNet doesn't stop the call for
+# coming too fast after the last one, then time for every answer (each crew member waits 0-3
+# seconds and spaces multiple requests 1.5 seconds apart)
+def commander_ask_armor_adjustments
+	pause rand(1.0..3.0)
+	commander_lnet_crew("Does Anyone Need Armor Adjustments?")
+	pause 8
+end
+
 def commander_spell_sever
 	# Same muster check as ;osacommander spells, so the Task Complete wait knows who to wait on
 	commander_call_muster
@@ -1440,8 +1451,7 @@ def commander_spell_sever
 	pause 10
 
 	# Armor adjustments -- mirror standard spellup
-	commander_lnet_crew("Does Anyone Need Armor Adjustments?")
-	pause 4
+	commander_ask_armor_adjustments
 
 	# Armor specializations
 	if commander_osacrew_data["armor_specs"]
@@ -2092,8 +2102,7 @@ def commander_spell_up
 		waitfor /^\[#{commander_osacrew_data["crew"]}\]-(GSIV:#{commander_osacrew_data["medicalofficer"]}|You): "Bread Is Served!\"/
 		pause 1
 	end
-	commander_lnet_crew("Does Anyone Need Armor Adjustments?")
-	pause 4
+	commander_ask_armor_adjustments
 	commander_lnet_crew("Spells")
 	spellup = Lich::Util.quiet_command("mana", /Normal/, end_pattern = /You have used the MANA SPELLUP ability (.*) out of (.*) times for today\./, include_end = true ,timeout = 3, silent = true)
 	if spellup.to_s =~ /You have used the MANA SPELLUP ability (.*) out of (.*) times for today\./
@@ -5011,7 +5020,7 @@ def self.load_commander_yaml
 	path
 end
 
-commander_save_to_commander("commanderversion", "4.1.15 (December 17, 2026)", push: false)
+commander_save_to_commander("commanderversion", "4.1.16 (December 19, 2026)", push: false)
 _osa_const = "OSACommander: v. (#{@commander_data["commanderversion"]})"
 TITLE = _osa_const unless defined?(TITLE) && TITLE == _osa_const
 require "yaml"
