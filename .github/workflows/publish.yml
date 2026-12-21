@@ -6,7 +6,7 @@
 #   /gs/manifest.json  /gs/headers/  /gs/assets/<name>.lic    ;jinx repo add community-gs <url>/gs
 #   /dr/manifest.json  /dr/headers/  /dr/assets/<name>.lic    ;jinx repo add community-dr <url>/dr
 #   /gs/any-assets/<name>.lic, /dr/any-assets/<name>.lic          scripts/any/, listed in both games
-#   /index.json                                              ;depot and the registry
+#   /index.json                                              the registry (script-registry)
 name: publish
 
 on:

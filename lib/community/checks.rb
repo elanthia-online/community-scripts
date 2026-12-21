@@ -13,7 +13,7 @@ module Community
   #
   # Rules for scripts that already exist on the base branch are gentler than
   # for new ones, because 516 of the 2,329 imported scripts have no header and
-  # 1,380 no version: an update to such a script must add what is missing
+  # 1,395 no version: an update to such a script must add what is missing
   # rather than be blocked for what the import never had.
   module Checks
     Finding = Struct.new(:file, :kind, :level, :message) do

@@ -9,7 +9,8 @@
 # script on head as if it were new, for an audit of the whole tree. Blocking
 # findings exit 1. --flags writes one line per flag kind for automerge.yml.
 # --sync checks a server sync (validate.yml passes it only for eo-review-bot's
-# sync/ branches): paths and ownership only, against owners.yaml on base.
+# sync/ branches): paths, ownership, names and the archive rules only,
+# against owners.yaml on base.
 require "json"
 require "open3"
 require "optparse"
