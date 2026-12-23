@@ -19,7 +19,7 @@
        author: Mystienne
          game: gs
          tags: heal, empath, triage, injury, window, hud, saga
-      version: 0.4.3
+      version: 0.4.4
      required: Lich >= 5.11.0
         email: Mystienne@mystienne.com
       discord: Mystienne
@@ -39,7 +39,7 @@ require 'set'
 # of the global namespace.
 module InjuryWatch
 
-  VERSION = '0.4.3'
+  VERSION = '0.4.4'
 
   CHECK_EVERY = 1.0
   POPUP_WIDTH = 260
@@ -112,6 +112,10 @@ module InjuryWatch
 
   CHANGELOG_TEXT = <<~CHANGELOG
     InjuryWatch Changelog
+
+    12-22-2026
+      - fix(appraise): Pause appraisals while you are dead and resume after
+        you are brought back to life.
 
     10-16-2026
       - fix(display): Update each person's status and the totals as appraisals
@@ -728,7 +732,8 @@ module InjuryWatch
   # ---------------------------------------------------------------------------
   # Quietly appraises a person and returns their triage status.
   #
-  # Sends a quiet appraise command and waits for roundtime first.
+  # Waits while the user is dead and for roundtime before sending each quiet
+  # appraise command. Pending work resumes after revival.
   #
   # @param pc_noun [String] Character noun to appraise.
   # @return [String] Triage status for the person.
@@ -738,11 +743,18 @@ module InjuryWatch
     target_noun = pc_noun.to_s.downcase
 
     3.times do |attempt|
-      waitrt?
+      # Death can happen during roundtime, so recheck before each send.
+      loop do
+        sleep CHECK_EVERY while dead?
+        waitrt?
+        break unless dead?
+      end
+      # Keep retries here so every send passes the death check.
+      clear
       lines = Lich::Util.issue_command(
         "appraise #{pc_noun}",
         /You take a quick|You glance at|Appraise what\?|^Usage:/,
-        usexml: true, quiet: true, silent: true
+        usexml: true, quiet: true, silent: true, use_fput: false
       )
 
       is_dead = false
