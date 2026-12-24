@@ -1,5 +1,5 @@
 =begin
-	   OSACommander Version: '4.1.16 (December 19, 2026)
+	   OSACommander Version: '4.1.17 (December 23, 2026)
 	
 	   Usage: 
 	
@@ -101,6 +101,9 @@
                              half mast or skips the yell.
          December 19, 2026 - Spellups and sever pause 1-3 seconds before asking for armor adjustments, then allow
                              8 seconds for the crew's spaced-out answers.
+         December 23, 2026 - Sever no longer asks for armor adjustments separately: the crew's sever requests carry
+                             them ("I Require 618, 911 and Armor Blessing, Please"). Fixed ;osacommander sever, which
+                             called osacrew-only methods; the commander now collects requests and casts its share.
 =end 
 
 def commander_load_yaml_file(path)
@@ -1431,14 +1434,170 @@ def commander_stop_task_listener
 	@task_listener = nil
 end
 
-# Asks the crew for armor adjustments: a 1-3 second pause first so LNet doesn't stop the call for
-# coming too fast after the last one, then time for every answer (each crew member waits 0-3
-# seconds and spaces multiple requests 1.5 seconds apart)
+# Reads the crew's answers for secs seconds: sever requests ("I Require 618, 911 and Armor Blessing,
+# Please") and armor requests ("I Need Armor Blessing, Please"). Spell numbers go on
+# @commander_severlist; armor specializations this commander can give go on @supportlist.
+def commander_collect_requests(secs)
+	@commander_severlist ||= []
+	@supportlist ||= []
+	crew = Regexp.escape(commander_osacrew_data["crew"].to_s)
+	deadline = Time.now + secs
+	while Time.now < deadline
+		line = get?
+		unless line
+			sleep 0.1
+			next
+		end
+		if (m = line.match(/^\[#{crew}\]-(?:GSIV:([^:]+)|You): "I Require (.+), Please/))
+			who = m[1] || checkname
+			items = m[2].split(/\s*,\s*|\s+and\s+/).map(&:strip).reject(&:empty?)
+			nums = items.select { |i| i =~ /\A\d+\z/ }
+			@commander_severlist << [who, *nums] unless nums.empty?
+			items.each do |i|
+				a = i.match(/\AArmor(?:ed)? (\w+)\z/)
+				commander_queue_support(who, a[1]) if a
+			end
+		elsif (m = line.match(/^\[#{crew}\]-GSIV:([^:]+): "I Need Armor(?:ed)? (\w+), Please/))
+			commander_queue_support(m[1], m[2])
+		end
+	end
+end
+
+# Queues an armor specialization for a crew member, if this commander has it (never for yourself)
+def commander_queue_support(who, type)
+	return if who.to_s.casecmp?(checkname.to_s)
+	return unless commander_osacrew_data["have_armor_#{type.to_s.downcase}"]
+	@supportlist << [who, type] unless @supportlist.include?([who, type])
+end
+
+# Regular spellup: asks for armor adjustments (a 1-3 second pause first so LNet doesn't stop the
+# call) and collects the answers for 8 seconds
 def commander_ask_armor_adjustments
+	@supportlist = []
 	pause rand(1.0..3.0)
 	commander_lnet_crew("Does Anyone Need Armor Adjustments?")
-	pause 8
+	commander_collect_requests(8)
 end
+
+# The commander's own share of a sever spellup: casts what the crew asked for that it knows
+# (same rules as osacrew: group spells once, self-only spells skipped for others, multicast)
+def commander_cast_sever
+	return if @commander_severlist.to_a.empty?
+	pause_script("osacombat") if running?("osacombat")
+	group_done = []
+	@commander_severlist.each do |entry|
+		target = entry[0]
+		entry[1..].compact.each do |num|
+			spell = Spell[num.to_i]
+			next unless spell && spell.known?
+			commander_sever_cast_spell(spell, target, group_done)
+		end
+	end
+	@commander_severlist.clear
+	unpause_script("osacombat") if running?("osacombat")
+end
+
+# Max casts in one multicast, same rank formula ewaggle uses
+def commander_sever_max_multicast(spell)
+	ranks = 0
+	if Stats.prof == 'Wizard'
+		ranks = Skills.emc
+	elsif Stats.prof =~ /^Cleric$|^Ranger$|^Paladin$/
+		ranks = Skills.smc
+	elsif Stats.prof =~ /^Empath$|^Monk$|^Bard$/
+		if [1, 2].include?(spell.circle.to_i)
+			ranks = Skills.smc + (Skills.mmc / 2)
+		elsif spell.circle.to_i == 11
+			ranks = [Skills.mmc, Skills.smc].max + ([Skills.mmc, Skills.smc].min / 2)
+		elsif spell.circle.to_i == 12
+			ranks = Skills.mmc + (Skills.smc / 2)
+		elsif spell.circle.to_i == 4
+			ranks = Skills.emc + (Skills.mmc / 2)
+		end
+	elsif Stats.prof =~ /^Sorcerer$|^Warrior$|^Rogue$/
+		if spell.circle.to_i == 4
+			ranks = Skills.emc + (Skills.smc / 2)
+		elsif spell.circle.to_i == 1
+			ranks = Skills.smc + (Skills.emc / 2)
+		elsif spell.circle.to_i == 7
+			ranks = [Skills.emc, Skills.smc].max + ([Skills.emc, Skills.smc].min / 2)
+		end
+	end
+	(ranks / 25) + 1
+end
+
+# How many times to multicast this spell on this target: capped by training, by the
+# spell's max duration (no point stacking past the cap), and by the mana on hand.
+def commander_sever_multicast_count(spell, target)
+	begin
+		return 1 unless spell.multicastable?(:target => target)
+	rescue StandardError
+		return 1
+	end
+	count = commander_sever_max_multicast(spell)
+	begin
+		per    = spell.time_per(:target => target).to_f
+		maxdur = spell.max_duration(:target => target).to_f
+		count  = [count, (maxdur / per).floor].min if per > 0 && maxdur > 0
+	rescue StandardError
+		nil
+	end
+	count = 1 if count < 1
+	count.downto(2) { |n| return n if spell.affordable?(:multicast => n) }
+	1
+end
+
+# Cast one requested sever spell.
+#  - Group spells (e.g. 911 Mass Blur) are cast once, with no target, no matter how many asked.
+#  - Self-only spells are skipped when someone else asked for them.
+#  - Everything else is multicast when possible: cast <name> <count>
+def commander_sever_cast_spell(spell, target, group_done)
+	me = target.to_s.downcase == checkname.to_s.downcase
+	if spell.availability == 'group'
+		return if group_done.include?(spell.num)
+		group_done << spell.num
+		me = true
+	elsif spell.availability == 'self-cast' && !me
+		return
+	end
+	cast_on = me ? Char.name : target
+	count = commander_sever_multicast_count(spell, cast_on)
+	waitrt?
+	waitcastrt?
+	if me
+		count > 1 ? spell.cast("#{count}") : spell.cast
+	else
+		count > 1 ? spell.cast("#{target} #{count}") : spell.cast(target)
+	end
+end
+
+def commander_sever_cleanup
+	# Stop any active spells not on this crew member's sever preference list.
+	# Mirrors severance.lic logic: group spells and arcane circles are always exempt.
+	sever_group_exempt = [307,310,605,620,1006,1007,1018,1035,1213,1216,1125,1605,1609,1617,1618,1699]
+	sever_keep = [
+		commander_osacombat_data["sever_spell_1"].to_s.strip.to_i,
+		commander_osacombat_data["sever_spell_2"].to_s.strip.to_i,
+		commander_osacombat_data["sever_spell_3"].to_s.strip.to_i,
+		commander_osacombat_data["sever_spell_4"].to_s.strip.to_i
+	].reject { |n| n == 0 }
+
+	to_stop = Spell.active.select { |s|
+		!s.known? &&
+		!sever_group_exempt.include?(s.num.to_i) &&
+		s.circle.to_i <= 16 &&
+		s.num - (s.circle.to_i * 100) <= 50 &&
+		!sever_keep.include?(s.num.to_i)
+	}
+
+	to_stop.each do |s|
+		waitrt?
+		waitcastrt?
+		fput "stop #{s.num}"
+		respond "--- OSACommander sever: stopped #{s.name} (#{s.num})"
+	end
+end
+
 
 def commander_spell_sever
 	# Same muster check as ;osacommander spells, so the Task Complete wait knows who to wait on
@@ -1446,18 +1605,16 @@ def commander_spell_sever
 	if (@commander_data["crewsize"] || []).empty?
 		respond "--- OSACommander: No crew are mustered, so sever will not wait for Task Complete reports."
 	end
-	# Ask crew to submit their sever spell requests, wait for responses, then trigger casting
+	# Ask crew to submit their sever spell requests. Each crew member answers with one line that
+	# carries spells and armor specializations together, collected for 10 seconds.
+	@commander_severlist = []
+	@supportlist = []
 	commander_lnet_crew("Submit your sever spell requests!")
-	pause 10
+	commander_collect_requests(10)
 
-	# Armor adjustments -- mirror standard spellup
-	commander_ask_armor_adjustments
-
-	# Armor specializations
-	if commander_osacrew_data["armor_specs"]
-		commander_apply_support
-		@supportlist.clear
-	end
+	# Armor specializations asked for in the requests
+	commander_apply_support if commander_osacrew_data["armor_specs"] && !@supportlist.empty?
+	@supportlist.clear
 	commander_self_armor_spec
 
 	commander_lnet_crew("Begin Sever Spellup!")
@@ -1494,7 +1651,7 @@ def commander_spell_sever
 	end
 
 	# Cast own sever spells while the crew works
-	crew_cast_sever
+	commander_cast_sever
 
 	# Wait until every mustered crew member has reported Task Complete
 	commander_stop_task_progress
@@ -1503,7 +1660,7 @@ def commander_spell_sever
 	commander_lnet_crew("Sever Spellup Complete")
 
 	# Commander cleans up their own spells after signaling the crew
-	crew_sever_cleanup
+	commander_sever_cleanup
 end
 
 def commander_begin_bless
@@ -2142,10 +2299,10 @@ def commander_spell_up
 	commander_task_complete
 	wait_until { !running?("ewaggle") }
 	@mana_watcher.kill if @mana_watcher&.alive?
-	if commander_osacrew_data["armor_specs"]
+	if commander_osacrew_data["armor_specs"] && !@supportlist.to_a.empty?
 		commander_apply_support
-		@supportlist.clear
 	end
+	@supportlist = []
 	commander_self_armor_spec
 	pause 5
 	fput "group open"
@@ -5020,7 +5177,7 @@ def self.load_commander_yaml
 	path
 end
 
-commander_save_to_commander("commanderversion", "4.1.16 (December 19, 2026)", push: false)
+commander_save_to_commander("commanderversion", "4.1.17 (December 23, 2026)", push: false)
 _osa_const = "OSACommander: v. (#{@commander_data["commanderversion"]})"
 TITLE = _osa_const unless defined?(TITLE) && TITLE == _osa_const
 require "yaml"
