@@ -43,7 +43,7 @@
 
 
 -----------------------------------------------------------------------
-	   OSACombat Version: 4.3.28 (December 19, 2026)
+	   OSACombat Version: 4.3.29 (December 24, 2026)
 	
 	   Usage:
 	   
@@ -142,6 +142,10 @@
                          rogues use rgambit stealth kneel/stand. Hide, kneel and stand send once per try (combat_send).
                          + Add Custom on the Attack and Buff routines: your own command with spell, cooldown, buff and
                          debuff gates, {target}/{self}, a Don't Repeat For time and Edit.
+     December 24, 2026 - PvP (General tab): with Enable PvP checked, players listed in PvP Targets who are in the
+                         room and alive are attacked with the Attack Routine and creatures are ignored. Area
+                         attacks, open casts, area spells and 2+ target entries are left out; no looting meanwhile.
+                         When they die or leave (or osacombat stops), TARGET CLEAR.
 =end
 
 def osacombat_help_display
@@ -471,7 +475,101 @@ def combat_change_stance(new_stance, force = true)
     end
 end
 
+# ---------- PvP ----------
+# With Enable PvP checked, any player named in PvP Targets who is in the room and alive is attacked
+# instead of creatures: creatures are ignored entirely while one is present. The Attack Routine runs
+# against them, minus anything that can't hit a player or would also hit bystanders (area attacks,
+# open casts, area spells, entries needing 2+ targets). Looting waits until they're gone (players
+# can't be looted). When they die or leave, osacombat goes back to creatures as usual.
+
+# Area attacks: they don't hit players, or they hit everyone in the room
+_osa_const = ([
+	"Clash (Brawling)", "Cyclone (Polearm)", "Pin Down (Ranged)", "Pulverize (Blunt)", "Shield Throw",
+	"Shield Trample", "Volley (Ranged)", "Whirling Blade (Edged)", "Whirlwind (Two-Handed)",
+	"Bertrandt's Bellow (Open)", "Carn's Cry (Open)", "Garrelle's Growl (Open)", "Crowd Press",
+	"Dark Energy Wings: Barbed Sweep", "Dark Energy Wings: Rain of Thorns", "Light Energy Wings: Radiant Pulse",
+	"Light Energy Wings: Blast of Brilliance", "Light Energy Wings: Blinding Reprisal", "Mounted Combat: Trample",
+	"Pound (Flare Gloves)", "Symbol of Holiness", "Symbol of Turning", "Voln Sleep",
+	"Divine Incarnation: Onslaught (1650)"
+]).uniq.freeze
+COMBAT_PVP_AOE_ATTACKS = _osa_const unless defined?(COMBAT_PVP_AOE_ATTACKS) && COMBAT_PVP_AOE_ATTACKS == _osa_const
+# Area spells
+_osa_const = %w[135 217 316 335 410 435 518 609 635 709 720 909 912 1614].freeze
+COMBAT_PVP_AOE_SPELLS = _osa_const unless defined?(COMBAT_PVP_AOE_SPELLS) && COMBAT_PVP_AOE_SPELLS == _osa_const
+
+# The first listed player in the room who is alive, or nil (also nil with Enable PvP unchecked)
+def combat_pvp_target
+	return nil unless @combat_data["pvp_enabled"]
+	names = @combat_data["pvp_targets"].to_s.split(",").map { |n| n.strip.downcase }.reject(&:empty?)
+	return nil if names.empty?
+	GameObj.pcs.find { |pc| names.include?(pc.noun.to_s.downcase) && pc.status.to_s !~ /dead|gone/ }
+rescue StandardError
+	nil
+end
+
+# How many targets there are: the PvP player counts as one while being fought, otherwise the creatures
+def combat_target_count
+	$osa_pvp_target ? 1 : GameObj.targets.count
+end
+
+# Targets the PvP player (TARGET <name>). True once they are your target.
+def combat_pvp_aim
+	pc = combat_pvp_target
+	$osa_pvp_target = pc
+	return false unless pc
+	return true if XMLData.current_target_id.to_s == pc.id.to_s
+	fput "target #{pc.noun}"
+	deadline = Time.now + 1
+	sleep 0.05 until XMLData.current_target_id.to_s == pc.id.to_s || Time.now > deadline
+	$osa_pvp_engaged = true if XMLData.current_target_id.to_s == pc.id.to_s
+	XMLData.current_target_id.to_s == pc.id.to_s
+end
+
+# Once the PvP player dies or leaves (or PvP is switched off), TARGET CLEAR, once
+def combat_pvp_clear_target
+	return unless $osa_pvp_engaged
+	$osa_pvp_engaged = false
+	fput "target clear"
+end
+
+# Entries left out against a player
+def combat_pvp_skip?(entry)
+	return true if entry['open_cast']
+	return true if entry['min_targets'].to_i > 1
+	if entry['kind'] == 'spell'
+		COMBAT_PVP_AOE_SPELLS.include?(entry['type'].to_s.strip)
+	else
+		COMBAT_PVP_AOE_ATTACKS.include?(entry['type'].to_s) || entry['type'].to_s.include?("(Open)")
+	end
+end
+
+# One pass of the Attack Routine against the PvP player
+def combat_pvp_round
+	return unless combat_pvp_aim
+	begin
+		load_attack_vars
+		combat_wait_rt unless $osa_next_forcert
+		(@attack_routine || []).each_with_index do |entry, idx|
+			break if checkdead || combat_pvp_target.nil?
+			next_entry = @attack_routine[idx + 1]
+			$osa_next_forcert = next_entry&.dig('use_forcert') ? true : false
+			next if combat_pvp_skip?(entry)
+			if entry["kind"] == "attack" || entry["kind"] == "custom"
+				dispatch_attack_entry(entry)
+			else
+				dispatch_spell_entry(entry)
+			end
+			health_monitor
+			combat_wait_rt unless next_entry&.dig('use_forcert')
+		end
+	ensure
+		$osa_pvp_target = nil
+	end
+end
+
 def get_target
+	# PvP: the listed player is the only target
+	return combat_pvp_aim if $osa_pvp_target
 	# Build combined exclusion list from old exclusion field + living/undead exclusion fields
 	excluded = (@combat_data["exclusion"].to_s.split(", ") +
 	            @combat_data["living_exclusion"].to_s.split(",") +
@@ -762,6 +860,8 @@ end
 
 def looter
 	health_monitor
+	# PvP: no looting (or creature cleanup) while a listed player is in the room
+	return if combat_pvp_target
 	combat_stand_when_clear
 	checkfordead
 	# No corpses left: the next kill starts a fresh skinner hold
@@ -1201,7 +1301,7 @@ end
 
 def hide_time
 	health_monitor
-	return unless GameObj.targets.count >= 1 && !stunned? && !webbed? && !bound? && !checkdead
+	return unless combat_target_count >= 1 && !stunned? && !webbed? && !bound? && !checkdead
 	return if checkhidden
 	# One retry when the first attempt fails to slip into hiding
 	combat_hide if combat_hide.to_s =~ /fail to slip/ && !hiding?
@@ -1210,7 +1310,7 @@ end
 ###### Basic Attack Function
 			
 def chicken_attack
-	if GameObj.targets.count > 0 && ((!stunned?) && (!webbed?) && (!bound?) && (!checkdead))
+	if combat_target_count > 0 && ((!stunned?) && (!webbed?) && (!bound?) && (!checkdead))
 		if @combat_data["noattack"]
 			combat_stance_offensive
 			if @combat_data["use_waylay"]
@@ -1224,7 +1324,7 @@ def chicken_attack
 end
 
 def chicken_fire
-	if GameObj.targets.count > 0 && ((!stunned?) && (!webbed?) && (!bound?) && (!checkdead))
+	if combat_target_count > 0 && ((!stunned?) && (!webbed?) && (!bound?) && (!checkdead))
 		if @combat_data["noattack"]
 			combat_stance_offensive
 			combat_act "fire"
@@ -1234,7 +1334,7 @@ def chicken_fire
 end
 
 def uac_round
-	if GameObj.targets.count >= 1 && ((!stunned?) && (!webbed?) && (!bound?) && (!checkdead))
+	if combat_target_count >= 1 && ((!stunned?) && (!webbed?) && (!bound?) && (!checkdead))
 		if $osacombat_uac_current_attack == 0
 			$osacombat_uac_current_attack = "jab"
 		elsif $osacombat_uac_current_attack == nil
@@ -1340,7 +1440,7 @@ def do_hurl(entry)
 
 	# Only recover if checked -- bandolier/returner users skip this
 	if recover
-		allgone = GameObj.targets.none? { |n| n.status.to_s !~ /dead|gone/ }
+		allgone = $osa_pvp_target ? combat_pvp_target.nil? : GameObj.targets.none? { |n| n.status.to_s !~ /dead|gone/ }
 		recover_hurl_sweep(noun, container, use_container, origin_room) if allgone
 	end
 
@@ -2597,7 +2697,7 @@ def do_mstrike(entry: nil)
 	end
 	# Sets MSTRIKE up the first time it's used, and again only if this entry's attack type differs
 	return unless mstrike_setup(entry)
-	if GameObj.targets.count >= 2 && $osacombat_my_mstrike_focus == 0 && $osacombat_my_mstrike_open >= 1
+	if combat_target_count >= 2 && $osacombat_my_mstrike_focus == 0 && $osacombat_my_mstrike_open >= 1
 		combat_stance_offensive
 		combat_act "mstrike"
 		combat_wait_rt
@@ -2605,7 +2705,7 @@ def do_mstrike(entry: nil)
 	elsif $osacombat_my_mstrike_focus >= 1 && $osacombat_my_mstrike_open >= 1
 		get_target
 		combat_stance_offensive
-		cmd = GameObj.targets.count >= 2 ? "mstrike" : "mstrike target"
+		cmd = combat_target_count >= 2 ? "mstrike" : "mstrike target"
 		fput cmd
 		combat_wait_rt
 		combat_stance_defensive
@@ -2617,14 +2717,14 @@ def mstrike_routine
 		if Effects::Cooldowns.active? "Multi-Strike" or ((stunned?) or (webbed?) or (bound?))
 			return
 		else
-			if GameObj.targets.count >= 2 && $osacombat_my_mstrike_focus == 0 && $osacombat_my_mstrike_open >= 1 && @combat_data["use_mstrike"]
+			if combat_target_count >= 2 && $osacombat_my_mstrike_focus == 0 && $osacombat_my_mstrike_open >= 1 && @combat_data["use_mstrike"]
 				if Char.percent_stamina >= 50
 					combat_stance_offensive
 					combat_act "mstrike"
 					combat_wait_rt
 					combat_stance_defensive
 				end
-			elsif GameObj.targets.count == 1 && $osacombat_my_mstrike_focus >= 1 && $osacombat_my_mstrike_open >= 1 && @combat_data["use_mstrike"]
+			elsif combat_target_count == 1 && $osacombat_my_mstrike_focus >= 1 && $osacombat_my_mstrike_open >= 1 && @combat_data["use_mstrike"]
 				if Char.percent_stamina >= 50
 					get_target
 					combat_stance_offensive
@@ -2632,7 +2732,7 @@ def mstrike_routine
 					combat_wait_rt
 					combat_stance_defensive
 				end
-			elsif GameObj.targets.count >= 2 && $osacombat_my_mstrike_focus >= 1 && $osacombat_my_mstrike_open >= 1 && @combat_data["use_mstrike"]
+			elsif combat_target_count >= 2 && $osacombat_my_mstrike_focus >= 1 && $osacombat_my_mstrike_open >= 1 && @combat_data["use_mstrike"]
 				if Char.percent_stamina >= 50
 					combat_stance_offensive
 					combat_act "mstrike"
@@ -2912,7 +3012,7 @@ def forcert_suffix
 end
 
 def do_uac_single(attack_cmd, entry = nil)
-	return unless GameObj.targets.count >= 1
+	return unless combat_target_count >= 1
 	return if stunned? || webbed? || bound? || checkdead
 	# On first call use the specified attack; on subsequent until_dead iterations
 	# use whatever the chain determined as the next attack
@@ -2940,13 +3040,13 @@ def do_uac_single(attack_cmd, entry = nil)
 end
 
 def dispatch_attack(atk, stam_min, mana_min, enemy_min, enemy_max, base_var: nil, entry: nil, forcert: false)
-	return if stunned? || webbed? || bound? || checkdead || GameObj.targets.empty?
+	return if stunned? || webbed? || bound? || checkdead || combat_target_count == 0
 	return if Char.stamina.to_i < stam_min
 	return if Char.mana.to_i < mana_min
-	return if GameObj.targets.count < enemy_min
-	return if GameObj.targets.count > enemy_max
+	return if combat_target_count < enemy_min
+	return if combat_target_count > enemy_max
 	return unless get_target
-	return if excluded_target?
+	return if !$osa_pvp_target && excluded_target?
 	return unless base_var.nil? || target_in_routine?(base_var)
 	$osa_forcert_active = forcert
 	case atk
@@ -3068,12 +3168,13 @@ def living_entry_conditions_met?(entry)
 		return false if Char.stamina.to_i < entry['min_stam'].to_i
 	end
 	return false if Char.stamina.to_i > entry['max_stam'].to_i
-	# Target count conditions
-	tc = GameObj.targets.count
+	# Target count conditions (a PvP player counts as one target)
+	return false if $osa_pvp_target && combat_pvp_skip?(entry)
+	tc = $osa_pvp_target ? 1 : GameObj.targets.count
 	return false if tc < entry['min_targets'].to_i
 	return false if tc > entry['max_targets'].to_i
 	# Target state conditions -- evaluated against the current primary target
-	tgt = GameObj.target
+	tgt = $osa_pvp_target ? combat_pvp_target : GameObj.target
 	return false unless tgt
 	status = tgt.status.to_s
 	# Target state conditions -- prone covers stunned/webbed/frozen/kneeling/lying down etc.
@@ -3128,6 +3229,7 @@ def combat_opener_key(entry)
 end
 
 def combat_opener_live_ids
+	return [$osa_pvp_target.id] if $osa_pvp_target
 	GameObj.targets.reject { |t| t.status.to_s =~ /dead|gone/ }.map(&:id)
 end
 
@@ -3248,7 +3350,7 @@ def combat_custom_command(entry)
 	cmd = entry['custom_command'].to_s.strip
 	return nil if cmd.empty?
 	if cmd.include?("{target}")
-		tgt = GameObj.target
+		tgt = $osa_pvp_target ? combat_pvp_target : GameObj.target
 		return nil if tgt.nil? || tgt.status.to_s =~ /dead|gone/
 		cmd = cmd.gsub("{target}", "##{tgt.id}")
 	end
@@ -3306,10 +3408,15 @@ def dispatch_attack_entry(entry)
 	loop do
 		may_be_last = until_dead || until_prone || (reps_done + 1 >= repeat_count)
 		$osa_next_forcert = next_forcert && may_be_last
-		return if stunned? || webbed? || bound? || checkdead || GameObj.targets.empty?
-		return unless GameObj.targets.any? { |t| t.status.to_s !~ /dead|gone/ }
-		return unless get_target
-		return if excluded_target?
+		return if stunned? || webbed? || bound? || checkdead
+		if $osa_pvp_target
+			return unless combat_pvp_aim
+		else
+			return if GameObj.targets.empty?
+			return unless GameObj.targets.any? { |t| t.status.to_s !~ /dead|gone/ }
+			return unless get_target
+			return if excluded_target?
+		end
 		# Once Per Target: skip if this entry already went out at the current target
 		return if reps_done == 0 && combat_once_locked?(entry)
 		# Add Custom entries: their gates and Don't Repeat For time
@@ -3907,14 +4014,16 @@ def can_cast_spell(spell, cast_type, stam_min, mana_min, enemy_min, enemy_max, w
 	spell = spell.to_s.strip
 	return if spell.empty? || spell == "0"
 	return if Effects::Debuffs.active?("Mystic Impedance") || Effects::Debuffs.active?("Silenced")
-	return if stunned? || webbed? || bound? || checkdead || GameObj.targets.empty?
+	return if stunned? || webbed? || bound? || checkdead
+	return if GameObj.targets.empty? && !$osa_pvp_target
 	return unless get_target
-	return if excluded_target?
+	return if !$osa_pvp_target && excluded_target?
 	return unless base_var.nil? || target_in_routine?(base_var)
 	return if Char.stamina.to_i < stam_min.to_i
 	return if Char.mana.to_i    < mana_min.to_i
-	return if GameObj.targets.count < enemy_min.to_i
-	return if GameObj.targets.count > enemy_max.to_i
+	tc = $osa_pvp_target ? 1 : GameObj.targets.count
+	return if tc < enemy_min.to_i
+	return if tc > enemy_max.to_i
 	unless Spell[spell].known?
 		echo "------==== You Do Not Know Spell #{spell}. Check Your Spell Settings. ==== ------"
 		return
@@ -6337,6 +6446,9 @@ def self.combat_populate_general(rows)
 	combat_ui(row, :entry, label: "Encumbrance Warning %:", tip: "When checked, tells the crew channel \"The Weight Of My Gear Begins To Burden Me!\" once your encumbrance reaches this percent, at most once every 2 minutes. Unchecked, nothing is said. Default 30.", var: 'encumb_warn_percent', width_chars: 4, default: "30", label_width: 180)
 	combat_ui(row, :check_box, var: 'encumb_warn', tip: "When checked, tells the crew channel \"The Weight Of My Gear Begins To Burden Me!\" once your encumbrance reaches this percent, at most once every 2 minutes. Unchecked, nothing is said. Default 30.", default: false)
 	row = combat_ui(rows, :row)
+	combat_ui(row, :entry, label: "PvP Targets:", tip: "Players to attack, separated by commas (Bait, Subeta). With the box checked, osacombat attacks any of them who is in the room and alive, and ignores creatures while they are. It runs your Attack Routine against them, leaving out area attacks, open casts, area spells and entries that need 2 or more targets, since those either don't hit players or would hit everyone in the room. No looting until they're gone. When they die or leave, it goes back to creatures.", var: 'pvp_targets', width_chars: 30, default: "", label_width: 180)
+	combat_ui(row, :check_box, var: 'pvp_enabled', tip: "Enable PvP: attack the players listed in PvP Targets when they are in the room. Unchecked, players are never attacked.", default: false)
+	row = combat_ui(rows, :row)
 	combat_ui(row, :entry, label: "Safe Room:", tip: "Will run to this room before the seeking healing process. Defaults to your current room.", var: 'safe_room', width_chars: 8, default: nil, label_width: 180)
 	row = combat_ui(rows, :row)
 	combat_ui(row, :entry, label: "UAC Hand Wraps:", tip: "The noun of your UAC hand wraps. Used in Blessing routines.", var: 'uachands', width_chars: 8, default: "", label_width: 180)
@@ -8410,7 +8522,7 @@ rescue StandardError
 	{}
 end
 
-self.save_script_data("version", "4.3.28 (December 19, 2026)", push: false)
+self.save_script_data("version", "4.3.29 (December 24, 2026)", push: false)
 #toggle_upstream if !upstream_is_enabled?
 require "yaml"
 require "gtk3"
@@ -8692,6 +8804,7 @@ end
 
 before_dying {
 	begin
+		combat_pvp_clear_target
 		combat_stop_absorb_watch
 		UpstreamHook.remove($osa_hook_name)
 		# The downstream monitor stays up until the exit routine is done: the roundtime waits below use it.
@@ -8850,7 +8963,12 @@ loop {
 	combat_midfight_reinfuse if $osa_weapon_infusion_out
 	check_dead
 	check_for_poaching if @combat_data["check_for_group"]
-	if GameObj.targets.any? { |t| t.status.to_s !~ /dead|gone/ } && !checkdead
+	pvp_here = combat_pvp_target
+	combat_pvp_clear_target if pvp_here.nil? && $osa_pvp_engaged
+	if pvp_here && !checkdead
+		# PvP: a listed player is here, creatures are ignored until they're gone
+		combat_pvp_round
+	elsif GameObj.targets.any? { |t| t.status.to_s !~ /dead|gone/ } && !checkdead
 		get_target
 		load_attack_vars
 		do_sacrifice
