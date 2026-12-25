@@ -1,0 +1,145 @@
+=begin
+
+  daily-events.lic - Today's GemStone IV events from the TownCrier, shown in game.
+
+  The script fetches the latest "What's Happening Today" post from the
+  TownCrier RSS feed and lists its events in a TownCrier window.
+
+  Usage:
+    ;daily-events         show today's events
+    ;daily-events help    show help and script info (also ;daily-events info or ;daily-events ?)
+
+  author: Peggyanne
+  original name: news.lic
+  original author: Dendum
+  maintainer note: Peggyanne took over publication at the request of the
+                   TownCrier's owner.
+  game: Gemstone
+  tags: news, events, towncrier
+  version: 2.0
+
+  Version history:
+    2.0 - Renamed from news.lic to daily-events.lic. Now maintained by Peggyanne. Added help and info. Report goes to its
+          own TownCrier window without timestamps. Fixed a crash when the feed
+          is empty or can't be downloaded. HTML entities now display correctly.
+    1.4 - Minor bug fix
+    1.3 - Supports more headlines: Today and Remember
+    1.2 - Supports "til Sundown" events
+    1.1 - Captures noon events
+
+=end
+
+require 'open-uri'
+require 'rexml/document'
+require 'cgi'
+
+TOWNCRIER_FEED = 'https://gstowncrier.com/category/news/feed/'
+INFO_LINK = 'https://gstowncrier.com/author/newsby/'
+
+def fetch_rss_feed
+  begin
+    xml_data = URI.open(TOWNCRIER_FEED).read
+    return xml_data
+  rescue => e
+    respond "Error fetching RSS feed: #{e.message}"
+    return nil
+  end
+end
+
+def extract_today_events(xml_data)
+  return [["No events found."], "Unknown Date"] unless xml_data
+
+  begin
+    doc = REXML::Document.new(xml_data)
+    
+    # Find the first <item> entry
+    first_item = doc.elements['rss/channel/item']
+    return [["No events found."], "Unknown Date"] unless first_item
+    
+    # Extract the event title
+    title = first_item.elements['title'].text
+    
+
+    # Extract the date by skipping "What's" and capturing between "Happening Today" and "GemStone IV"
+    date_match = title.match(/Happening Today: (.+?) in GemStone IV/)
+    display_date = date_match ? date_match[1] : "Unknown Date"
+
+    # Extract the event description
+    description = first_item.elements['description'].text
+
+    # Remove HTML tags (<li>, <strong>, <a>, etc.)
+    description.gsub!(/<\/?[^>]+>/, '') 
+
+    # Turn HTML entities (&amp;, &#8217;, &nbsp;) back into plain characters
+    description = CGI.unescapeHTML(description.gsub('&nbsp;', ' '))
+
+    # Extract lines that start with a time format (including time ranges with 'Midnight' and 'Noon')
+
+
+events = description.scan(/(?:Today|Remember|All Day|24\/7|Noon|til Sundown|Midnight|\d{1,2}(?::\d{2})?(?:am|pm)?(?:-(?:\d{1,2}(?::\d{2})?(?:am|pm)?|CANCELED|Today|Remember|Midnight|Noon))?): .*/)
+
+
+    return events.any? ? [events, display_date] : [["No events found."], display_date]
+  rescue => e
+    return [["Error parsing RSS: #{e.message}"], "Unknown Date"]
+  end
+end
+
+# Send lines to a TownCrier window of our own, declared with timestamps off.
+# If that window is closed, the report shows in the main window.
+# Front ends without stream support get them in the main window instead.
+def announce(lines)
+  unless Frontend.supports_streams?
+    respond "This front end has no stream windows; showing events here."
+    respond lines
+    return
+  end
+
+  # Escape &, < and > so headline text can't be read as markup
+  text = lines.map { |line| line.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;') }.join("\r\n")
+  _respond "<streamWindow id=\"towncrier\" title=\"TownCrier\" ifClosed=\"main\" timestamp=\"off\"/>"
+  _respond "<pushStream id=\"towncrier\"/>#{text}\r\n<popStream/>"
+end
+
+def show_help
+  respond [
+    "",
+    "daily-events.lic v2.0 - TownCrier daily events for GemStone IV",
+    "Originally named news.lic",
+    "Author: Peggyanne    Original author: Dendum",
+    "",
+    "  ;daily-events         show today's events",
+    "  ;daily-events help    show this screen (also ;daily-events info or ;daily-events ?)",
+    "",
+    "Events appear in the TownCrier window. Run ;daily-events once to create it,",
+    "open it from your front end's window list, then run ;daily-events again.",
+    "While it is closed, the report shows in the main window.",
+    "Front ends without stream windows always use the main window.",
+    "",
+    "All event times are Eastern.",
+    "Source: #{INFO_LINK}",
+    ""
+  ]
+end
+
+# Main script execution
+if %w[help info ?].include?(Script.current.vars[1].to_s.downcase)
+  show_help
+  exit
+end
+
+respond "Fetching TownCrier events..."
+xml_data = fetch_rss_feed
+events, display_date = extract_today_events(xml_data)
+
+# Print results in the TownCrier window
+report = [
+  "------------------------------------",
+  "Events for: #{display_date}",
+  "------------------------------------",
+  *events.map(&:strip),
+  "------------------------------------",
+  "All times are Eastern.",
+  "For more information, visit: #{INFO_LINK}"
+]
+announce(report)
