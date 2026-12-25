@@ -7,7 +7,7 @@
 #
 # Phase 1: labels the PR `auto-merge-eligible` or `needs-review` and explains
 # why in a comment. Phase 2: with REVIEW_BOT_CLIENT_ID below set and the
-# APP_PRIVATE_KEY secret holding eo-review-bot's private key, the bot approves
+# review-bot environment's REVIEW_BOT_PRIVATE_KEY secret, the bot approves
 # eligible PRs, pinned to the commit that was checked, and squash-merges them,
 # or turns on auto-merge (pinned to that commit too) when GitHub won't merge
 # yet. If a newer commit arrives first, the approval is withdrawn and the new
@@ -32,14 +32,19 @@ permissions:
 
 env:
   # eo-review-bot's Client ID. It is public, so it lives here rather than in a
-  # secret; only the private key (APP_PRIVATE_KEY) is secret. Emptying it puts
-  # this workflow back in phase 1 (label and explain, never approve).
+  # secret; only the private key is, in the review-bot environment, which only
+  # main can use (never as a repository secret: any branch could read that).
+  # Emptying this puts this workflow back in phase 1 (label and explain, never
+  # approve).
   REVIEW_BOT_CLIENT_ID: "Iv23liM3GMlsfs53vJ6l"
 
 jobs:
   decide:
     if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
+    environment:
+      name: review-bot
+      deployment: false
     permissions:
       actions: read
       contents: read
@@ -63,7 +68,7 @@ jobs:
         continue-on-error: true
         with:
           client-id: ${{ env.REVIEW_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          private-key: ${{ secrets.REVIEW_BOT_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
       # With the App token the step acts as eo-review-bot (labels, comment,
