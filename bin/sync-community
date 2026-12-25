@@ -1,0 +1,206 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Brings this repository in line with the old repository server, for scripts nobody has claimed (lich-5#1678, decided 2026-12-19):
+#
+#   bin/sync-community MIRROR_DIR COMMUNITY_DIR [--cutoff EPOCH] [--curated FILE] [--imported FILE]
+#
+# MIRROR_DIR is a checkout of elanthia-online/lich_repo_mirror, which holds the
+# server's list and scripts. It is only read, and not trusted: a symlink, or a
+# name with a path in it, could otherwise publish a file from the runner.
+# COMMUNITY_DIR is a checkout of community-scripts' main. Changes are written
+# into it (not committed) and summarised on stdout; sync.yml commits them on a
+# sync/ branch and opens the pull request as eo-review-bot.
+#
+# - A script on the server whose copy differs from community-scripts' is
+#   updated in scripts/<game>/.
+# - A script on the server that community-scripts doesn't have is added: to
+#   scripts/<game>/ if it was uploaded after --cutoff, otherwise to
+#   archive/<game>/ (the ones the public mirror never carried). A script in
+#   the server's "any" namespace counts as gs; a DR copy the import made of
+#   one is kept up to date too, and is not "gone" while the server lists it.
+# - A script that came from the server import (--imported, one "game/name.lic"
+#   per line: the import commit's scripts/) and is no longer on the server
+#   moves to archive/<game>/. Scripts published here directly are never moved.
+# - Scripts with owners in owners.yaml are never touched; nor are names a
+#   curated repository ships (--curated, one "game/name.lic" per line), names
+#   on skip_list, or files that aren't .lic.
+require 'yaml'
+require 'date'
+require 'fileutils'
+require 'optparse'
+require 'set'
+
+module SyncCommunity
+  # The 2026-12-19 snapshot: anything absent from community-scripts and
+  # uploaded before it is archived, not published (decision 3)
+  DEFAULT_CUTOFF = 1_797_643_232
+
+  module_function
+
+  def same_text?(a, b) = a == b || a.gsub("\r\n", "\n") == b.gsub("\r\n", "\n")
+
+  def key_for(file, game) = "#{game == 'dr' ? 'dr' : 'gs'}/#{file}"
+
+  # The path of a file in the mirror, or nil if it isn't there. Stops the sync
+  # if any part of the path is a symlink.
+  def mirror_path(root, *parts)
+    path = File.join(File.realpath(root), *parts)
+    return unless File.exist?(path) || File.symlink?(path)
+
+    real = File.realpath(path) if File.exist?(path)
+    abort "refusing #{File.join(*parts)}: the mirror has a symlink there" unless real == path
+    path
+  end
+
+  def script_path(root, file, game) = mirror_path(root, 'scripts', %w[gs dr any].include?(game) ? game : 'gs', file)
+
+  # A file the sync can't do without
+  def mirror_lines(root, *parts)
+    path = mirror_path(root, *parts) or abort "the mirror has no #{File.join(*parts)}"
+    File.readlines(path, chomp: true)
+  end
+
+  # The server's rows, one per community key. community-scripts has no any/
+  # folder: an "any" script lives in scripts/gs/, and also in scripts/dr/
+  # where the import put a copy there (FFNG's mirror carried some in both).
+  # So an "any" row answers for gs/<file> and dr/<file>; its dr/ side only
+  # updates or keeps a copy that exists, never adds one (:existing_only).
+  # For gs/, a name the server has as both "gs" and "any" keeps the more
+  # recent upload, the one the public mirror carried. For dr/, a "dr" script
+  # always wins over an "any" one of the same name.
+  # Which of two rows for one key wins: for dr/, a "dr" row beats an "any"
+  # one; otherwise the more recent upload
+  def rank(row) = [row[:existing_only] ? 0 : 1, row[:updated]]
+
+  #
+  # Once community-scripts has scripts/any/ (layout: :any), an "any" script
+  # goes there, unless community-scripts keeps that name in gs/ (a name the
+  # server has as both "gs" and "any", where gs/ carries the "gs" one). A
+  # "gs" script whose name is in any/ updates it when the server has no "any"
+  # script of that name (community-scripts moved it there), and is left alone
+  # otherwise; a "dr" one is left alone.
+  # in_any and in_gs are community-scripts' names (downcased) in any/
+  # (live or archived) and live in gs/.
+  def server_rows(root, layout: :gs, in_any: Set.new, in_gs: Set.new)
+    rows = mirror_lines(root, 'server', 'list.tsv').drop(1).map { |l| l.split("\t", -1) }
+    server_any = rows.select { |_, game| game == 'any' }.map { |file, _| file.downcase }.to_set
+    by_key = {}
+    rows.each do |file, game, _size, updated|
+      next unless file.end_with?('.lic')
+      abort "refusing #{file.inspect}: a script name can't contain a path" if file.match?(%r{[/\\\0]})
+
+      name = file.downcase
+      keys =
+        if layout == :any && game == 'any' && (in_any.include?(name) || !in_gs.include?(name))
+          ["any/#{file}", "dr/#{file}"]
+        elsif layout == :any && game == 'gs' && in_any.include?(name)
+          # A GS-only script that community-scripts moved to any/ (the server
+          # has no "any" one): this row is that script. Where the server has
+          # an "any" one too, that one is what any/ carries.
+          server_any.include?(name) ? [] : ["any/#{file}"]
+        elsif layout == :any && game == 'dr' && in_any.include?(name)
+          [] # a DR script beside an any/ one of its name is left for a person
+        elsif game == 'any'
+          ["gs/#{file}", "dr/#{file}"]
+        else
+          [key_for(file, game)]
+        end
+      keys.each do |key|
+        row = { file: file, game: game, updated: updated.to_i, existing_only: game == 'any' && key.start_with?('dr/') }
+        by_key[key] = row if by_key[key].nil? || (rank(row) <=> rank(by_key[key])).positive?
+      end
+    end
+    by_key
+  end
+
+  def run(argv)
+    cutoff = DEFAULT_CUTOFF
+    curated = Set.new
+    imported = Set.new
+    OptionParser.new do |o|
+      o.on('--cutoff EPOCH', Integer) { |v| cutoff = v }
+      o.on('--curated FILE') { |f| curated = File.readlines(f, chomp: true).map(&:downcase).to_set }
+      o.on('--imported FILE') { |f| imported = File.readlines(f, chomp: true).to_set }
+    end.parse!(argv)
+    root, dir = argv
+    abort 'usage: bin/sync-community MIRROR_DIR COMMUNITY_DIR [--cutoff EPOCH] [--curated FILE] [--imported FILE]' unless root && dir
+
+    # claimed: dates are YAML dates; plain safe_load would refuse them
+    owners = (YAML.safe_load(File.read(File.join(dir, 'owners.yaml')), permitted_classes: [Date]) || {}).fetch('scripts', {})
+    # Anything but a missing or empty owners list counts as claimed
+    owned = ->(e) { e.is_a?(Hash) && !e['owners'].nil? && !(e['owners'].is_a?(Array) && e['owners'].empty?) }
+    claimed = owners.select { |_, e| owned.(e) }.keys.map(&:downcase).to_set
+    # Names match without case, as on the server's own filesystem: its
+    # grACEMON.lic is community-scripts' gracemon.lic
+    files = Dir.glob('{scripts,archive}/{gs,dr,any}/*', base: dir).to_h { |p| [p.downcase, p] }
+    path_in = ->(top, key) { File.join(dir, files.fetch("#{top}/#{key}".downcase, "#{top}/#{key}")) }
+    skip = mirror_lines(root, 'config', 'skip_list').reject { |l| l.start_with?('#') || l.strip.empty? }.map(&:downcase).to_set
+    names_in = ->(glob) { Dir.glob(glob, base: dir).map { |p| File.basename(p).downcase }.to_set }
+    server =
+      if File.directory?(File.join(dir, 'scripts/any'))
+        server_rows(root, layout: :any, in_any: names_in.('{scripts,archive}/any/*.lic'), in_gs: names_in.('scripts/gs/*.lic'))
+      else
+        server_rows(root)
+      end
+    report = Hash.new { |h, k| h[k] = [] }
+
+    server.each do |key, row|
+      # an any/ name is curated if a curated source ships it for either game
+      curated_key = key.start_with?('any/') ? %w[gs dr].any? { |g| curated.include?(key.downcase.sub('any/', "#{g}/")) } : curated.include?(key.downcase)
+      next if claimed.include?(key.downcase) || curated_key || skip.include?(row[:file].downcase)
+
+      live = path_in.('scripts', key)
+      next if row[:existing_only] && !File.exist?(live) # scripts/gs/ carries it
+
+      src = script_path(root, row[:file], row[:game])
+      next report[:missing_in_mirror] << key unless src
+
+      archived = path_in.('archive', key)
+      data = File.binread(src)
+      if File.exist?(live)
+        # Line endings alone don't count: some copies were normalised to LF
+        next if same_text?(File.binread(live), data)
+
+        File.binwrite(live, data)
+        report[:updated] << key
+      elsif File.exist?(archived)
+        next # archived on purpose; a returning script is left for a person
+      elsif row[:updated] > cutoff
+        FileUtils.mkdir_p(File.dirname(live))
+        File.binwrite(live, data)
+        report[:added] << key
+      else
+        FileUtils.mkdir_p(File.dirname(archived))
+        File.binwrite(archived, data)
+        report[:archived_new] << key
+      end
+    end
+
+    server_keys = server.keys.map(&:downcase).to_set
+    Dir.glob(File.join(dir, 'scripts/{gs,dr,any}/*.lic')).each do |live|
+      key = live.delete_prefix("#{dir}/scripts/")
+      # A script moved to any/ after the import was imported under gs/ or dr/
+      was_imported = imported.include?(key) || (key.start_with?('any/') && %w[gs dr].any? { |g| imported.include?(key.sub('any/', "#{g}/")) })
+      next if server_keys.include?(key.downcase) || claimed.include?(key.downcase) || !was_imported
+
+      dest = File.join(dir, 'archive', key)
+      FileUtils.mkdir_p(File.dirname(dest))
+      FileUtils.mv(live, dest)
+      report[:archived_gone] << key
+    end
+
+    labels = { updated: 'updated from the server', added: 'new on the server, added',
+               archived_new: 'never imported, added to archive/', archived_gone: 'no longer on the server, moved to archive/',
+               missing_in_mirror: 'on the server but not in the mirror yet (skipped)' }
+    labels.each do |k, label|
+      next if report[k].empty?
+
+      puts "#{report[k].size} #{label}:"
+      report[k].sort.each { |key| puts "  #{key}" }
+    end
+    puts 'nothing to sync' if report.values.all?(&:empty?)
+  end
+end
+
+SyncCommunity.run(ARGV) if $PROGRAM_NAME == __FILE__

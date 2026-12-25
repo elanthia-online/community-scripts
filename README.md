@@ -30,7 +30,8 @@ moves its `owners.yaml` entry to `any/<name>.lic`.
 ## Uploads to the old server
 
 While the old repository server still takes uploads, `elanthia-online/lich_repo_mirror` (private)
-copies them here every three hours as a pull request from `eo-review-bot` on a `sync/` branch:
+archives them, and `sync.yml` copies them here every three hours as a pull request from
+`eo-review-bot` on a `sync/` branch:
 updates and new uploads go to `scripts/` (a script the server lists for both games, to `scripts/any/`).
 The sync skips a name a curated repository ships, for either game when the script is in `any/`: `multi`
 and `schedule` are in `dr-scripts`, so their uploads to the server don't come here even for
@@ -126,8 +127,9 @@ see CONTRIBUTING.md.
 auto-merge when GitHub won't merge yet), merges its own server-sync pull requests through a ruleset
 bypass, opens the CODEOWNERS pull request, and asks script-registry to rebuild. A second ruleset lets
 only the App push `sync/` branches. Its Client ID is public and written in
-`automerge.yml`, `codeowners.yml` and `publish.yml` (`REVIEW_BOT_CLIENT_ID`); only its private key is a
-secret (`APP_PRIVATE_KEY`). No personal access tokens are used.
+`automerge.yml`, `codeowners.yml`, `publish.yml` and `sync.yml` (`REVIEW_BOT_CLIENT_ID`); only its
+private key is a secret (`REVIEW_BOT_PRIVATE_KEY`, in the `review-bot` environment, which only `main` can
+use; don't add it as a repository secret, which any branch could read). No personal access tokens are used.
 
 ## License
 

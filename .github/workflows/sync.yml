@@ -1,0 +1,135 @@
+# Brings scripts nobody has claimed in line with the old repository server
+# (lich-5#1678), from the private archive elanthia-online/lich_repo_mirror, as
+# a pull request from eo-review-bot. automerge.yml merges it once validate
+# passes.
+#
+# This runs here rather than in the mirror so the bot's key stays in the
+# review-bot environment, which only main can use (a private repository can't
+# have one on our plan). Anyone who can push to the mirror can change its
+# files, so they are only read as data: nothing from it is run, and
+# bin/sync-community refuses symlinks and names with a path in them. The token
+# that can write here is minted after the mirror has been read.
+name: sync
+
+on:
+  schedule:
+    # The mirror updates at 37 minutes past every third hour, in under two
+    # minutes. A run that beats it picks the change up next time.
+    - cron: "22 1-22/3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REVIEW_BOT_CLIENT_ID: "Iv23liM3GMlsfs53vJ6l" # eo-review-bot's (public) Client ID; keep in step with automerge.yml
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository_owner == 'elanthia-online'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    environment:
+      name: review-bot
+      deployment: false
+    steps:
+      # One sync at a time: wait for the open one to merge (a refused one
+      # fails its automerge run). One open for over a day is flagged on each run.
+      - name: Is a sync already open?
+        id: open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          open_pr=$(gh pr list --state open --author 'app/eo-review-bot' --json number,headRefName,createdAt --jq '[.[] | select(.headRefName | startswith("sync/"))][0] // empty | "\(.number) \(.createdAt)"')
+          if [ -z "$open_pr" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r num created <<< "$open_pr"
+          if [ $(( $(date +%s) - $(date -d "$created" +%s) )) -gt 86400 ]; then
+            echo "::warning::Sync pull request $num has been open over a day; no new uploads sync until it is merged or closed."
+          fi
+          echo "Sync pull request $num is still open; skipping."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.open.outputs.go == 'true'
+        with:
+          fetch-depth: 0 # the import commit's file list, below
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        if: steps.open.outputs.go == 'true'
+        with:
+          ruby-version: "4.0.10"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: mirror-token
+        if: steps.open.outputs.go == 'true'
+        with:
+          client-id: ${{ env.REVIEW_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.REVIEW_BOT_PRIVATE_KEY }}
+          owner: elanthia-online
+          repositories: lich_repo_mirror
+          permission-contents: read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.open.outputs.go == 'true'
+        with:
+          repository: elanthia-online/lich_repo_mirror
+          token: ${{ steps.mirror-token.outputs.token }}
+          path: mirror
+          sparse-checkout: |
+            config
+            scripts
+            server
+          persist-credentials: false
+      - name: Apply the server's changes
+        id: apply
+        if: steps.open.outputs.go == 'true'
+        run: |
+          set -euo pipefail
+          git ls-tree -r --name-only fabfe0c scripts | sed 's#^scripts/##' > "$RUNNER_TEMP/imported.txt"
+          curl -fsS https://script-registry.elanthia.online/index.json | jq -r '.scripts[] | select(.trust == "curated") | (.path | split("/")[-1]) as $f | if .game == "any" then "gs/\($f)", "dr/\($f)" else "\(.game)/\($f)" end' | sort -u > "$RUNNER_TEMP/curated.txt"
+          ruby bin/sync-community mirror . --curated "$RUNNER_TEMP/curated.txt" --imported "$RUNNER_TEMP/imported.txt" | tee "$RUNNER_TEMP/report.txt"
+          git add -A scripts archive
+          if git diff --cached --quiet; then
+            echo "Nothing to sync."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        if: steps.apply.outputs.changed == 'true'
+        with:
+          client-id: ${{ env.REVIEW_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.REVIEW_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open the sync pull request
+        if: steps.apply.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch="sync/$(date -u +%Y%m%d-%H%M)"
+          git switch -q -c "$branch"
+          # automerge.yml merges only commits GitHub attributes to the bot,
+          # which goes by this address.
+          git -c user.name="eo-review-bot[bot]" -c user.email="370439141+eo-review-bot[bot]@users.noreply.github.com" \
+            commit -q -m "sync: uploads from the old repository server ($(date -u +'%F %H:%M UTC'))"
+          gh auth setup-git
+          git push -q origin "$branch"
+          {
+            echo "Scripts nobody has claimed, brought in line with the old repository server from \`elanthia-online/lich_repo_mirror\` (lich-5#1678). eo-review-bot merges this once \`validate\` passes."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/report.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" --title "sync: uploads from the old repository server" --body-file "$RUNNER_TEMP/body.md"
