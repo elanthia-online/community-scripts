@@ -15,15 +15,19 @@
     - Wrayth, StormFront, and Warlock users who want shared highlight data.
     - Wrayth and StormFront users who want to copy highlights into character
       XML files with backups.
-    - Saga users can use the legend window, scan, and look up saved data.
+    - Saga users can import grouped highlights and use the legend window.
     - Wizard and Avalon users can scan and look up saved data, but highlight
       import, export, setup, and copy tools are disabled.
 
   Start here:
     - ;highlight-manager help
     - ;highlight-manager setup
+    - ;highlight-manager saga  (make a grouped Saga file without scanning)
+    - ;highlight-manager saga account names  (share just names across the account)
 
   Important safety notes:
+    - For a names-only import, choose Keep and merge in Saga. Clear and
+      overwrite can remove your other highlights.
     - Warlock settings XML can contain private login data. Highlight Manager
       reads only highlight sections when importing existing highlights, and it
       does not save passwords or other private settings.
@@ -36,8 +40,8 @@
 
       Author: Mystienne
  Contributor: Peggyanne, Eternil
-     Version: 1.2.0
-       Build: 09052026.1
+     Version: 1.4.0
+       Build: 12262026.2
         Game: GS
         Tags: highlights, names, colors, wrayth, stormfront, warlock, saga
     Required: Lich >= 5.11.0
@@ -47,6 +51,9 @@
 =end
 
 require 'fileutils'
+require 'digest/sha2'
+require 'json'
+require 'tempfile'
 require 'rexml/document'
 require 'time'
 require 'timeout'
@@ -87,6 +94,8 @@ extend self
   :CHARACTER_DATA_FILENAME,
   :LEGACY_CHARACTER_DATA_FILENAMES,
   :IMPORT_XML_FILENAME,
+  :SAGA_IMPORT_FILES,
+  :SAGA_TEMPLATE_FILENAME,
   :LEGACY_IMPORT_XML_FILENAMES,
   :IMPORT_CMD_FILENAME,
   :LEGACY_IMPORT_CMD_FILENAMES,
@@ -127,8 +136,8 @@ extend self
   end
 end
 
-HIGHLIGHT_MANAGER_VERSION = '1.2.0'
-HIGHLIGHT_MANAGER_BUILD = '09052026.1'
+HIGHLIGHT_MANAGER_VERSION = '1.4.0'
+HIGHLIGHT_MANAGER_BUILD = '12262026.2'
 SCRIPT_NAME = 'highlight-manager'
 LEGACY_SCRIPT_BASENAME = 'name' + 'highlights'
 HIGHLIGHT_MODES = %w[profession race race_profession custom].freeze
@@ -292,6 +301,13 @@ LEGACY_CONFIG_PATH = LEGACY_CONFIG_PATHS.first
 CHARACTER_DATA_FILENAME = 'highlight-manager-characterdata.yml'
 LEGACY_CHARACTER_DATA_FILENAMES = ["#{LEGACY_SCRIPT_BASENAME}-characterdata.yml"].freeze
 IMPORT_XML_FILENAME = 'highlight-manager-importme.xml'
+SAGA_IMPORT_FILES = {
+  [] => 'highlight-manager-importme.json',
+  %w[account] => 'highlight-manager-importme-account.json',
+  %w[names] => 'highlight-manager-importme-names.json',
+  %w[account names] => 'highlight-manager-importme-account-names.json',
+}.freeze
+SAGA_TEMPLATE_FILENAME = 'Saga-highlights-only.json'
 LEGACY_IMPORT_XML_FILENAMES = ["#{LEGACY_SCRIPT_BASENAME}-importme.xml"].freeze
 IMPORT_CMD_FILENAME = 'highlight-manager_importme.cmd'
 LEGACY_IMPORT_CMD_FILENAMES = ["#{LEGACY_SCRIPT_BASENAME}_importme.cmd"].freeze
@@ -385,6 +401,11 @@ STATS_REPORT_COLORS = [
   '#8EC9FF', '#63D66D', '#FF9F7A', '#C792EA', '#D6FF5C',
 ].freeze
 HIGHLIGHT_MANAGER_CHANGELOG = [
+  ['1.4.0', '12-26-2026', [
+    'feat(saga): Export names only, share highlights across the account, or use both options together.',
+    'feat(saga): Group names by label, profession or race in the Saga import file.',
+    'feat(saga): Use ;highlight-manager saga to rebuild the file without scanning.',
+  ]],
   ['1.2.0', '09-05-2026', [
     'Added per-character race and profession change history to lookup.',
   ]],
@@ -974,6 +995,8 @@ def migrate_data_folder_files(old_folder, new_folder)
   [
     [CHARACTER_DATA_FILENAME, [CHARACTER_DATA_FILENAME, *LEGACY_CHARACTER_DATA_FILENAMES]],
     [IMPORT_XML_FILENAME, [IMPORT_XML_FILENAME, *LEGACY_IMPORT_XML_FILENAMES]],
+    *SAGA_IMPORT_FILES.values.map { |file| [file, [file]] },
+    [SAGA_TEMPLATE_FILENAME, [SAGA_TEMPLATE_FILENAME]],
     [IMPORT_CMD_FILENAME, [IMPORT_CMD_FILENAME, *LEGACY_IMPORT_CMD_FILENAMES]],
   ].each do |target_filename, source_filenames|
     target = File.join(new_path, target_filename)
@@ -2435,12 +2458,7 @@ def saga_frontend?
 end
 
 def detected_export_format
-  case current_frontend
-  when 'stormfront', 'wrayth'
-    'wrayth'
-  else
-    'wrayth'
-  end
+  saga_frontend? ? 'saga' : 'wrayth'
 end
 
 def stream_window_frontend?
@@ -2493,10 +2511,8 @@ def export_format_from_args(args, config)
   case value
   when '', 'auto'
     detected_export_format
-  when 'xml', 'wrayth', 'stormfront', 'sf'
-    'wrayth'
-  when 'warlock'
-    'wrayth'
+  when 'saga'
+    'saga'
   else
     'wrayth'
   end
@@ -2520,6 +2536,8 @@ def normalize_frontend_setting(value)
     'stormfront'
   when 'warlock'
     'warlock'
+  when 'saga'
+    'saga'
   else
     nil
   end
@@ -2595,6 +2613,24 @@ end
 
 def default_export_path(_format = nil)
   File.join(configured_data_folder, IMPORT_XML_FILENAME)
+end
+
+# @param config [Hash, nil] Saved settings, or the current data folder.
+# @param options [Array<String>] Optional account and names switches.
+# @return [String] Path for the grouped Saga import, separate from the XML.
+def saga_import_path(config = nil, options = [])
+  File.join(configured_data_folder(config), SAGA_IMPORT_FILES.fetch(options.sort))
+end
+
+# Removes generated Saga files on reset, leaving the user's template alone.
+#
+# @param config [Hash] Saved settings.
+# @return [void]
+def clear_saga_imports(config)
+  SAGA_IMPORT_FILES.each_key do |options|
+    path = saga_import_path(config, options)
+    File.delete(path) if File.file?(path)
+  end
 end
 
 def export_path_from_args(args, format)
@@ -3647,6 +3683,11 @@ def remembered_profession_names(config, mode = current_mode(config))
   remembered
 end
 
+# Resolves each name once so the XML colors and Saga groups agree.
+#
+# @param config [Hash] Saved highlight settings.
+# @param mode [String] Selected highlight mode.
+# @return [Array<Array<String>>] Name, text color, background and winning group.
 def rendered_name_highlights(config, mode = current_mode(config))
   profs = profession_colors(config)
   races = race_colors(config)
@@ -3662,7 +3703,7 @@ def rendered_name_highlights(config, mode = current_mode(config))
     custom = entry['custom_tag'].to_s.strip
     if !custom.empty? && tags[custom]
       fore, back = tags[custom]
-      rendered << [name, fore, back]
+      rendered << [name, fore, back, custom]
       next
     end
 
@@ -3674,26 +3715,35 @@ def rendered_name_highlights(config, mode = current_mode(config))
     when 'race'
       next unless races[race]
 
-      rendered << [name, races[race][0], races[race][1]]
+      rendered << [name, races[race][0], races[race][1], race]
     when 'race_profession'
       if races[race] && profs[profession]
-        rendered << [name, races[race][0], profs[profession][1]]
+        rendered << [name, races[race][0], profs[profession][1], profession]
       elsif races[race]
-        rendered << [name, races[race][0], '']
+        rendered << [name, races[race][0], '', race]
       elsif profs[profession]
-        rendered << [name, unknown_fore, profs[profession][1]]
+        rendered << [name, unknown_fore, profs[profession][1], profession]
       end
     else
       next unless profs[profession]
 
-      rendered << [name, profs[profession][0], profs[profession][1]]
+      rendered << [name, profs[profession][0], profs[profession][1], profession]
     end
   end
 
   rendered.sort_by { |name, _fore, _back| name.downcase }
 end
 
-def build_import_document(profession_names, colors, config = nil, race_color_map = {})
+# Builds the common highlight list. When requested, also records the winning
+# group outside the XML, since two groups can have identical colors.
+#
+# @param profession_names [Hash] Fallback name lists when settings are absent.
+# @param colors [Hash] Selected group colors.
+# @param config [Hash, nil] Saved settings.
+# @param race_color_map [Hash] Extra legend colors for combined mode.
+# @param groups [Hash, nil] Optional name to group map to fill for Saga.
+# @return [Array] XML document and highlight count.
+def build_import_document(profession_names, colors, config = nil, race_color_map = {}, groups = nil)
   doc = REXML::Document.new
   settings = doc.add_element('settings')
   settings.add_attribute('client', '1.0.1.28')
@@ -3752,7 +3802,8 @@ def build_import_document(profession_names, colors, config = nil, race_color_map
   end
 
   if config
-    rendered_name_highlights(config, current_mode(config)).each do |name, fore, back|
+    rendered_name_highlights(config, current_mode(config)).each do |name, fore, back, group|
+      groups[name] = group if groups
       h = REXML::Element.new('h')
       h.add_attribute('text', name)
       h.add_attribute('color', fore)
@@ -3765,6 +3816,7 @@ def build_import_document(profession_names, colors, config = nil, race_color_map
     profession_names.each do |profession, names|
       fore, back = colors[profession]
       names.each do |name|
+        groups[name] = profession if groups
         h = REXML::Element.new('h')
         h.add_attribute('text', name)
         h.add_attribute('color', fore)
@@ -3779,9 +3831,167 @@ def build_import_document(profession_names, colors, config = nil, race_color_map
   [doc, added]
 end
 
+# Reads only the highlight section of an optional Saga export. Never read
+# live preferences or carry other settings into the generated file.
+#
+# @param config [Hash] Saved settings.
+# @return [Hash] Saga highlight groups and rules, or an empty template.
+def saga_highlight_template(config)
+  path = File.join(configured_data_folder(config), SAGA_TEMPLATE_FILENAME)
+  return {} unless File.file?(path)
+
+  bundle = JSON.parse(File.read(path, encoding: 'bom|utf-8'))
+  settings = bundle['characterSettings']
+  unless bundle['kind'] == 'saga-settings' && settings.is_a?(Hash) &&
+         settings['customHighlights'].is_a?(Array) && settings.fetch('highlightGroups', []).is_a?(Array)
+    raise "Expected a Saga highlights export in #{SAGA_TEMPLATE_FILENAME}."
+  end
+  settings
+rescue JSON::ParserError
+  raise "Could not read #{SAGA_TEMPLATE_FILENAME}. Export your highlights from Saga again."
+end
+
+# @param kind [String] Rule or group prefix.
+# @param key [String] Stable group name or rule pattern.
+# @return [String] Repeatable ID independent of sort order or color changes.
+def saga_highlight_id(kind, key)
+  kind + Digest::SHA256.hexdigest(key.downcase)[0, 20]
+end
+
+# Translates the XML flags to Saga's positive match options.
+#
+# @param attrs [REXML::Attributes] Highlight Manager text and colors.
+# @param type [String] Saga name or general rule.
+# @param previous [Hash] Matching template entry, if any.
+# @return [Hash] Saga rule without its group assignment.
+def saga_highlight_rule(attrs, type, previous)
+  text = attrs['text']
+  rule = previous.dup
+  rule['id'] ||= saga_highlight_id('hl', "#{type}:#{text}")
+  rule['pattern'] = text
+  rule['highlightType'] = type
+  rule['enabled'] = true unless rule.key?('enabled')
+  rule['color'] = (resolve_wrayth_palette_color(attrs['color'], WRAYTH_DEFAULT_PALETTE) || '#FFFFFF').downcase
+  back = resolve_wrayth_palette_color(attrs['bgcolor'], WRAYTH_DEFAULT_PALETTE, true).to_s
+  rule.delete('background')
+  rule['background'] = back.downcase unless back.empty?
+  rule['scope'] = attrs['line'] == 'y' ? 'line' : 'match'
+  rule['wholeWord'] = attrs['word'] != 'y'
+  rule['caseSensitive'] = attrs['case'] != 'y'
+  rule.delete('sound')
+  rule['sound'] = attrs['sound'] unless attrs['sound'].to_s.empty?
+  rule
+end
+
+# Adds phrases, alerts and legend entries for a full Saga export.
+#
+# @param doc [REXML::Document] Current Highlight Manager export.
+# @param previous [Hash] Template rules. Matched phrases are removed as used.
+# @param groups [Hash] Template groups by ID.
+# @yield [Hash, String] A phrase rule and its group name.
+# @return [void]
+def each_saga_phrase(doc, previous, groups)
+  doc.root.elements['strings'].elements.each('h') do |node|
+    text = node.attributes['text']
+    old = previous.delete(['general', text.downcase]) || {}
+    group = groups[old['groupId']]
+    legend = text.match?(/\A-=\{ .+ \}=-\z/)
+    label = legend ? 'Name Color Legend' : (group && group['name']) || 'Custom Text'
+    # Shared alerts can inherit sounds and colors from their Saga group.
+    rule = old['shared'] && !legend ? old : saga_highlight_rule(node.attributes, 'general', old)
+    yield rule, label
+  end
+  previous.each_value do |old|
+    next unless old['highlightType'] == 'general'
+    next if old['pattern'].match?(/\A-=\{ .+ \}=-\z/)
+
+    group = groups[old['groupId']]
+    yield old, group ? group['name'] : 'Custom Text'
+  end
+end
+
+# Builds a highlights-only bundle. Reuse name and group IDs across exports
+# so Saga's Keep and merge can update matching entries.
+#
+# @param doc [REXML::Document] Current Highlight Manager export.
+# @param names [Hash] Winning categories keyed by player name.
+# @param config [Hash] Saved settings.
+# @param options [Array<String>] Optional account and names switches.
+# @return [Hash] A Saga settings bundle containing only highlights.
+def saga_highlight_bundle(doc, names, config, options = [])
+  template = saga_highlight_template(config)
+  groups = template.fetch('highlightGroups', []).to_h { |g| [g['id'], g] }
+  by_name = groups.values.to_h { |g| [g['name'], g] }
+  previous = template.fetch('customHighlights', []).to_h do |row|
+    [[row['highlightType'], row['pattern'].downcase], row]
+  end
+  used = {}
+  rules = []
+  add = lambda do |row, label|
+    group = by_name[label] ||= {
+      'id' => saga_highlight_id('hlg', label), 'name' => label,
+      'enabled' => true, 'collapsed' => true, 'shared' => false,
+    }
+    used[group['id']] = group
+    rules << row.merge('groupId' => group['id'])
+  end
+
+  each_saga_phrase(doc, previous, groups, &add) unless options.include?('names')
+  doc.root.elements['names'].elements.each('h') do |node|
+    name = node.attributes['text']
+    old = previous[['name', name.downcase]] || {}
+    add.call(saga_highlight_rule(node.attributes, 'name', old), "Names - #{names.fetch(name)}")
+  end
+  if options.include?('account')
+    used.each_value { |group| group['shared'] = true }
+    rules.each { |rule| rule['shared'] = true }
+  end
+  game = XMLData.game.to_s if defined?(XMLData) && XMLData.respond_to?(:game)
+  realm = { 'GSPlat' => 'platinum', 'GSF' => 'shattered' }.fetch(game, 'prime')
+  {
+    'kind' => 'saga-settings', 'version' => 1, 'exportedAt' => Time.now.utc.iso8601(3),
+    'character' => "#{(current_character_name || 'HighlightManager').downcase}|#{realm}",
+    'categories' => ['highlights'], 'globals' => {},
+    'characterSettings' => { 'customHighlights' => rules, 'highlightGroups' => used.values },
+  }
+end
+
+# Writes the grouped file beside the XML without changing Saga preferences.
+#
+# @param doc [REXML::Document] Current highlights.
+# @param names [Hash] Winning category for each name.
+# @param config [Hash] Saved settings.
+# @param options [Array<String>] Optional account and names switches.
+# @return [void]
+def write_saga_import(doc, names, config, options = [])
+  path = saga_import_path(config, options)
+  bundle = saga_highlight_bundle(doc, names, config, options)
+  settings = bundle['characterSettings']
+  if options.include?('names') && settings['customHighlights'].empty?
+    ph_echo 'No names match this mode. The Saga file was not updated.'
+    return
+  end
+  FileUtils.mkdir_p(File.dirname(path))
+  Tempfile.create(['highlight-manager-', '.tmp'], File.dirname(path)) do |file|
+    file.binmode
+    file.write(JSON.pretty_generate(bundle))
+    file.close
+    File.rename(file.path, path)
+  end
+  scope = options.include?('account') ? 'Saga account-wide' : 'Saga'
+  kind = options.include?('names') ? 'names' : 'highlights'
+  ph_echo "#{scope}: #{settings['customHighlights'].size} #{kind} in #{settings['highlightGroups'].size} groups."
+  ph_echo "Import file: #{path}"
+  ph_echo 'In Saga, choose Custom highlights and Keep and merge.'
+  ph_echo 'Clear and overwrite can erase your other highlights.' if options.include?('names')
+rescue StandardError => error
+  ph_echo "Saga import file was not updated: #{error.message}"
+end
+
 def write_import_file(path, profession_names, colors, format = 'wrayth', config = nil, race_color_map = {})
   race_color_map = race_colors(config) if config && current_mode(config) == 'race_profession' && race_color_map.empty?
-  doc, added = build_import_document(profession_names, colors, config, race_color_map)
+  groups = {} if format == 'saga'
+  doc, added = build_import_document(profession_names, colors, config, race_color_map, groups)
   FileUtils.mkdir_p(File.dirname(path))
 
   formatter = REXML::Formatters::Pretty.new(2)
@@ -3790,6 +4000,7 @@ def write_import_file(path, profession_names, colors, format = 'wrayth', config 
   File.open(temp_path, 'w') { |file| formatter.write(doc, file) }
   REXML::Document.new(File.read(temp_path))
   FileUtils.mv(temp_path, path)
+  write_saga_import(doc, groups, config) if groups
 
   { file: path, added: added, format: format }
 ensure
@@ -3800,7 +4011,7 @@ def rewrite_current_export(config, out_path, export_format, changed = true)
   mode = current_mode(config)
   colors = active_highlight_colors(config, mode)
   result = write_import_file(out_path, remembered_profession_names(config, mode), colors, export_format, config, mode == 'race_profession' ? race_colors(config) : {})
-  ph_echo "Rewrote cumulative #{export_format} export with #{result[:added]} highlights: #{result[:file]}"
+  ph_echo "Rewrote cumulative XML export with #{result[:added]} highlights: #{result[:file]}"
   show_export_instructions(result[:file], export_format, changed)
 end
 
@@ -3820,6 +4031,13 @@ def show_usage
   ph_echo '      ;highlight-manager legend window         Open or update the resident legend window'
   ph_echo ''
   ph_echo '   Saga / Legend Window:'
+  ph_echo '      ;highlight-manager saga                  Make a grouped Saga import from saved data'
+  ph_echo '      ;highlight-manager saga names            Names only, without phrases or legend'
+  ph_echo '      ;highlight-manager saga account          Share all exported highlights account-wide'
+  ph_echo '      ;highlight-manager saga account names    Share just the names account-wide'
+  ph_echo '      Each command writes a separate file. These options only apply to this run.'
+  ph_echo '      Names use manual labels first, then the selected profession or race.'
+  ph_echo '      In combined mode, names use profession first, then race if unknown.'
   ph_echo '      ;highlight-manager legend                Print the legend in the story window'
   ph_echo '      ;highlight-manager legend window         Open or update the resident legend window'
   ph_echo '      ;highlight-manager legend dock           Same as legend window'
@@ -3943,11 +4161,13 @@ def show_usage
   ph_echo '      ;highlight-manager frontend wrayth       Wrayth import instructions'
   ph_echo '      ;highlight-manager frontend stormfront   StormFront import instructions'
   ph_echo '      ;highlight-manager frontend warlock      Warlock import instructions'
+  ph_echo '      ;highlight-manager frontend saga         Also write grouped Saga highlights'
+  ph_echo '      ;highlight-manager frontend=saga         Use Saga for this run only'
   ph_echo '      ;highlight-manager frontend=warlock      One-run override'
   ph_echo '      ;highlight-manager front=warlock         Same one-run override'
   ph_echo '      ;highlight-manager format=warlock        Same one-run override'
   ph_echo '      ;highlight-manager export=warlock        Same one-run override'
-  ph_echo '      Saga is auto-detected for legend window and does not need a saved import mode.'
+  ph_echo '      Auto detects Saga and writes both the grouped file and the usual XML.'
   ph_echo '      Wizard and Avalon can scan, lookup, use notes, and create reports.'
   ph_echo "      Mac users should use Warlock: #{WARLOCK_DOWNLOAD_URL}"
   ph_echo ''
@@ -3978,6 +4198,13 @@ def show_usage
   ph_echo "   Character data: #{character_data_path(@highlight_manager_config || {})}"
   ph_echo ''
   ph_echo '   Import Steps:'
+  ph_echo ''
+  ph_echo '      Saga: open Import Settings, select Custom highlights and Keep and merge.'
+  ph_echo '      Use the file printed by the command. Clear and overwrite can erase other highlights.'
+  ph_echo "      Full file: #{saga_import_path}"
+  ph_echo '      To reuse phrase groups and shared alerts, export highlights from Saga'
+  ph_echo "      as #{SAGA_TEMPLATE_FILENAME} in the data folder before running the command."
+  ph_echo '      The file also keeps extra phrases from that export. Back up your highlights first.'
   ph_echo ''
   ph_echo '      Wrayth / StormFront: open Options -> Settings -> Import.'
   ph_echo "      File: #{default_export_path('wrayth')}"
@@ -8950,6 +9177,7 @@ def show_color_config_window(config)
       config['profession_changes'] = []
       config['tag_colors'] = DEFAULT_TAG_COLORS.transform_values(&:dup)
       save_config(config)
+      clear_saga_imports(config)
       [default_export_path('wrayth'), legacy_wizard_export_path(config)].each do |path|
         File.delete(path) if File.exist?(path)
       end
@@ -9163,6 +9391,8 @@ def show_color_config_window(config)
 end
 
 def show_export_instructions(path, format, has_profession_changes = false)
+  return if format == 'saga'
+
   if warlock_instruction_context?(format)
     ph_echo ''
     ph_echo "Warlock import file ready: #{path}"
@@ -9772,6 +10002,20 @@ if args[0] == 'clear' && args[1] == 'note'
   exit
 end
 
+if args[0] == 'saga'
+  options = args.drop(1).sort
+  unless SAGA_IMPORT_FILES.key?(options)
+    ph_echo 'Usage: ;highlight-manager saga [account] [names]'
+    exit
+  end
+  groups = {}
+  mode = current_mode(config)
+  races = mode == 'race_profession' ? race_colors(config) : {}
+  doc, = build_import_document({}, active_highlight_colors(config, mode), config, races, groups)
+  write_saga_import(doc, groups, config, options)
+  exit
+end
+
 if args[0] == 'copy'
   handle_copy_command(config, raw_args[1, raw_args.length] || [], args[1, args.length] || [])
   exit
@@ -9941,7 +10185,7 @@ if args[0] == 'frontend'
   if raw_args[1].to_s.strip.empty?
     ph_echo "Saved frontend preference: #{config['frontend'] || 'auto'}"
     ph_echo "Detected Lich frontend: #{current_frontend.empty? ? '(unknown)' : current_frontend}"
-    ph_echo 'Available import modes: auto, wrayth, stormfront, warlock'
+    ph_echo 'Available import modes: auto, wrayth, stormfront, warlock, saga'
   elsif requested_frontend
     config['frontend'] = requested_frontend
     save_config(config)
@@ -9955,8 +10199,7 @@ if args[0] == 'frontend'
       rewrite_current_export(config, out_path, export_format, true)
     end
   else
-    ph_echo 'Usage: ;highlight-manager frontend auto|wrayth|stormfront|warlock'
-    ph_echo 'Saga is auto-detected for the legend window; it does not need a saved import mode.'
+    ph_echo 'Usage: ;highlight-manager frontend auto|wrayth|stormfront|warlock|saga'
   end
   exit
 end
@@ -10142,6 +10385,7 @@ if args.include?('reset')
   save_character_data(@highlight_manager_character_data)
   save_config(config)
   File.delete(out_path) if File.exist?(out_path)
+  clear_saga_imports(config)
   ph_echo "Forgot saved character data, manual tags, profession changes, and deleted #{out_path} if it existed."
   exit
 end
